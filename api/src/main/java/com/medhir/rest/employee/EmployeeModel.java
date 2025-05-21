@@ -6,6 +6,7 @@ import com.medhir.rest.employeeUpdateRequest.EmployeeUpdateRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
@@ -15,6 +16,7 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -49,6 +51,7 @@ public class EmployeeModel {
     private Set<String> Roles;
     private List<String> moduleIds;
 
+    @NotNull(message = "Email is required!")
     @Email(message = "Invalid email format!")
     @Indexed(unique = true)
     private String emailPersonal;
@@ -91,6 +94,8 @@ public class EmployeeModel {
     private SalaryDetails salaryDetails;
 
     private String updateStatus; // Approved, Pending, Rejected
+
+    private List<String> assignTo = new ArrayList<>(); // Field to store who the employee is assigned to
 
     @Valid
     private EmployeeUpdateRequest pendingUpdateRequest; // Reference to EmployeeUpdateRequest which stores the pending

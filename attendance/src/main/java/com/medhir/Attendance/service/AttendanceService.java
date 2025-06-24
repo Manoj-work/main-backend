@@ -37,6 +37,8 @@ public class AttendanceService {
     @Value("${PYTHON_FACE_RECOGNITION}")
     private String PYTHON_FACE_RECOGNITION;
 
+    private static final ZoneId zone = ZoneId.of("Asia/Kolkata");
+
     private final DailyAttendanceRepository dailyRepo;
     private final EmployeeAttendanceSummaryRepository summaryRepo;
     private final FaceVerificationService faceVerificationService;
@@ -56,7 +58,6 @@ public class AttendanceService {
         }
 
         // 2. Get current UTC time and today's start (in IST)
-        ZoneId zone = ZoneId.of("Asia/Kolkata");
         long currentEpoch = EpochUtil.currentEpochSeconds();
         long todayEpoch = EpochUtil.toEpochSeconds(LocalDateTime.now(zone).toLocalDate().atStartOfDay(), zone);
 
@@ -109,7 +110,6 @@ public class AttendanceService {
         DayAttendanceResponse response = new DayAttendanceResponse();
 
         // 1. Get start of day epoch in IST
-        ZoneId zone = ZoneId.of("Asia/Kolkata");
         long dayStartEpoch = EpochUtil.toEpochSeconds(date.atStartOfDay(), zone);
 
         // 2. Fetch attendance for the specific day
@@ -432,7 +432,6 @@ public class AttendanceService {
         long checkinEpoch = EpochUtil.currentEpochSeconds();
 
         // 6. Get start of day in UTC (for matching today's attendance)
-        ZoneId zone = ZoneId.of("Asia/Kolkata");
         long todayEpoch = EpochUtil.toEpochSeconds(LocalDateTime.now(zone).toLocalDate().atStartOfDay(), zone);
 
         Optional<DailyAttendance> existingAttendance = dailyRepo.findByEmployeeIdAndDateEpoch(employeeId, todayEpoch);
@@ -497,7 +496,6 @@ public class AttendanceService {
         String name = employeeDetails.get().getName();
 
         // 6. Get current epoch time and today’s start (in IST)
-        ZoneId zone = ZoneId.of("Asia/Kolkata");
         long checkinEpoch = EpochUtil.currentEpochSeconds();
         long todayEpoch = EpochUtil.toEpochSeconds(LocalDateTime.now(zone).toLocalDate().atStartOfDay(), zone);
 
@@ -547,7 +545,6 @@ public class AttendanceService {
         String empName = employeeDetails.get().getName();
 
         // 3. Get current epoch timestamp and today's epoch (start of day in IST)
-        ZoneId zone = ZoneId.of("Asia/Kolkata");
         long checkinEpoch = EpochUtil.currentEpochSeconds();
         long todayEpoch = EpochUtil.toEpochSeconds(LocalDateTime.now(zone).toLocalDate().atStartOfDay(), zone);
 
@@ -636,7 +633,6 @@ public class AttendanceService {
         List<String> teamMembers = manager.get().getAssignTo();
 
         // 2. Get today's epoch start (Asia/Kolkata)
-        ZoneId zone = ZoneId.of("Asia/Kolkata");
         long todayEpoch = EpochUtil.toEpochSeconds(LocalDateTime.now(zone).toLocalDate().atStartOfDay(), zone);
 
         // 3. Batch fetch attendance records for today

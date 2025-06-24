@@ -1,6 +1,6 @@
 package com.medhir.rest.dto;
 
-import com.medhir.rest.employee.EmployeeModel;
+import com.medhir.rest.model.EmployeeModel;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;

@@ -45,7 +45,10 @@ public class SecurityConfig {
                                 "/api/auth/**",
                                 "/employee/id/*",
                                 "/employee/update-request",
-                                "/payslip/generate/**"
+                                "/payslip/generate/**",
+                                "/leads/**",
+                                "/api/attendance/upload",
+                                "/employee/**"
                         ).permitAll()
 
                         // Only HR Admin can access /hradmin/**
@@ -56,6 +59,9 @@ public class SecurityConfig {
 
                         // Manager endpoints can be accessed by MANAGER and HRADMIN
                         .requestMatchers("/manager/**", "/employees/manager/**").hasAnyAuthority("MANAGER", "HRADMIN")
+
+                        // Attendance endpoints can be accessed by MANAGER, HRADMIN, or SUPERADMIN
+                        .requestMatchers("/api/attendance/**").hasAnyAuthority("EMPLOYEE", "MANAGER", "HRADMIN", "SUPERADMIN")
 
                         // Leave balance endpoints can be accessed by any authenticated user
                         .requestMatchers("/api/leave-balance/**").authenticated()
@@ -71,10 +77,17 @@ public class SecurityConfig {
 
                         // Leave endpoints can be accessed by EMPLOYEE, MANAGER, or HRADMIN
                         .requestMatchers("/leave/employee/**").hasAnyAuthority("EMPLOYEE", "MANAGER", "HRADMIN")
+                        .requestMatchers(("employee/**")).hasAuthority("EMPLOYEE")
+                        // Expense endpoints can be accessed by EMPLOYEE, MANAGER, or HRADMIN
+                        .requestMatchers("/expenses/employee/**").hasAuthority("EMPLOYEE")
+                        .requestMatchers("/expenses/manager/**").hasAuthority("MANAGER")
+                        .requestMatchers("/expenses/**").hasAuthority("HRADMIN")
 
-                        // Reimbursement endpoints can be accessed by EMPLOYEE, MANAGER, or HRADMIN
-                        .requestMatchers("/reimbursements/**").hasAnyAuthority("EMPLOYEE", "MANAGER", "HRADMIN")
-
+                        // Income endpoints can be accessed by EMPLOYEE, MANAGER, or HRADMIN
+                        .requestMatchers("/income/employee/**").hasAuthority("EMPLOYEE")
+                        .requestMatchers("/income/manager/**").hasAuthority("MANAGER")
+                        .requestMatchers("/income/**").hasAuthority("HRADMIN")
+                        .requestMatchers("/expenses/**").hasAuthority("ACCOUNTANT")
                         // All other routes can be accessed by HR or Super Admin
                         .anyRequest().hasAnyAuthority("HRADMIN", "SUPERADMIN")
                 )

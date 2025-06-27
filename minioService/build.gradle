@@ -19,7 +19,6 @@ configurations {
 	}
 }
 
-
 repositories {
 	maven {
 		name = "internalReleasesOnline"
@@ -30,6 +29,8 @@ repositories {
 		url = uri("http://10.0.3.90:9021/releases")
 		allowInsecureProtocol = true
 	}
+	mavenCentral()
+
 }
 
 
@@ -40,8 +41,9 @@ dependencies {
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
-
 	implementation 'io.minio:minio:8.5.7' // MinIO Client Library
+
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'
 }
 
 tasks.named('test') {

@@ -31,9 +31,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AttendanceService {
 
-    @Value("${EMPLOYEE_SERVICE_URL}")
-    private String EMPLOYEE_SERVICE_BASE_URL;
-
     @Value("${PYTHON_FACE_RECOGNITION}")
     private String PYTHON_FACE_RECOGNITION;
 

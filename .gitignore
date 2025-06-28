@@ -23,6 +23,7 @@ bin/
 *.iml
 *.ipr
 *.tar
+*.pyc
 
 out/
 !**/src/main/**/out/

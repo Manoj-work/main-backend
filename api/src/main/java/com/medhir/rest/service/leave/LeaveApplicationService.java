@@ -67,10 +67,6 @@ public class LeaveApplicationService {
 
     private final RestTemplate restTemplate = new RestTemplate();
 
-    @Value("${attendance.service.url}")
-    private String ATTENDANCE_SERVICE_URL;
-
-
     public LeaveModel applyLeave(LeaveModel request) {
         // Validate employee exists
         Optional<EmployeeWithLeaveDetailsDTO> employeeOpt = employeeService.getEmployeeById(request.getEmployeeId());
@@ -233,67 +229,67 @@ public class LeaveApplicationService {
         }).collect(Collectors.toList());
     }
 
-    private String markPresentWithApprovedLeaveInAttendance(String employeeId, LocalDate leaveDate, LocalDate endDate, String reason, String leaveId) {
-        try {
-            // Create list of dates between start and end date
-            List<LocalDate> dates = leaveDate.datesUntil(endDate.plusDays(1)).collect(Collectors.toList());
-
-            // Convert dates to string array
-            String datesJson = dates.stream()
-                    .map(date -> "\"" + date + "\"")
-                    .collect(Collectors.joining(",", "[", "]"));
-
-            String url = ATTENDANCE_SERVICE_URL + "/mark-bulk";
-
-            // Create request body
-            String requestBody = String.format(
-                    "{\"employeeId\":\"%s\",\"status\":\"Leave\",\"dates\":%s,\"leaveId\":\"%s\"}",
-                    employeeId,
-                    datesJson,
-                    leaveId
-            );
-
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            HttpEntity<String> request = new HttpEntity<>(requestBody, headers);
-
-            ResponseEntity<String> response = restTemplate.postForEntity(url, request, String.class);
-            return response.getBody();
-        } catch (Exception e) {
-            return "Error while applying leave: " + e.getMessage();
-        }
-    }
-
-    private String markApprovedLOPInAttendance(String employeeId, LocalDate leaveDate, LocalDate endDate, String reason, String leaveId) {
-        try {
-            // Create list of dates between start and end date
-            List<LocalDate> dates = leaveDate.datesUntil(endDate.plusDays(1)).collect(Collectors.toList());
-
-            // Convert dates to string array
-            String datesJson = dates.stream()
-                    .map(date -> "\"" + date + "\"")
-                    .collect(Collectors.joining(",", "[", "]"));
-
-            String url = ATTENDANCE_SERVICE_URL + "/mark-bulk";
-
-            // Create request body
-            String requestBody = String.format(
-                    "{\"employeeId\":\"%s\",\"status\":\"LOP\",\"dates\":%s,\"leaveId\":\"%s\"}",
-                    employeeId,
-                    datesJson,
-                    leaveId
-            );
-
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            HttpEntity<String> request = new HttpEntity<>(requestBody, headers);
-
-            ResponseEntity<String> response = restTemplate.postForEntity(url, request, String.class);
-            return response.getBody();
-        } catch (Exception e) {
-            return "Error while applying leave: " + e.getMessage();
-        }
-    }
+//    private String markPresentWithApprovedLeaveInAttendance(String employeeId, LocalDate leaveDate, LocalDate endDate, String reason, String leaveId) {
+//        try {
+//            // Create list of dates between start and end date
+//            List<LocalDate> dates = leaveDate.datesUntil(endDate.plusDays(1)).collect(Collectors.toList());
+//
+//            // Convert dates to string array
+//            String datesJson = dates.stream()
+//                    .map(date -> "\"" + date + "\"")
+//                    .collect(Collectors.joining(",", "[", "]"));
+//
+//            String url = ATTENDANCE_SERVICE_URL + "/mark-bulk";
+//
+//            // Create request body
+//            String requestBody = String.format(
+//                    "{\"employeeId\":\"%s\",\"status\":\"Leave\",\"dates\":%s,\"leaveId\":\"%s\"}",
+//                    employeeId,
+//                    datesJson,
+//                    leaveId
+//            );
+//
+//            HttpHeaders headers = new HttpHeaders();
+//            headers.setContentType(MediaType.APPLICATION_JSON);
+//            HttpEntity<String> request = new HttpEntity<>(requestBody, headers);
+//
+//            ResponseEntity<String> response = restTemplate.postForEntity(url, request, String.class);
+//            return response.getBody();
+//        } catch (Exception e) {
+//            return "Error while applying leave: " + e.getMessage();
+//        }
+//    }
+//
+//    private String markApprovedLOPInAttendance(String employeeId, LocalDate leaveDate, LocalDate endDate, String reason, String leaveId) {
+//        try {
+//            // Create list of dates between start and end date
+//            List<LocalDate> dates = leaveDate.datesUntil(endDate.plusDays(1)).collect(Collectors.toList());
+//
+//            // Convert dates to string array
+//            String datesJson = dates.stream()
+//                    .map(date -> "\"" + date + "\"")
+//                    .collect(Collectors.joining(",", "[", "]"));
+//
+//            String url = ATTENDANCE_SERVICE_URL + "/mark-bulk";
+//
+//            // Create request body
+//            String requestBody = String.format(
+//                    "{\"employeeId\":\"%s\",\"status\":\"LOP\",\"dates\":%s,\"leaveId\":\"%s\"}",
+//                    employeeId,
+//                    datesJson,
+//                    leaveId
+//            );
+//
+//            HttpHeaders headers = new HttpHeaders();
+//            headers.setContentType(MediaType.APPLICATION_JSON);
+//            HttpEntity<String> request = new HttpEntity<>(requestBody, headers);
+//
+//            ResponseEntity<String> response = restTemplate.postForEntity(url, request, String.class);
+//            return response.getBody();
+//        } catch (Exception e) {
+//            return "Error while applying leave: " + e.getMessage();
+//        }
+//    }
 
     public List<LeaveModel> getLeavesByEmployeeId(String employeeId) {
         List<LeaveModel> leaves = leaveRepository.findByEmployeeId(employeeId);

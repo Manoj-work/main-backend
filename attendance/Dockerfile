@@ -1,6 +1,6 @@
 FROM eclipse-temurin:21-jdk-alpine-3.21 AS jre-builder
 
-COPY build/libs/attendance-0.0.1-SNAPSHOT.jar /app/app.jar
+COPY build/libs/attendance-0.0.1.jar /app/app.jar
 
 WORKDIR /app
 

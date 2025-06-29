@@ -18,6 +18,7 @@ RUN apt-get update && apt-get install -y \
 COPY ./app /app/app
 COPY requirements.txt /app
 
+
 # Install Python dependencies
 RUN pip install --no-cache-dir -r /app/requirements.txt
 
@@ -32,6 +33,7 @@ RUN mkdir -p /app/images
 
 # Expose port
 EXPOSE 8090
-
+ENV MONGO_URI=mongodb://medhir:medhir@192.168.0.200:27017/?directConnection=true&serverSelectionTimeoutMS=2000&appName=mongosh+2.3.8
+ENV DB_NAME=medhir
 # Run the FastAPI app
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8090"]

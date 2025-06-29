@@ -40,7 +40,7 @@ RUN adduser --no-create-home -u 1000 -D $APPLICATION_USER
 # Create the application directory
 RUN mkdir /app && chown -R $APPLICATION_USER /app
 
-COPY --chown=$APPLICATION_USER:$APPLICATION_USER build/libs/Attendance-0.0.1-SNAPSHOT.jar /app/app.jar
+COPY --chown=$APPLICATION_USER:$APPLICATION_USER build/libs/attendance-0.0.1.jar /app/app.jar
 
 WORKDIR /app
 

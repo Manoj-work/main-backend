@@ -2,9 +2,14 @@ from fastapi import FastAPI, File, UploadFile, Form
 from fastapi.middleware.cors import CORSMiddleware
 from app.database import users_col
 from app.face_utils import get_face_embedding, compare_embeddings
+from app.health import router as health_router
+
 import numpy as np
 
 app = FastAPI()
+
+# register  the health routes
+app.include_router(health_router)
 
 # Enable CORS for frontend integration
 app.add_middleware(

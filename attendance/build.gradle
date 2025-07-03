@@ -43,6 +43,8 @@ dependencies {
 	
 	// Jackson Java 8 modules for proper date/time serialization
 	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
+	implementation("org.springframework.boot:spring-boot-starter-actuator")
+
 
 }
 

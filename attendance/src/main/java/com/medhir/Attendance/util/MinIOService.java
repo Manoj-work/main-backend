@@ -28,7 +28,7 @@ public class MinIOService {
     private final RestTemplate restTemplate = new RestTemplate();
 
     public String generateUUID() {
-        return restTemplate.getForObject(minioServiceUrl + "/generate-uuid", String.class);
+        return restTemplate.getForObject(minioServiceUrl + "/minio/generate-uuid", String.class);
     }
 
     public String uploadFile(String bucketName, String employeeId, MultipartFile file) {
@@ -44,7 +44,7 @@ public class MinIOService {
         body.add("file", file.getResource());
 
         HttpEntity<MultiValueMap<String, Object>> requestEntity = new HttpEntity<>(body, headers);
-        ResponseEntity<String> response = restTemplate.postForEntity(minioServiceUrl + "/upload", requestEntity, String.class);
+        ResponseEntity<String> response = restTemplate.postForEntity(minioServiceUrl + "/minio/upload", requestEntity, String.class);
 
         return response.getBody(); // MinIO file URL
     }

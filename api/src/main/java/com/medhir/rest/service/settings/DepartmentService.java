@@ -32,15 +32,17 @@ public class DepartmentService {
     public DepartmentModel createDepartment(DepartmentModel department) {
         // Check if company exists
         companyService.getCompanyById(department.getCompanyId())
-            .orElseThrow(() -> new ResourceNotFoundException("Company not found with id: " + department.getCompanyId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Company not found with id: " + department.getCompanyId()));
 
         if (departmentRepository.existsByNameAndCompanyId(department.getName(), department.getCompanyId())) {
             throw new DuplicateResourceException("Department with name " + department.getName() + " already exists in this company");
         }
 
         // Verify leave policy exists
-        leavePolicyService.getLeavePolicyById(department.getLeavePolicy());
-
+        //     leavePolicyService.getLeavePolicyById(department.getLeavePolicy());
+        if (department.getLeavePolicy() != null) {
+            leavePolicyService.getLeavePolicyById(department.getLeavePolicy());
+        }
 
         String newDepartmentId = "DEPT" + snowflakeIdGenerator.nextId();
         department.setDepartmentId(newDepartmentId);
@@ -74,20 +76,27 @@ public class DepartmentService {
 
     public DepartmentModel updateDepartment(String id, DepartmentModel department) {
         DepartmentModel existingDepartment = getDepartmentById(id);
-        
+
         // Check if company exists if companyId is being updated
         if (department.getCompanyId() != null && !department.getCompanyId().equals(existingDepartment.getCompanyId())) {
             companyService.getCompanyById(department.getCompanyId())
-                .orElseThrow(() -> new ResourceNotFoundException("Company not found with id: " + department.getCompanyId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Company not found with id: " + department.getCompanyId()));
         }
-        
-        if (!existingDepartment.getName().equals(department.getName()) && 
-            departmentRepository.existsByNameAndCompanyId(department.getName(), department.getCompanyId())) {
+
+        if (!existingDepartment.getName().equals(department.getName()) &&
+                departmentRepository.existsByNameAndCompanyId(department.getName(), department.getCompanyId())) {
             throw new DuplicateResourceException("Department with name " + department.getName() + " already exists in this company");
         }
 
-        // Verify leave policy exists
-        leavePolicyService.getLeavePolicyById(department.getLeavePolicy());
+        // Only validate leave policy if it's provided
+        if (department.getLeavePolicy() != null) {
+            leavePolicyService.getLeavePolicyById(department.getLeavePolicy());
+        }
+
+        //  Update all fields
+        if (department.getName() != null) {
+            existingDepartment.setName(department.getName());
+        }
 
         existingDepartment.setName(department.getName());
         existingDepartment.setDescription(department.getDescription());
@@ -95,7 +104,9 @@ public class DepartmentService {
         existingDepartment.setLeavePolicy(department.getLeavePolicy());
         existingDepartment.setWeeklyHolidays(department.getWeeklyHolidays());
         existingDepartment.setUpdatedAt(LocalDateTime.now().toString());
-        
+        if(department.getLeavePolicy() != null){
+            existingDepartment.setLeavePolicy(department.getLeavePolicy());
+        }
         // Update companyId if provided
         if (department.getCompanyId() != null) {
             existingDepartment.setCompanyId(department.getCompanyId());

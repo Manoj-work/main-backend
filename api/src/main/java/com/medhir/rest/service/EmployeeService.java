@@ -40,6 +40,12 @@ import java.util.stream.Collectors;
 
 @Service
 public class EmployeeService {
+
+    @Value("${auth.service.url}")
+    String authServiceUrl;
+    @Value("${attendance.service.url}")
+    String attendanceServiceUrl;
+
     @Autowired
     private EmployeeRepository employeeRepository;
     @Autowired
@@ -94,6 +100,24 @@ public class EmployeeService {
             // Set the leave policy ID
             employee.setLeavePolicyId(department.getLeavePolicy());
         }
+
+        StringBuilder fullName = new StringBuilder();
+        if (employee.getFirstName() != null && !employee.getFirstName().trim().isEmpty()) {
+            fullName.append(employee.getFirstName().trim());
+        }
+
+        if (employee.getMiddleName() != null && !employee.getMiddleName().trim().isEmpty()) {
+            if (!fullName.isEmpty()) fullName.append(" ");
+            fullName.append(employee.getMiddleName().trim());
+        }
+
+        if (employee.getLastName() != null && !employee.getLastName().trim().isEmpty()) {
+            if (!fullName.isEmpty()) fullName.append(" ");
+            fullName.append(employee.getLastName().trim());
+        }
+
+        employee.setName(fullName.toString());
+
 
         employee = setDefaultValues(employee);
 
@@ -175,7 +199,8 @@ public class EmployeeService {
                         savedEmployee.getPhone());
             }
 
-
+            // call Attendance Service to register user for face verification
+            registerUserInAttendanceService(savedEmployee);
         } catch (Exception e) {
             // Log the error but don't fail the employee creation
             System.err.println("Failed to register employee in auth/attendance service: " + e.getMessage());
@@ -426,13 +451,13 @@ public class EmployeeService {
 
     // Update Employee
     public EmployeeWithLeaveDetailsDTO updateEmployee(String employeeId, EmployeeModel updatedEmployee,
-            MultipartFile profileImage,
-            MultipartFile aadharImage,
-            MultipartFile panImage,
-            MultipartFile passportImage,
-            MultipartFile drivingLicenseImage,
-            MultipartFile voterIdImage,
-            MultipartFile passbookImage) {
+                                                      MultipartFile profileImage,
+                                                      MultipartFile aadharImage,
+                                                      MultipartFile panImage,
+                                                      MultipartFile passportImage,
+                                                      MultipartFile drivingLicenseImage,
+                                                      MultipartFile voterIdImage,
+                                                      MultipartFile passbookImage) {
         return employeeRepository.findByEmployeeId(employeeId).map(existingEmployee -> {
 
             Optional<EmployeeModel> employeeIDExists = employeeRepository
@@ -459,8 +484,30 @@ public class EmployeeService {
             // Store old reporting manager for comparison
             String oldReportingManager = existingEmployee.getReportingManager();
 
+            StringBuilder fullName = new StringBuilder();
+
+            if (updatedEmployee.getFirstName() != null && !updatedEmployee.getFirstName().trim().isEmpty()) {
+                fullName.append(updatedEmployee.getFirstName().trim());
+            }
+
+            if (updatedEmployee.getMiddleName() != null && !updatedEmployee.getMiddleName().trim().isEmpty()) {
+                if (fullName.length() > 0) fullName.append(" ");
+                fullName.append(updatedEmployee.getMiddleName().trim());
+            }
+
+            if (updatedEmployee.getLastName() != null && !updatedEmployee.getLastName().trim().isEmpty()) {
+                if (fullName.length() > 0) fullName.append(" ");
+                fullName.append(updatedEmployee.getLastName().trim());
+            }
+
+            updatedEmployee.setName(fullName.toString());
+
+
             // Update basic details
-            existingEmployee.setName(updatedEmployee.getName());
+            existingEmployee.setFirstName(updatedEmployee.getFirstName());
+            existingEmployee.setMiddleName(updatedEmployee.getMiddleName());
+            existingEmployee.setLastName(updatedEmployee.getLastName());
+
             existingEmployee.setDesignation(updatedEmployee.getDesignation());
             existingEmployee.setFathersName(updatedEmployee.getFathersName());
             existingEmployee.setOvertimeEligibile(updatedEmployee.isOvertimeEligibile());
@@ -578,7 +625,10 @@ public class EmployeeService {
                         minioService.uploadDocumentsImg(passbookImage, existingEmployee.getEmployeeId()));
             }
 
+
             existingEmployee = setDefaultValues(existingEmployee);
+            // call Attendance Service to update user for face verification
+            updateEmployeeInAttendanceService(existingEmployee);
 
             EmployeeModel savedEmployee = employeeRepository.save(existingEmployee);
 
@@ -629,8 +679,12 @@ public class EmployeeService {
 
     // Set default values for missing fields
     private EmployeeModel setDefaultValues(EmployeeModel employee) {
-        if (employee.getName() == null)
-            employee.setName("");
+        if (employee.getFirstName() == null)
+            employee.setFirstName("");
+        if (employee.getMiddleName() == null)
+            employee.setMiddleName("");
+        if (employee.getLastName() == null)
+            employee.setLastName("");
         if (employee.getDesignation() == null)
             employee.setDesignation("");
         if (employee.getEmailPersonal() == null)
@@ -717,6 +771,82 @@ public class EmployeeService {
         return employee;
     }
 
+    private void registerUserInAuthService(EmployeeModel employee) {
+
+        Map<String, String> request = new HashMap<>();
+        request.put("employeeId", employee.getEmployeeId()); // Assuming getId() returns employee ID
+        request.put("username", employee.getName()); // Username = Employee Name
+        request.put("password", employee.getName()); // Password = Employee Name
+
+        RestTemplate restTemplate = new RestTemplate();
+        try {
+            restTemplate.postForEntity(authServiceUrl, request, String.class);
+            System.out.println("User registered in Auth Service: " + employee.getName());
+        } catch (Exception e) {
+            System.err.println("Failed to register user in Auth Service: " + e.getMessage());
+        }
+    }
+
+    private RestTemplate restTemplate = new RestTemplate();
+
+    public void registerUserInAttendanceService(EmployeeModel employee) {
+        try {
+            // Create request parameters
+            MultiValueMap<String, String> requestBody = new LinkedMultiValueMap<>();
+            requestBody.add("employeeId", employee.getEmployeeId());
+            requestBody.add("firstname", employee.getName());
+            requestBody.add("imgUrl", employee.getEmployeeImgUrl()); // Always using imgUrl
+            requestBody.add("joiningDate", employee.getJoiningDate().toString());
+
+            // Set headers for form-data
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.MULTIPART_FORM_DATA); // Ensures compatibility with @RequestParam
+            HttpEntity<MultiValueMap<String, String>> requestEntity = new HttpEntity<>(requestBody, headers);
+
+            // Call the /register API
+            restTemplate.postForEntity(attendanceServiceUrl + "/register", requestEntity, String.class);
+            System.out.println("User registered in Attendance Service: " + employee.getName());
+
+        } catch (Exception e) {
+            System.err.println("Failed to register user in Attendance Service: " + e.getMessage());
+        }
+    }
+
+    public void updateEmployeeInAttendanceService(EmployeeModel employee) {
+        try {
+            // Create request parameters
+            MultiValueMap<String, String> requestBody = new LinkedMultiValueMap<>();
+            requestBody.add("employeeId", employee.getEmployeeId());
+
+            if (employee.getName() != null && !employee.getName().trim().isEmpty()) {
+                requestBody.add("name", employee.getName());
+            }
+
+            if (employee.getEmployeeImgUrl() != null && !employee.getEmployeeImgUrl().trim().isEmpty()) {
+                requestBody.add("imgUrl", employee.getEmployeeImgUrl());
+            }
+
+            if (employee.getJoiningDate() != null) {
+                requestBody.add("joiningDate", employee.getJoiningDate().toString());
+            }
+
+            // Set headers for form-data
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+
+            HttpEntity<MultiValueMap<String, String>> requestEntity = new HttpEntity<>(requestBody, headers);
+
+            // Make the PUT request
+            ResponseEntity<String> response = restTemplate.exchange(
+                    attendanceServiceUrl + "/update", HttpMethod.PUT, requestEntity, String.class);
+            System.out.println("User Updated in Attendance Service: " + employee.getName());
+
+        } catch (Exception e) {
+            System.err.println("Failed to Update user in Attendance Service: " + e.getMessage());
+
+        }
+    }
+
     public String generateEmployeeId(String companyId) {
         CompanyModel company = companyService.getCompanyById(companyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + companyId));
@@ -732,7 +862,10 @@ public class EmployeeService {
         EmployeeModel employee = new EmployeeModel();
 
         // Set basic details from the request
-        employee.setName(request.getName());
+        employee.setFirstName(request.getName());
+        employee.setMiddleName(request.getName());
+        employee.setLastName(request.getName());
+
         employee.setEmailPersonal(request.getEmail());
         employee.setPhone(request.getPhone());
         employee.setCompanyId(request.getCompanyId());
@@ -755,6 +888,8 @@ public class EmployeeService {
                 savedEmployee.getEmailPersonal(),
                 savedEmployee.getPhone());
 
+        // Register user in attendance service
+        registerUserInAttendanceService(savedEmployee);
 
         return savedEmployee;
     }

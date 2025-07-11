@@ -41,11 +41,6 @@ import java.util.stream.Collectors;
 @Service
 public class EmployeeService {
 
-    @Value("${auth.service.url}")
-    String authServiceUrl;
-    @Value("${attendance.service.url}")
-    String attendanceServiceUrl;
-
     @Autowired
     private EmployeeRepository employeeRepository;
     @Autowired
@@ -199,8 +194,7 @@ public class EmployeeService {
                         savedEmployee.getPhone());
             }
 
-            // call Attendance Service to register user for face verification
-            registerUserInAttendanceService(savedEmployee);
+
         } catch (Exception e) {
             // Log the error but don't fail the employee creation
             System.err.println("Failed to register employee in auth/attendance service: " + e.getMessage());
@@ -627,8 +621,6 @@ public class EmployeeService {
 
 
             existingEmployee = setDefaultValues(existingEmployee);
-            // call Attendance Service to update user for face verification
-            updateEmployeeInAttendanceService(existingEmployee);
 
             EmployeeModel savedEmployee = employeeRepository.save(existingEmployee);
 
@@ -771,81 +763,6 @@ public class EmployeeService {
         return employee;
     }
 
-    private void registerUserInAuthService(EmployeeModel employee) {
-
-        Map<String, String> request = new HashMap<>();
-        request.put("employeeId", employee.getEmployeeId()); // Assuming getId() returns employee ID
-        request.put("username", employee.getName()); // Username = Employee Name
-        request.put("password", employee.getName()); // Password = Employee Name
-
-        RestTemplate restTemplate = new RestTemplate();
-        try {
-            restTemplate.postForEntity(authServiceUrl, request, String.class);
-            System.out.println("User registered in Auth Service: " + employee.getName());
-        } catch (Exception e) {
-            System.err.println("Failed to register user in Auth Service: " + e.getMessage());
-        }
-    }
-
-    private RestTemplate restTemplate = new RestTemplate();
-
-    public void registerUserInAttendanceService(EmployeeModel employee) {
-        try {
-            // Create request parameters
-            MultiValueMap<String, String> requestBody = new LinkedMultiValueMap<>();
-            requestBody.add("employeeId", employee.getEmployeeId());
-            requestBody.add("firstname", employee.getName());
-            requestBody.add("imgUrl", employee.getEmployeeImgUrl()); // Always using imgUrl
-            requestBody.add("joiningDate", employee.getJoiningDate().toString());
-
-            // Set headers for form-data
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.MULTIPART_FORM_DATA); // Ensures compatibility with @RequestParam
-            HttpEntity<MultiValueMap<String, String>> requestEntity = new HttpEntity<>(requestBody, headers);
-
-            // Call the /register API
-            restTemplate.postForEntity(attendanceServiceUrl + "/register", requestEntity, String.class);
-            System.out.println("User registered in Attendance Service: " + employee.getName());
-
-        } catch (Exception e) {
-            System.err.println("Failed to register user in Attendance Service: " + e.getMessage());
-        }
-    }
-
-    public void updateEmployeeInAttendanceService(EmployeeModel employee) {
-        try {
-            // Create request parameters
-            MultiValueMap<String, String> requestBody = new LinkedMultiValueMap<>();
-            requestBody.add("employeeId", employee.getEmployeeId());
-
-            if (employee.getName() != null && !employee.getName().trim().isEmpty()) {
-                requestBody.add("name", employee.getName());
-            }
-
-            if (employee.getEmployeeImgUrl() != null && !employee.getEmployeeImgUrl().trim().isEmpty()) {
-                requestBody.add("imgUrl", employee.getEmployeeImgUrl());
-            }
-
-            if (employee.getJoiningDate() != null) {
-                requestBody.add("joiningDate", employee.getJoiningDate().toString());
-            }
-
-            // Set headers for form-data
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-
-            HttpEntity<MultiValueMap<String, String>> requestEntity = new HttpEntity<>(requestBody, headers);
-
-            // Make the PUT request
-            ResponseEntity<String> response = restTemplate.exchange(
-                    attendanceServiceUrl + "/update", HttpMethod.PUT, requestEntity, String.class);
-            System.out.println("User Updated in Attendance Service: " + employee.getName());
-
-        } catch (Exception e) {
-            System.err.println("Failed to Update user in Attendance Service: " + e.getMessage());
-
-        }
-    }
 
     public String generateEmployeeId(String companyId) {
         CompanyModel company = companyService.getCompanyById(companyId)
@@ -854,44 +771,6 @@ public class EmployeeService {
         String prefix = company.getPrefixForEmpID();
 
         return generatedId.generateId(prefix, EmployeeModel.class, "employeeId");
-    }
-
-    // Register Admin as Employee
-    public EmployeeModel registerAdminAsEmployee(RegisterAdminRequest request) {
-        // Create a new employee model
-        EmployeeModel employee = new EmployeeModel();
-
-        // Set basic details from the request
-        employee.setFirstName(request.getName());
-        employee.setMiddleName(request.getName());
-        employee.setLastName(request.getName());
-
-        employee.setEmailPersonal(request.getEmail());
-        employee.setPhone(request.getPhone());
-        employee.setCompanyId(request.getCompanyId());
-
-        // Set roles as both EMPLOYEE and HRADMIN
-        employee.setRoles(Set.of("EMPLOYEE", "HRADMIN"));
-
-        // Generate employee ID
-        employee.setEmployeeId(generateEmployeeId(request.getCompanyId()));
-
-        // Set default values for required fields
-        employee = setDefaultValues(employee);
-
-        // Save the employee
-        EmployeeModel savedEmployee = employeeRepository.save(employee);
-
-        // Register employee for login with email
-        employeeAuthService.registerEmployee(
-                savedEmployee.getEmployeeId(),
-                savedEmployee.getEmailPersonal(),
-                savedEmployee.getPhone());
-
-        // Register user in attendance service
-        registerUserInAttendanceService(savedEmployee);
-
-        return savedEmployee;
     }
 
     public List<UserCompanyDTO> getEmployeeCompanies(String employeeId) {

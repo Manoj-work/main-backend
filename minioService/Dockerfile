@@ -4,7 +4,7 @@ FROM eclipse-temurin:21-jdk-alpine-3.21 AS jre-builder
 WORKDIR /app
 
 # Copy the application JAR
-COPY build/libs/minioService-0.0.1-SNAPSHOT.jar /app/minioService.jar
+COPY build/libs/minioService-0.0.1.jar /app/minioService.jar
 
 # Install required tools for jlink and unpacking JAR
 RUN apk update && apk add --no-cache tar binutils

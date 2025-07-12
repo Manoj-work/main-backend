@@ -31,7 +31,7 @@ public class CompanyController {
     public List<CompanyModel> getAllCompanies() {
         return companyService.getAllCompanies();
     }
-    
+
     @GetMapping("/{companyId}")
     public ResponseEntity<Optional<CompanyModel>> getCompanyById(@PathVariable String companyId) {
         Optional<CompanyModel> company = companyService.getCompanyById(companyId);

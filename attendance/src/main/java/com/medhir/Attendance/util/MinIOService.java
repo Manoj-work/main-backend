@@ -23,8 +23,6 @@ public class MinIOService {
     @Value("${minio.checkinBucketName}")
     private String checkinBucketName;
 
-
-
     private final RestTemplate restTemplate = new RestTemplate();
 
     public String generateUUID() {

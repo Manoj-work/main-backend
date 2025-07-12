@@ -6,7 +6,6 @@ import com.medhir.rest.exception.ResourceNotFoundException;
 import com.medhir.rest.model.settings.DepartmentModel;
 import com.medhir.rest.model.settings.DesignationModel;
 import com.medhir.rest.repository.settings.DesignationRepository;
-import com.medhir.rest.utils.GeneratedId;
 import com.medhir.rest.utils.SnowflakeIdGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -14,6 +13,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -126,5 +126,9 @@ public class DesignationService {
                             ));
                 })
                 .collect(Collectors.toList());
+    }
+
+    public List<DesignationModel> getDesignationsByIds(Set<String> ids) {
+        return designationRepository.findByDesignationIdIn(ids);
     }
 }

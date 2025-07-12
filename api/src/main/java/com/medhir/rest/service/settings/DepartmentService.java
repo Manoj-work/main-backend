@@ -3,15 +3,15 @@ package com.medhir.rest.service.settings;
 import com.medhir.rest.exception.DuplicateResourceException;
 import com.medhir.rest.exception.ResourceNotFoundException;
 import com.medhir.rest.model.settings.DepartmentModel;
-import com.medhir.rest.service.CompanyService;
 import com.medhir.rest.repository.settings.DepartmentRepository;
-import com.medhir.rest.utils.GeneratedId;
+import com.medhir.rest.service.CompanyService;
 import com.medhir.rest.utils.SnowflakeIdGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class DepartmentService {
@@ -32,7 +32,7 @@ public class DepartmentService {
     public DepartmentModel createDepartment(DepartmentModel department) {
         // Check if company exists
         companyService.getCompanyById(department.getCompanyId())
-                .orElseThrow(() -> new ResourceNotFoundException("Company not found with id: " + department.getCompanyId()));
+            .orElseThrow(() -> new ResourceNotFoundException("Company not found with id: " + department.getCompanyId()));
 
         if (departmentRepository.existsByNameAndCompanyId(department.getName(), department.getCompanyId())) {
             throw new DuplicateResourceException("Department with name " + department.getName() + " already exists in this company");
@@ -76,15 +76,15 @@ public class DepartmentService {
 
     public DepartmentModel updateDepartment(String id, DepartmentModel department) {
         DepartmentModel existingDepartment = getDepartmentById(id);
-
+        
         // Check if company exists if companyId is being updated
         if (department.getCompanyId() != null && !department.getCompanyId().equals(existingDepartment.getCompanyId())) {
             companyService.getCompanyById(department.getCompanyId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Company not found with id: " + department.getCompanyId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Company not found with id: " + department.getCompanyId()));
         }
-
-        if (!existingDepartment.getName().equals(department.getName()) &&
-                departmentRepository.existsByNameAndCompanyId(department.getName(), department.getCompanyId())) {
+        
+        if (!existingDepartment.getName().equals(department.getName()) && 
+            departmentRepository.existsByNameAndCompanyId(department.getName(), department.getCompanyId())) {
             throw new DuplicateResourceException("Department with name " + department.getName() + " already exists in this company");
         }
 
@@ -118,5 +118,9 @@ public class DepartmentService {
     public void deleteDepartment(String id) {
         DepartmentModel department = getDepartmentById(id);
         departmentRepository.deleteById(department.getId());
+    }
+
+    public List<DepartmentModel> getDepartmentsByIds(Set<String> ids) {
+        return departmentRepository.findByDepartmentIdIn(ids);
     }
 }

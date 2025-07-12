@@ -1,6 +1,7 @@
 package com.medhir.rest.service;
 
 import com.medhir.rest.dto.*;
+import com.medhir.rest.exception.BadRequestException;
 import com.medhir.rest.service.auth.EmployeeAuthService;
 import com.medhir.rest.model.EmployeeModel;
 import com.medhir.rest.exception.DuplicateResourceException;
@@ -29,17 +30,18 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
+import com.medhir.rest.dto.EmployeeDTO;
+import com.medhir.rest.mapper.EmployeeMapper;
 
 @Service
 public class EmployeeService {
+
+//    @Value("${auth.service.url}")
+//    String authServiceUrl;
+//    @Value("${attendance.service.url}")
+//    String attendanceServiceUrl;
 
     @Autowired
     private EmployeeRepository employeeRepository;
@@ -63,7 +65,7 @@ public class EmployeeService {
     private LeaveTypeService leaveTypeService;
 
     // Create Employee
-    public EmployeeWithLeaveDetailsDTO createEmployee(EmployeeModel employee,
+    public EmployeeWithLeaveDetailsDTO createEmployee(EmployeeDTO employeeDTO,
                                                       MultipartFile profileImage,
                                                       MultipartFile aadharImage,
                                                       MultipartFile panImage,
@@ -71,6 +73,11 @@ public class EmployeeService {
                                                       MultipartFile drivingLicenseImage,
                                                       MultipartFile voterIdImage,
                                                       MultipartFile passbookImage) {
+
+        EmployeeModel employee = EmployeeMapper.toEmployeeModel(employeeDTO);
+
+        employee.setEmployeeId(generateEmployeeId(employee.getCompanyId()));
+
         if (employeeRepository.findByEmployeeId(employee.getEmployeeId()).isPresent()) {
             throw new DuplicateResourceException("Employee ID already exists: " + employee.getEmployeeId());
         }
@@ -87,34 +94,48 @@ public class EmployeeService {
         // Set role as EMPLOYEE
         employee.setRoles(Set.of("EMPLOYEE"));
 
-        // Set leave policy based on department
+        if ((employee.getDepartment() == null || employee.getDepartment().isEmpty()) &&
+                (employee.getDesignation() != null && !employee.getDesignation().isEmpty())) {
+            throw new BadRequestException("Department must be provided when a designation is specified.");
+        }
+
         if (employee.getDepartment() != null && !employee.getDepartment().isEmpty()) {
+
             DepartmentModel department = departmentService.getDepartmentById(employee.getDepartment());
-            LeavePolicyModel leavePolicy = leavePolicyService.getLeavePolicyById(department.getLeavePolicy());
 
-            // Set the leave policy ID
-            employee.setLeavePolicyId(department.getLeavePolicy());
+            if (department != null) {
+
+                if (department.getLeavePolicy() != null && !department.getLeavePolicy().isEmpty()) {
+                    employee.setLeavePolicyId(department.getLeavePolicy());
+                }
+
+                if (employee.getDesignation() != null && !employee.getDesignation().isEmpty()) {
+                    DesignationModel designation = designationService.getDesignationById(employee.getDesignation());
+
+                    if (designation == null) {
+                        throw new BadRequestException("Designation not found: " + employee.getDesignation());
+                    }
+
+                    if (!designation.getDepartment().equals(department.getDepartmentId())) {
+                        throw new BadRequestException("The given designation does not belong to the selected department.");
+                    }
+                }
+            }
         }
 
-        StringBuilder fullName = new StringBuilder();
+
+        List<String> nameParts = new ArrayList<>();
         if (employee.getFirstName() != null && !employee.getFirstName().trim().isEmpty()) {
-            fullName.append(employee.getFirstName().trim());
+            nameParts.add(employee.getFirstName().trim());
         }
-
         if (employee.getMiddleName() != null && !employee.getMiddleName().trim().isEmpty()) {
-            if (!fullName.isEmpty()) fullName.append(" ");
-            fullName.append(employee.getMiddleName().trim());
+            nameParts.add(employee.getMiddleName().trim());
         }
-
         if (employee.getLastName() != null && !employee.getLastName().trim().isEmpty()) {
-            if (!fullName.isEmpty()) fullName.append(" ");
-            fullName.append(employee.getLastName().trim());
+            nameParts.add(employee.getLastName().trim());
         }
 
-        employee.setName(fullName.toString());
-
-
-        employee = setDefaultValues(employee);
+        employee.setName(String.join(" ", nameParts));
 
         // Generate image URLs only after validation passes
         if (profileImage != null) {
@@ -145,7 +166,6 @@ public class EmployeeService {
                     .setPassbookImgUrl(minioService.uploadDocumentsImg(passbookImage, employee.getEmployeeId()));
         }
 
-        employee.setEmployeeId(generateEmployeeId(employee.getCompanyId()));
         EmployeeModel savedEmployee = employeeRepository.save(employee);
 
         // Update reporting manager's assignTo list if a reporting manager is set
@@ -154,8 +174,7 @@ public class EmployeeService {
         }
 
         // Create response DTO with leave details
-        EmployeeWithLeaveDetailsDTO response = new EmployeeWithLeaveDetailsDTO();
-        BeanUtils.copyProperties(savedEmployee, response);
+        EmployeeWithLeaveDetailsDTO response = EmployeeMapper.toEmployeeWithLeaveDetailsDTO(savedEmployee);
 
         // Populate leave policy and type names
         if (savedEmployee.getLeavePolicyId() != null) {
@@ -193,8 +212,9 @@ public class EmployeeService {
                         savedEmployee.getEmailPersonal(),
                         savedEmployee.getPhone());
             }
-
-
+//
+//            // call Attendance Service to register user for face verification
+//            registerUserInAttendanceService(savedEmployee);
         } catch (Exception e) {
             // Log the error but don't fail the employee creation
             System.err.println("Failed to register employee in auth/attendance service: " + e.getMessage());
@@ -206,55 +226,80 @@ public class EmployeeService {
     // Get All Employees
     public List<EmployeeWithLeaveDetailsDTO> getAllEmployees() {
         List<EmployeeModel> employees = employeeRepository.findAll();
+
+        Set<String> departmentIds = employees.stream()
+                .map(EmployeeModel::getDepartment)
+                .filter(s -> s != null && !s.isEmpty())
+                .collect(Collectors.toSet());
+
+        Set<String> designationIds = employees.stream()
+                .map(EmployeeModel::getDesignation)
+                .filter(s -> s != null && !s.isEmpty())
+                .collect(Collectors.toSet());
+
+        Set<String> leavePolicyIds = employees.stream()
+                .map(EmployeeModel::getLeavePolicyId)
+                .filter(s -> s != null && !s.isEmpty())
+                .collect(Collectors.toSet());
+
+        Map<String, String> departmentNameMap = departmentService.getDepartmentsByIds(departmentIds).stream()
+                .collect(Collectors.toMap(DepartmentModel::getDepartmentId, DepartmentModel::getName));
+
+        Map<String, String> designationNameMap = designationService.getDesignationsByIds(designationIds).stream()
+                .collect(Collectors.toMap(DesignationModel::getDesignationId, DesignationModel::getName));
+
+        Map<String, LeavePolicyModel> leavePolicyMap = leavePolicyService.getLeavePoliciesByIds(leavePolicyIds).stream()
+                .collect(Collectors.toMap(LeavePolicyModel::getLeavePolicyId, lp -> lp));
+
+        Set<String> leaveTypeIds = leavePolicyMap.values().stream()
+                .flatMap(lp -> lp.getLeaveAllocations().stream())
+                .map(LeavePolicyModel.LeaveAllocation::getLeaveTypeId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        Map<String, String> leaveTypeNameMap = leaveTypeService.getLeaveTypesByIds(leaveTypeIds).stream()
+                .collect(Collectors.toMap(LeaveTypeModel::getLeaveTypeId, LeaveTypeModel::getLeaveTypeName));
+
         return employees.stream().map(employee -> {
-            EmployeeWithLeaveDetailsDTO dto = new EmployeeWithLeaveDetailsDTO();
-            BeanUtils.copyProperties(employee, dto);
+            EmployeeWithLeaveDetailsDTO dto = new EmployeeWithLeaveDetailsDTO(employee);
 
-            // Get department name
-            try {
-                if (employee.getDepartment() != null && !employee.getDepartment().isEmpty()) {
-                    dto.setDepartmentName(departmentService.getDepartmentById(employee.getDepartment()).getName());
-                }
-            } catch (Exception e) {
-                dto.setDepartmentName(employee.getDepartment());
-            }
+            // Department name
+            dto.setDepartmentName(
+                    departmentNameMap.getOrDefault(employee.getDepartment(), employee.getDepartment())
+            );
 
-            // Get designation name
-            try {
-                Optional<DesignationModel> designation = Optional
-                        .ofNullable(designationService.getDesignationById(employee.getDesignation()));
-                designation.ifPresent(d -> dto.setDesignationName(d.getName()));
-                if (designation.isEmpty()) {
-                    dto.setDesignationName(employee.getDesignation());
-                }
-            } catch (Exception e) {
-                dto.setDesignationName(employee.getDesignation());
-            }
+            // Designation name
+            dto.setDesignationName(
+                    designationNameMap.getOrDefault(employee.getDesignation(), employee.getDesignation())
+            );
+            // Debug checks
+            System.out.println("Department IDs: " + departmentIds);
+            System.out.println("Designation IDs: " + designationIds);
+            System.out.println("LeavePolicy IDs: " + leavePolicyIds);
+            System.out.println("LeaveType IDs: " + leaveTypeIds);
 
-            // Get leave policy name if available
-            if (employee.getLeavePolicyId() != null) {
-                try {
-                    LeavePolicyModel leavePolicy = leavePolicyService.getLeavePolicyById(employee.getLeavePolicyId());
+            System.out.println("Department map keys: " + departmentNameMap.keySet());
+            System.out.println("Designation map keys: " + designationNameMap.keySet());
+            System.out.println("LeavePolicy map keys: " + leavePolicyMap.keySet());
+            System.out.println("LeaveTypeName map keys: " + leaveTypeNameMap.keySet());
+            // Leave policy & leave types
+            if (employee.getLeavePolicyId() != null && !employee.getLeavePolicyId().isEmpty()) {
+                LeavePolicyModel leavePolicy = leavePolicyMap.get(employee.getLeavePolicyId());
+                if (leavePolicy != null) {
                     dto.setLeavePolicyName(leavePolicy.getName());
 
-                    // Get all leave type names and IDs from the policy
                     List<String> leaveTypeNames = new ArrayList<>();
-                    List<String> leaveTypeIds = new ArrayList<>();
-
-                    leavePolicy.getLeaveAllocations().forEach(allocation -> {
-                        try {
-                            LeaveTypeModel leaveType = leaveTypeService.getLeaveTypeById(allocation.getLeaveTypeId());
-                            leaveTypeNames.add(leaveType.getLeaveTypeName());
-                            leaveTypeIds.add(leaveType.getLeaveTypeId());
-                        } catch (Exception e) {
-                            // Skip if leave type not found
+                    List<String> leaveTypeIdList = new ArrayList<>();
+                    for (LeavePolicyModel.LeaveAllocation allocation : leavePolicy.getLeaveAllocations()) {
+                        String leaveTypeId = allocation.getLeaveTypeId();
+                        String leaveTypeName = leaveTypeNameMap.get(leaveTypeId);
+                        if (leaveTypeName != null) {
+                            leaveTypeNames.add(leaveTypeName);
+                            leaveTypeIdList.add(leaveTypeId);
                         }
-                    });
-
+                    }
                     dto.setLeaveTypeNames(leaveTypeNames);
-                    dto.setLeaveTypeIds(leaveTypeIds);
-                } catch (Exception e) {
-                    // If leave policy not found, leave names and IDs as null
+                    dto.setLeaveTypeIds(leaveTypeIdList);
                 }
             }
 
@@ -276,8 +321,7 @@ public class EmployeeService {
     public List<EmployeeWithLeaveDetailsDTO> getEmployeesByCompanyId(String companyId) {
         List<EmployeeModel> employees = employeeRepository.findByCompanyId(companyId);
         return employees.stream().map(employee -> {
-            EmployeeWithLeaveDetailsDTO dto = new EmployeeWithLeaveDetailsDTO();
-            BeanUtils.copyProperties(employee, dto);
+            EmployeeWithLeaveDetailsDTO dto = EmployeeMapper.toEmployeeWithLeaveDetailsDTO(employee);
 
             // Get department name
             try {
@@ -334,8 +378,7 @@ public class EmployeeService {
     // Get Employee By EmployeeId
     public Optional<EmployeeWithLeaveDetailsDTO> getEmployeeById(String employeeId) {
         return employeeRepository.findByEmployeeId(employeeId).map(employee -> {
-            EmployeeWithLeaveDetailsDTO dto = new EmployeeWithLeaveDetailsDTO();
-            BeanUtils.copyProperties(employee, dto);
+            EmployeeWithLeaveDetailsDTO dto = EmployeeMapper.toEmployeeWithLeaveDetailsDTO(employee);
 
             // Get department name
             try {
@@ -444,7 +487,7 @@ public class EmployeeService {
     }
 
     // Update Employee
-    public EmployeeWithLeaveDetailsDTO updateEmployee(String employeeId, EmployeeModel updatedEmployee,
+    public EmployeeWithLeaveDetailsDTO updateEmployee(String employeeId, EmployeeDTO updatedEmployeeDTO,
                                                       MultipartFile profileImage,
                                                       MultipartFile aadharImage,
                                                       MultipartFile panImage,
@@ -455,21 +498,21 @@ public class EmployeeService {
         return employeeRepository.findByEmployeeId(employeeId).map(existingEmployee -> {
 
             Optional<EmployeeModel> employeeIDExists = employeeRepository
-                    .findByEmployeeId(updatedEmployee.getEmployeeId());
+                    .findByEmployeeId(updatedEmployeeDTO.getEmployeeId());
             if (employeeIDExists.isPresent() && !employeeIDExists.get().getEmployeeId().equals(employeeId)) {
-                throw new DuplicateResourceException("Employee ID already exists: " + updatedEmployee.getEmployeeId());
+                throw new DuplicateResourceException("Employee ID already exists: " + updatedEmployeeDTO.getEmployeeId());
             }
 
-            if (updatedEmployee.getEmailPersonal() != null) {
+            if (updatedEmployeeDTO.getEmailPersonal() != null) {
                 Optional<EmployeeModel> emailExists = employeeRepository
-                        .findByEmailPersonal(updatedEmployee.getEmailPersonal());
+                        .findByEmailPersonal(updatedEmployeeDTO.getEmailPersonal());
                 if (emailExists.isPresent() && !emailExists.get().getEmployeeId().equals(employeeId)) {
                     throw new DuplicateResourceException(
                             emailExists.get().getEmailPersonal() + " : Email is already in use by another Employee");
                 }
             }
 
-            Optional<EmployeeModel> phoneExists = employeeRepository.findByPhone(updatedEmployee.getPhone());
+            Optional<EmployeeModel> phoneExists = employeeRepository.findByPhone(updatedEmployeeDTO.getPhone());
             if (phoneExists.isPresent() && !phoneExists.get().getEmployeeId().equals(employeeId)) {
                 throw new DuplicateResourceException(
                         phoneExists.get().getPhone() + " : Phone number is already in use by another Employee");
@@ -480,51 +523,51 @@ public class EmployeeService {
 
             StringBuilder fullName = new StringBuilder();
 
-            if (updatedEmployee.getFirstName() != null && !updatedEmployee.getFirstName().trim().isEmpty()) {
-                fullName.append(updatedEmployee.getFirstName().trim());
+            if (updatedEmployeeDTO.getFirstName() != null && !updatedEmployeeDTO.getFirstName().trim().isEmpty()) {
+                fullName.append(updatedEmployeeDTO.getFirstName().trim());
             }
 
-            if (updatedEmployee.getMiddleName() != null && !updatedEmployee.getMiddleName().trim().isEmpty()) {
+            if (updatedEmployeeDTO.getMiddleName() != null && !updatedEmployeeDTO.getMiddleName().trim().isEmpty()) {
                 if (fullName.length() > 0) fullName.append(" ");
-                fullName.append(updatedEmployee.getMiddleName().trim());
+                fullName.append(updatedEmployeeDTO.getMiddleName().trim());
             }
 
-            if (updatedEmployee.getLastName() != null && !updatedEmployee.getLastName().trim().isEmpty()) {
+            if (updatedEmployeeDTO.getLastName() != null && !updatedEmployeeDTO.getLastName().trim().isEmpty()) {
                 if (fullName.length() > 0) fullName.append(" ");
-                fullName.append(updatedEmployee.getLastName().trim());
+                fullName.append(updatedEmployeeDTO.getLastName().trim());
             }
 
-            updatedEmployee.setName(fullName.toString());
+            updatedEmployeeDTO.setName(fullName.toString());
 
 
             // Update basic details
-            existingEmployee.setFirstName(updatedEmployee.getFirstName());
-            existingEmployee.setMiddleName(updatedEmployee.getMiddleName());
-            existingEmployee.setLastName(updatedEmployee.getLastName());
-
-            existingEmployee.setDesignation(updatedEmployee.getDesignation());
-            existingEmployee.setFathersName(updatedEmployee.getFathersName());
-            existingEmployee.setOvertimeEligibile(updatedEmployee.isOvertimeEligibile());
-            existingEmployee.setPfEnrolled(updatedEmployee.isPfEnrolled());
-            existingEmployee.setUanNumber(updatedEmployee.getUanNumber());
-            existingEmployee.setEsicEnrolled(updatedEmployee.isEsicEnrolled());
-            existingEmployee.setEsicNumber(updatedEmployee.getEsicNumber());
-            existingEmployee.setWeeklyOffs(updatedEmployee.getWeeklyOffs());
-            existingEmployee.setEmailPersonal(updatedEmployee.getEmailPersonal());
-            existingEmployee.setEmailOfficial(updatedEmployee.getEmailOfficial());
-            existingEmployee.setPhone(updatedEmployee.getPhone());
-            existingEmployee.setAlternatePhone(updatedEmployee.getAlternatePhone());
-            existingEmployee.setDepartment(updatedEmployee.getDepartment());
-            existingEmployee.setGender(updatedEmployee.getGender());
-            existingEmployee.setReportingManager(updatedEmployee.getReportingManager());
-            existingEmployee.setPermanentAddress(updatedEmployee.getPermanentAddress());
-            existingEmployee.setCurrentAddress(updatedEmployee.getCurrentAddress());
-            existingEmployee.setSalaryDetails(updatedEmployee.getSalaryDetails());
-            existingEmployee.setJoiningDate(updatedEmployee.getJoiningDate());
+            existingEmployee.setName(updatedEmployeeDTO.getName());
+            existingEmployee.setDesignation(updatedEmployeeDTO.getDesignation());
+            existingEmployee.setFathersName(updatedEmployeeDTO.getFathersName());
+            existingEmployee.setOvertimeEligibile(updatedEmployeeDTO.isOvertimeEligibile());
+            existingEmployee.setPfEnrolled(updatedEmployeeDTO.isPfEnrolled());
+            existingEmployee.setUanNumber(updatedEmployeeDTO.getUanNumber());
+            existingEmployee.setEsicEnrolled(updatedEmployeeDTO.isEsicEnrolled());
+            existingEmployee.setEsicNumber(updatedEmployeeDTO.getEsicNumber());
+            existingEmployee.setWeeklyOffs(updatedEmployeeDTO.getWeeklyOffs());
+            existingEmployee.setEmailPersonal(updatedEmployeeDTO.getEmailPersonal());
+            existingEmployee.setEmailOfficial(updatedEmployeeDTO.getEmailOfficial());
+            existingEmployee.setPhone(updatedEmployeeDTO.getPhone());
+            existingEmployee.setAlternatePhone(updatedEmployeeDTO.getAlternatePhone());
+            existingEmployee.setDepartment(updatedEmployeeDTO.getDepartment());
+            existingEmployee.setGender(updatedEmployeeDTO.getGender());
+            existingEmployee.setReportingManager(updatedEmployeeDTO.getReportingManager());
+            existingEmployee.setPermanentAddress(updatedEmployeeDTO.getPermanentAddress());
+            existingEmployee.setCurrentAddress(updatedEmployeeDTO.getCurrentAddress());
+            existingEmployee.setSalaryDetails(EmployeeMapper.toModel(updatedEmployeeDTO.getSalaryDetails()));
+            existingEmployee.setJoiningDate(updatedEmployeeDTO.getJoiningDate());
+            existingEmployee.setFirstName(updatedEmployeeDTO.getFirstName());
+            existingEmployee.setMiddleName(updatedEmployeeDTO.getMiddleName());
+            existingEmployee.setLastName(updatedEmployeeDTO.getLastName());
 
             // Update leave policy based on department
-            if (updatedEmployee.getDepartment() != null && !updatedEmployee.getDepartment().isEmpty()) {
-                DepartmentModel department = departmentService.getDepartmentById(updatedEmployee.getDepartment());
+            if (updatedEmployeeDTO.getDepartment() != null && !updatedEmployeeDTO.getDepartment().isEmpty()) {
+                DepartmentModel department = departmentService.getDepartmentById(updatedEmployeeDTO.getDepartment());
                 LeavePolicyModel leavePolicy = leavePolicyService.getLeavePolicyById(department.getLeavePolicy());
 
                 // Set the leave policy ID
@@ -532,47 +575,24 @@ public class EmployeeService {
             }
 
             // Update Bank Details
-            if (updatedEmployee.getBankDetails() != null) {
+            if (updatedEmployeeDTO.getBankDetails() != null) {
                 if (existingEmployee.getBankDetails() == null) {
                     existingEmployee.setBankDetails(new EmployeeModel.BankDetails());
                 }
-                existingEmployee.getBankDetails().setAccountNumber(updatedEmployee.getBankDetails().getAccountNumber());
-                existingEmployee.getBankDetails()
-                        .setAccountHolderName(updatedEmployee.getBankDetails().getAccountHolderName());
-                existingEmployee.getBankDetails().setIfscCode(updatedEmployee.getBankDetails().getIfscCode());
-                existingEmployee.getBankDetails().setBankName(updatedEmployee.getBankDetails().getBankName());
-                existingEmployee.getBankDetails().setBranchName(updatedEmployee.getBankDetails().getBranchName());
-                existingEmployee.getBankDetails().setUpiId(updatedEmployee.getBankDetails().getUpiId());
-                existingEmployee.getBankDetails()
-                        .setUpiPhoneNumber(updatedEmployee.getBankDetails().getUpiPhoneNumber());
+                existingEmployee.setBankDetails(EmployeeMapper.toModel(updatedEmployeeDTO.getBankDetails()));
             }
 
             // Update ID Proofs
-            if (updatedEmployee.getIdProofs() != null) {
+            if (updatedEmployeeDTO.getIdProofs() != null) {
                 if (existingEmployee.getIdProofs() == null) {
                     existingEmployee.setIdProofs(new EmployeeModel.IdProofs());
                 }
-                existingEmployee.getIdProofs().setAadharNo(updatedEmployee.getIdProofs().getAadharNo());
-                existingEmployee.getIdProofs().setPanNo(updatedEmployee.getIdProofs().getPanNo());
-                existingEmployee.getIdProofs().setPassport(updatedEmployee.getIdProofs().getPassport());
-                existingEmployee.getIdProofs().setDrivingLicense(updatedEmployee.getIdProofs().getDrivingLicense());
-                existingEmployee.getIdProofs().setVoterId(updatedEmployee.getIdProofs().getVoterId());
+                existingEmployee.setIdProofs(EmployeeMapper.toModel(updatedEmployeeDTO.getIdProofs()));
             }
 
             // Update Salary Details
-            if (updatedEmployee.getSalaryDetails() != null) {
-                if (existingEmployee.getSalaryDetails() == null) {
-                    existingEmployee.setSalaryDetails(new EmployeeModel.SalaryDetails());
-                }
-                existingEmployee.getSalaryDetails().setAnnualCtc(updatedEmployee.getSalaryDetails().getAnnualCtc());
-                existingEmployee.getSalaryDetails().setMonthlyCtc(updatedEmployee.getSalaryDetails().getMonthlyCtc());
-                existingEmployee.getSalaryDetails().setBasicSalary(updatedEmployee.getSalaryDetails().getBasicSalary());
-                existingEmployee.getSalaryDetails().setHra(updatedEmployee.getSalaryDetails().getHra());
-                existingEmployee.getSalaryDetails().setAllowances(updatedEmployee.getSalaryDetails().getAllowances());
-                existingEmployee.getSalaryDetails()
-                        .setEmployerPfContribution(updatedEmployee.getSalaryDetails().getEmployerPfContribution());
-                existingEmployee.getSalaryDetails()
-                        .setEmployeePfContribution(updatedEmployee.getSalaryDetails().getEmployeePfContribution());
+            if (updatedEmployeeDTO.getSalaryDetails() != null) {
+                existingEmployee.setSalaryDetails(EmployeeMapper.toModel(updatedEmployeeDTO.getSalaryDetails()));
             }
 
             // Preserve existing images or update if a new image is uploaded
@@ -619,14 +639,15 @@ public class EmployeeService {
                         minioService.uploadDocumentsImg(passbookImage, existingEmployee.getEmployeeId()));
             }
 
+            // existingEmployee = setDefaultValues(existingEmployee);
 
-            existingEmployee = setDefaultValues(existingEmployee);
+//            // call Attendance Service to update user for face verification
+//            updateEmployeeInAttendanceService(existingEmployee);
 
             EmployeeModel savedEmployee = employeeRepository.save(existingEmployee);
 
             // Create response DTO with leave details
-            EmployeeWithLeaveDetailsDTO response = new EmployeeWithLeaveDetailsDTO();
-            BeanUtils.copyProperties(savedEmployee, response);
+            EmployeeWithLeaveDetailsDTO response = EmployeeMapper.toEmployeeWithLeaveDetailsDTO(savedEmployee);
 
             // Populate leave policy and type names
             if (savedEmployee.getLeavePolicyId() != null) {
@@ -657,7 +678,7 @@ public class EmployeeService {
             }
 
             // If reporting manager changed, update both old and new manager's assignTo lists
-            String newReportingManager = updatedEmployee.getReportingManager() != null ? updatedEmployee.getReportingManager() : "";
+            String newReportingManager = updatedEmployeeDTO.getReportingManager() != null ? updatedEmployeeDTO.getReportingManager() : "";
             if (!newReportingManager.equals(oldReportingManager)) {
                 // Update old manager's assignTo list (remove this employee)
                 updateManagerAssignTo(oldReportingManager);
@@ -668,101 +689,6 @@ public class EmployeeService {
             return response;
         }).orElseThrow(() -> new ResourceNotFoundException("Employee with ID " + employeeId + " not found"));
     }
-
-    // Set default values for missing fields
-    private EmployeeModel setDefaultValues(EmployeeModel employee) {
-        if (employee.getFirstName() == null)
-            employee.setFirstName("");
-        if (employee.getMiddleName() == null)
-            employee.setMiddleName("");
-        if (employee.getLastName() == null)
-            employee.setLastName("");
-        if (employee.getDesignation() == null)
-            employee.setDesignation("");
-        if (employee.getEmailPersonal() == null)
-            employee.setEmailPersonal("");
-        if (employee.getPhone() == null)
-            employee.setPhone("");
-        if (employee.getAlternatePhone() == null)
-            employee.setAlternatePhone("");
-        if (employee.getDepartment() == null)
-            employee.setDepartment("");
-        if (employee.getGender() == null)
-            employee.setGender("");
-        if (employee.getReportingManager() == null)
-            employee.setReportingManager("");
-        if (employee.getPermanentAddress() == null)
-            employee.setPermanentAddress("");
-        if (employee.getCurrentAddress() == null)
-            employee.setCurrentAddress("");
-
-        // Initialize assignTo list if null
-        if (employee.getAssignTo() == null) {
-            employee.setAssignTo(new ArrayList<>());
-        }
-
-        // Update assignTo lists for all managers
-        updateAllManagersAssignTo();
-
-        // ID Proofs
-        if (employee.getIdProofs() == null) {
-            employee.setIdProofs(new EmployeeModel.IdProofs());
-        } else {
-            if (employee.getIdProofs().getAadharNo() == null)
-                employee.getIdProofs().setAadharNo("");
-            if (employee.getIdProofs().getPanNo() == null)
-                employee.getIdProofs().setPanNo("");
-            if (employee.getIdProofs().getPassport() == null)
-                employee.getIdProofs().setPassport("");
-            if (employee.getIdProofs().getDrivingLicense() == null)
-                employee.getIdProofs().setDrivingLicense("");
-            if (employee.getIdProofs().getVoterId() == null)
-                employee.getIdProofs().setVoterId("");
-        }
-
-        // Bank Details
-        if (employee.getBankDetails() == null) {
-            employee.setBankDetails(new EmployeeModel.BankDetails());
-        } else {
-            if (employee.getBankDetails().getAccountNumber() == null)
-                employee.getBankDetails().setAccountNumber("");
-            if (employee.getBankDetails().getAccountHolderName() == null)
-                employee.getBankDetails().setAccountHolderName("");
-            if (employee.getBankDetails().getIfscCode() == null)
-                employee.getBankDetails().setIfscCode("");
-            if (employee.getBankDetails().getBankName() == null)
-                employee.getBankDetails().setBankName("");
-            if (employee.getBankDetails().getBranchName() == null)
-                employee.getBankDetails().setBranchName("");
-            if (employee.getBankDetails().getUpiId() == null)
-                employee.getBankDetails().setUpiId("");
-            if (employee.getBankDetails().getUpiPhoneNumber() == null)
-                employee.getBankDetails().setUpiPhoneNumber("");
-        }
-
-        // Salary Details
-        if (employee.getSalaryDetails() == null) {
-            employee.setSalaryDetails(new EmployeeModel.SalaryDetails());
-        } else {
-            if (employee.getSalaryDetails().getAnnualCtc() == null)
-                employee.getSalaryDetails().setAnnualCtc(0.0);
-            if (employee.getSalaryDetails().getMonthlyCtc() == null)
-                employee.getSalaryDetails().setMonthlyCtc(0.0);
-            if (employee.getSalaryDetails().getBasicSalary() == null)
-                employee.getSalaryDetails().setBasicSalary(0.0);
-            if (employee.getSalaryDetails().getHra() == null)
-                employee.getSalaryDetails().setHra(0.0);
-            if (employee.getSalaryDetails().getAllowances() == null)
-                employee.getSalaryDetails().setAllowances(0.0);
-            if (employee.getSalaryDetails().getEmployerPfContribution() == null)
-                employee.getSalaryDetails().setEmployerPfContribution(0.0);
-            if (employee.getSalaryDetails().getEmployeePfContribution() == null)
-                employee.getSalaryDetails().setEmployeePfContribution(0.0);
-        }
-
-        return employee;
-    }
-
 
     public String generateEmployeeId(String companyId) {
         CompanyModel company = companyService.getCompanyById(companyId)
@@ -837,64 +763,96 @@ public class EmployeeService {
     // Get All Employees by Company ID with additional details
     public List<CompanyEmployeeDTO> getAllEmployeesByCompanyIdWithDetails(String companyId) {
         List<EmployeeModel> employees = employeeRepository.findByCompanyId(companyId);
+
+        // Batch fetch: Departments, Designations, Leave Policies, Reporting Managers, Leave Types
+        Set<String> departmentIds = employees.stream()
+                .map(EmployeeModel::getDepartment)
+                .filter(s -> s != null && !s.isEmpty())
+                .collect(Collectors.toSet());
+
+        Set<String> designationIds = employees.stream()
+                .map(EmployeeModel::getDesignation)
+                .filter(s -> s != null && !s.isEmpty())
+                .collect(Collectors.toSet());
+
+        Set<String> reportingManagerIds = employees.stream()
+                .map(EmployeeModel::getReportingManager)
+                .filter(s -> s != null && !s.isEmpty())
+                .collect(Collectors.toSet());
+
+        Set<String> leavePolicyIds = employees.stream()
+                .map(EmployeeModel::getLeavePolicyId)
+                .filter(s -> s != null && !s.isEmpty())
+                .collect(Collectors.toSet());
+
+        // Get data maps
+        Map<String, String> departmentNameMap = departmentService.getDepartmentsByIds(departmentIds).stream()
+                .collect(Collectors.toMap(DepartmentModel::getDepartmentId, DepartmentModel::getName));
+
+        Map<String, String> designationNameMap = designationService.getDesignationsByIds(designationIds).stream()
+                .collect(Collectors.toMap(DesignationModel::getDesignationId, DesignationModel::getName));
+
+        Map<String, EmployeeModel> managerMap = employeeRepository.findByEmployeeIdIn(reportingManagerIds).stream()
+                .collect(Collectors.toMap(EmployeeModel::getEmployeeId, e -> e));
+
+        Map<String, LeavePolicyModel> leavePolicyMap = leavePolicyService.getLeavePoliciesByIds(leavePolicyIds).stream()
+                .collect(Collectors.toMap(LeavePolicyModel::getLeavePolicyId, lp -> lp));
+
+        // Collect ALL unique leave type IDs
+        Set<String> leaveTypeIds = leavePolicyMap.values().stream()
+                .flatMap(lp -> lp.getLeaveAllocations().stream())
+                .map(LeavePolicyModel.LeaveAllocation::getLeaveTypeId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        Map<String, String> leaveTypeNameMap = leaveTypeService.getLeaveTypesByIds(leaveTypeIds).stream()
+                .collect(Collectors.toMap(LeaveTypeModel::getLeaveTypeId, LeaveTypeModel::getLeaveTypeName));
+
+        // Final DTO mapping
         return employees.stream().map(employee -> {
             CompanyEmployeeDTO dto = new CompanyEmployeeDTO(employee);
 
-            // Get department name
-            try {
-                if (employee.getDepartment() != null && !employee.getDepartment().isEmpty()) {
-                    dto.setDepartmentName(departmentService.getDepartmentById(employee.getDepartment()).getName());
-                }
-            } catch (Exception e) {
-                dto.setDepartmentName(employee.getDepartment());
-            }
+            // Department name
+            dto.setDepartmentName(
+                    departmentNameMap.getOrDefault(employee.getDepartment(), employee.getDepartment())
+            );
 
-            // Get designation name
-            try {
-                Optional<DesignationModel> designation = Optional
-                        .ofNullable(designationService.getDesignationById(employee.getDesignation()));
-                designation.ifPresent(d -> dto.setDesignationName(d.getName()));
-                if (designation.isEmpty()) {
-                    dto.setDesignationName(employee.getDesignation());
-                }
-            } catch (Exception e) {
-                dto.setDesignationName(employee.getDesignation());
-            }
+            // Designation name
+            dto.setDesignationName(
+                    designationNameMap.getOrDefault(employee.getDesignation(), employee.getDesignation())
+            );
 
-            // Get reporting manager name
+            // Reporting manager name
             if (employee.getReportingManager() != null && !employee.getReportingManager().isEmpty()) {
-                employeeRepository.findByEmployeeId(employee.getReportingManager())
-                        .ifPresent(manager -> dto.setReportingManagerName(manager.getName()));
+                dto.setReportingManagerName(
+                        managerMap.getOrDefault(employee.getReportingManager(), new EmployeeModel())
+                                .getName()
+                );
             }
 
-            // Get leave policy name and leave type names if available
-            if (employee.getLeavePolicyId() != null) {
-                try {
-                    LeavePolicyModel leavePolicy = leavePolicyService.getLeavePolicyById(employee.getLeavePolicyId());
-                    dto.setLeavePolicyName(leavePolicy.getName());
+            // Leave policy & types
+            if (employee.getLeavePolicyId() != null && !employee.getLeavePolicyId().isEmpty()) {
+                LeavePolicyModel policy = leavePolicyMap.get(employee.getLeavePolicyId());
+                if (policy != null) {
+                    dto.setLeavePolicyName(policy.getName());
 
-                    // Get all leave type names and IDs from the policy
                     List<String> leaveTypeNames = new ArrayList<>();
-                    List<String> leaveTypeIds = new ArrayList<>();
+                    List<String> leaveTypeIdList = new ArrayList<>();
 
-                    leavePolicy.getLeaveAllocations().forEach(allocation -> {
-                        try {
-                            LeaveTypeModel leaveType = leaveTypeService.getLeaveTypeById(allocation.getLeaveTypeId());
-                            leaveTypeNames.add(leaveType.getLeaveTypeName());
-                            leaveTypeIds.add(leaveType.getLeaveTypeId());
-                        } catch (Exception e) {
-                            // Skip if leave type not found
+                    for (LeavePolicyModel.LeaveAllocation alloc : policy.getLeaveAllocations()) {
+                        String ltId = alloc.getLeaveTypeId();
+                        String ltName = leaveTypeNameMap.get(ltId);
+                        if (ltName != null) {
+                            leaveTypeIdList.add(ltId);
+                            leaveTypeNames.add(ltName);
                         }
-                    });
-
+                    }
                     dto.setLeaveTypeNames(leaveTypeNames);
-                    dto.setLeaveTypeIds(leaveTypeIds);
-                } catch (Exception e) {
-                    // If leave policy not found, leave names and IDs as null
+                    dto.setLeaveTypeIds(leaveTypeIdList);
                 }
             }
 
-            // Copy assignTo list from employee model
+            // Keep assignTo list
             dto.setAssignTo(employee.getAssignTo());
 
             return dto;

@@ -1,7 +1,7 @@
 package com.medhir.rest.controller.settings;
 
-import com.medhir.rest.service.settings.LeaveTypeService;
 import com.medhir.rest.model.settings.LeaveTypeModel;
+import com.medhir.rest.service.settings.LeaveTypeService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;

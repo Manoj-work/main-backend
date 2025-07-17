@@ -50,6 +50,7 @@ public class SecurityConfig {
                                 "/api/attendance/upload",
                                 "/employee/**"
                         ).permitAll()
+                        .requestMatchers("/**").hasAnyAuthority("COMPANY_HEAD", "SUPERADMIN")
 
                         // Only HR Admin can access /hradmin/**
                         .requestMatchers("/hradmin/**").hasAnyAuthority("HRADMIN", "SUPERADMIN")

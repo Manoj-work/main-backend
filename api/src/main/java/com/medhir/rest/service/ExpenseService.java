@@ -1,9 +1,8 @@
 package com.medhir.rest.service;
 
-import com.medhir.rest.exception.DuplicateResourceException;
 import com.medhir.rest.exception.ResourceNotFoundException;
 import com.medhir.rest.model.Expense;
-import com.medhir.rest.repository.CompanyRepository;
+import com.medhir.rest.repository.company.CompanyRepository;
 import com.medhir.rest.repository.ExpenseRepository;
 import com.medhir.rest.utils.MinioService;
 import com.medhir.rest.utils.SnowflakeIdGenerator;
@@ -12,7 +11,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
-import java.util.Optional;
 
 @Service
 public class ExpenseService {

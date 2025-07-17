@@ -1,4 +1,4 @@
-package com.medhir.rest.controller;
+package com.medhir.rest.controller.employee;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -12,9 +12,9 @@ import com.medhir.rest.dto.EmployeeWithLeaveDetailsDTO;
 import com.medhir.rest.dto.EmployeeLeavePolicyWeeklyOffsDTO;
 import com.medhir.rest.dto.EmployeeDTO;
 import com.medhir.rest.exception.ResourceNotFoundException;
-import com.medhir.rest.model.EmployeeModel;
+import com.medhir.rest.model.employee.EmployeeModel;
 import com.medhir.rest.repository.ModuleRepository;
-import com.medhir.rest.service.EmployeeService;
+import com.medhir.rest.service.employee.EmployeeService;
 import com.medhir.rest.utils.GeneratedId;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;

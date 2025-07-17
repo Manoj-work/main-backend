@@ -27,12 +27,17 @@ public class MinioService {
     @Value("${minio.documentBucketName}")
     private String documentBucketName;
 
+    @Value("${minio.billsBucketName}")
+    private String billsBucketName;
+
+    @Value("${minio.assetBucketName}")
+    private String assetBucketName;
+
     RestTemplate restTemplate = new RestTemplate();
 
     public String generateUUID() {
         return restTemplate.getForObject(minioserviceUrl + "/minio/generate-uuid", String.class);
     }
-
     public String uploadFile(String bucketName, MultipartFile file,String employeeId) {
 
         String uniqueId = generateUUID(); // Fetch UUID from MinIO Service
@@ -62,5 +67,17 @@ public class MinioService {
     }
     public String UploadexpensesImg(MultipartFile file, String projectId){
         return uploadFile(expenseBucketName,file,projectId);
+    }
+
+    public String uploadBillAttachment(MultipartFile file, String billId) {
+        return uploadFile(billsBucketName, file, billId);
+    }
+
+    public String uploadPaymentProof(MultipartFile file, String paymentId) {
+        return uploadFile(billsBucketName, file, paymentId);
+    }
+
+    public String uploadAssetInvoice(MultipartFile file, Long vendorId) {
+        return uploadFile(assetBucketName, file, vendorId.toString());
     }
 }

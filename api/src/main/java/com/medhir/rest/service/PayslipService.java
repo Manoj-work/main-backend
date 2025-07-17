@@ -39,7 +39,7 @@ public class PayslipService {
 
         // Create payslip model
         PayslipModel payslip = new PayslipModel();
-        
+
         // Set employee details
         payslip.setEmployeeId(employee.getEmployeeId());
         payslip.setEmployeeName(employee.getName());
@@ -50,7 +50,7 @@ public class PayslipService {
 
         // Format month with proper capitalization
         String formattedMonth = formatMonth(month);
-        
+
         // Set payslip period
         payslip.setMonth(formattedMonth);
         payslip.setYear(year);
@@ -75,14 +75,14 @@ public class PayslipService {
 
         // Calculate total earnings
         payslip.setTotalEarningsPerMonth(
-            payslip.getBasicSalaryPerMonth() +
-            payslip.getHraPerMonth() +
-            payslip.getOtherAllowancesPerMonth()
+                payslip.getBasicSalaryPerMonth() +
+                        payslip.getHraPerMonth() +
+                        payslip.getOtherAllowancesPerMonth()
         );
         payslip.setTotalEarningsThisMonth(
-            payslip.getBasicSalaryThisMonth() +
-            payslip.getHraThisMonth() +
-            payslip.getOtherAllowancesThisMonth()
+                payslip.getBasicSalaryThisMonth() +
+                        payslip.getHraThisMonth() +
+                        payslip.getOtherAllowancesThisMonth()
         );
 
         // Calculate deductions

@@ -1,7 +1,7 @@
 package com.medhir.rest.service.auth;
 
-import com.medhir.rest.model.auth.EmployeeAuth;
 import com.medhir.rest.model.EmployeeModel;
+import com.medhir.rest.model.auth.EmployeeAuth;
 import com.medhir.rest.repository.EmployeeRepository;
 import com.medhir.rest.service.CompanyService;
 import io.jsonwebtoken.Claims;

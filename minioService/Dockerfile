@@ -50,7 +50,7 @@ RUN adduser --no-create-home -u 1000 -D $APPLICATION_USER
 RUN mkdir /app && chown -R $APPLICATION_USER /app
 
 # Copy the application JAR
-COPY --chown=$APPLICATION_USER:$APPLICATION_USER build/libs/minioService-0.0.1-SNAPSHOT.jar /app/minioService.jar
+COPY --chown=$APPLICATION_USER:$APPLICATION_USER build/libs/minioService-0.0.1.jar /app/minioService.jar
 
 WORKDIR /app
 USER $APPLICATION_USER

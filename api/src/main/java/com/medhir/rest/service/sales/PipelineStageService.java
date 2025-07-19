@@ -52,7 +52,7 @@ public class PipelineStageService {
         return mapToResponse(stage);
     }
 
-    // 🎯 Create new pipeline stage
+    // Create new pipeline stage
     public PipelineStageResponse createStage(CreatePipelineStageRequest request, String createdBy) {
         validateStageNameUnique(request.getName());
         validateFormTypeConfiguration(request.isForm(), request.getFormType());

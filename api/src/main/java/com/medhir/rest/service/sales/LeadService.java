@@ -188,7 +188,7 @@ public class LeadService {
         return createLead(lead);
     }
 
-    // ✏️ Update existing lead
+    // Update existing lead
     public LeadModel updateLead(String id, LeadModel updatedLead) {
         LeadModel existingLead = getLeadByLeadId(id); // Ensures lead exists
         updatedLead.setLeadId(existingLead.getLeadId()); // Retain original ID
@@ -309,7 +309,7 @@ public class LeadService {
         // return leadRepository.findByManagerId(managerId);
     }
 
-    // 🎯 Lead Conversion Method
+    // Lead Conversion Method
     public LeadModel convertLead(String leadId, ConvertLeadRequestDTO conversionData, String user) {
         LeadModel lead = getLeadByLeadId(leadId);
         

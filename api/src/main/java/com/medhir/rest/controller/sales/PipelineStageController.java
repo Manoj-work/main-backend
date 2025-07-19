@@ -23,68 +23,68 @@ public class PipelineStageController {
     @Autowired
     private PipelineStageMigrationService migrationService;
 
-    // 🎯 Get all active pipeline stages
+    // Get all active pipeline stages
     @GetMapping
     public List<PipelineStageResponse> getAllActiveStages() {
         return pipelineStageService.getAllActiveStages();
     }
 
-    // 🎯 Get all pipeline stages (including inactive)
+    // Get all pipeline stages (including inactive)
     @GetMapping("/all")
     public List<PipelineStageResponse> getAllStages() {
         return pipelineStageService.getAllStages();
     }
 
-    // 🎯 Get stage names as list (for frontend compatibility)
+    // Get stage names as list (for frontend compatibility)
     @GetMapping("/names")
     public List<String> getStageNames() {
         return pipelineStageService.getStageNames();
     }
 
-    // 🎯 Get stage by ID
+    // Get stage by ID
     @GetMapping("/{stageId}")
     public PipelineStageResponse getStageById(@PathVariable String stageId) {
         return pipelineStageService.getStageByStageId(stageId);
     }
 
-    // 🎯 Create new pipeline stage
+    // Create new pipeline stage
     @PostMapping
     public PipelineStageResponse createStage(@Valid @RequestBody CreatePipelineStageRequest request) {
         return pipelineStageService.createStage(request, "Public User");
     }
 
-    // 🎯 Update pipeline stage
+    // Update pipeline stage
     @PutMapping("/{stageId}")
     public PipelineStageResponse updateStage(@PathVariable String stageId, @Valid @RequestBody UpdatePipelineStageRequest request) {
         return pipelineStageService.updateStage(stageId, request, "Public User");
     }
 
-    // 🎯 Delete pipeline stage
+    // Delete pipeline stage
     @DeleteMapping("/{stageId}")
     public void deleteStage(@PathVariable String stageId) {
         pipelineStageService.deleteStage(stageId);
     }
 
-    // 🎯 Reorder pipeline stages
+    // Reorder pipeline stages
     @PostMapping("/reorder")
     public List<PipelineStageResponse> reorderStages(@Valid @RequestBody List<ReorderPipelineStageRequest> reorderRequests) {
         return pipelineStageService.reorderStages(reorderRequests);
     }
 
-    // 🎯 Initialize default stages (for first-time setup)
+    // Initialize default stages (for first-time setup)
     @PostMapping("/initialize")
     public List<PipelineStageResponse> initializeDefaultStages() {
         pipelineStageService.initializeDefaultStages("Public User");
         return pipelineStageService.getAllActiveStages();
     }
 
-    // 🎯 Check if stage exists
+    // Check if stage exists
     @GetMapping("/exists/{stageName}")
     public boolean stageExists(@PathVariable String stageName) {
         return pipelineStageService.stageExists(stageName);
     }
 
-    // 🎯 Get available form types
+    // Get available form types
     @GetMapping("/form-types")
     public List<FormTypeDTO> getAvailableFormTypes() {
         return Arrays.stream(FormType.values())
@@ -92,7 +92,7 @@ public class PipelineStageController {
                 .collect(Collectors.toList());
     }
 
-    // 🎯 Migration endpoints
+    // Migration endpoints
     @PostMapping("/migrate")
     public String migratePipelineStages() {
         migrationService.migrateExistingPipelineStages();

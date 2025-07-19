@@ -391,7 +391,6 @@ public class LeadService {
         return leadRepository.save(lead);
     }
 
-    // 🎯 Lead Assignment Update Method
     public LeadModel updateLeadAssignment(String leadId, LeadAssignmentRequestDTO assignmentData, String manager) {
         LeadModel lead = getLeadByLeadId(leadId);
         // Validate salesRep
@@ -409,7 +408,6 @@ public class LeadService {
         return leadRepository.save(lead);
     }
 
-    // 🎯 Activity Management Methods
     public LeadModel addActivity(String leadId, ActivityDTO activityDTO, String user) {
         LeadModel lead = getLeadByLeadId(leadId);
         
@@ -625,7 +623,7 @@ public class LeadService {
         if (noteDTO.getContent() != null) {
             noteToUpdate.setContent(noteDTO.getContent());
         }
-        
+        noteToUpdate.setUser(user);
         return leadRepository.save(lead);
     }
 

@@ -78,12 +78,12 @@ public class EmployeeService {
         }
         if (employee.getEmailPersonal() != null) {
             if (employeeRepository.findByEmailPersonal(employee.getEmailPersonal()).isPresent()) {
-                throw new DuplicateResourceException("Email already exists: " + employee.getEmailPersonal());
+                throw new DuplicateResourceException("Employee with this email already exists: " + employee.getEmailPersonal());
             }
         }
 
         if (employeeRepository.findByPhone(employee.getPhone()).isPresent()) {
-            throw new DuplicateResourceException("Phone number already exists : " + employee.getPhone());
+            throw new DuplicateResourceException("Employee with this Phone number already exists : " + employee.getPhone());
         }
 
         // Set role as EMPLOYEE
@@ -246,11 +246,11 @@ public class EmployeeService {
         }
 
         if (employeeRepository.findByEmailPersonal(email).isPresent()) {
-            throw new DuplicateResourceException("Email already exists: " + email);
+            throw new DuplicateResourceException("Employee with this email already exists: " + email);
         }
 
         if (employeeRepository.findByPhone(phone).isPresent()) {
-            throw new DuplicateResourceException("Phone number already exists: " + phone);
+            throw new DuplicateResourceException("Employee with this phone number already exists: " + phone);
         }
 
         // Full name

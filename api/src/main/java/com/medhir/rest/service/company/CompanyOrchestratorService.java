@@ -110,13 +110,13 @@ public class CompanyOrchestratorService {
         // Check for unique email
         if (!existingCompany.getEmail().equals(company.getEmail()) &&
                 companyRepository.findByEmail(company.getEmail()).isPresent()) {
-            throw new DuplicateResourceException("Email already exists: " + company.getEmail());
+            throw new DuplicateResourceException("Company with this email already exists: " + company.getEmail());
         }
 
         // Check for unique phone number
         if (!existingCompany.getPhone().equals(company.getPhone()) &&
                 companyRepository.findByPhone(company.getPhone()).isPresent()) {
-            throw new DuplicateResourceException("Phone number already exists: " + company.getPhone());
+            throw new DuplicateResourceException("Company with phone number already exists: " + company.getPhone());
         }
 
         // Handle company head changes

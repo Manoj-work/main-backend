@@ -237,8 +237,9 @@ public class EmployeeService {
         employee.setLastName(lastName);
         employee.setEmailPersonal(email);
         employee.setPhone(phone);
-
-        employee.setEmployeeId(generateAdminsId(companyId));
+        String employeeId= generateAdminsId(companyId);
+        employee.setEmployeeId(employeeId);
+        employee.setReportingManager(employeeId);
 
         if (employeeRepository.findByEmployeeId(employee.getEmployeeId()).isPresent()) {
             throw new DuplicateResourceException("Employee ID already exists: " + employee.getEmployeeId());
@@ -599,6 +600,7 @@ public class EmployeeService {
             existingEmployee.setEsicNumber(updatedEmployeeDTO.getEsicNumber());
             existingEmployee.setWeeklyOffs(updatedEmployeeDTO.getWeeklyOffs());
             existingEmployee.setEmailPersonal(updatedEmployeeDTO.getEmailPersonal());
+
             existingEmployee.setEmailOfficial(updatedEmployeeDTO.getEmailOfficial());
             existingEmployee.setPhone(updatedEmployeeDTO.getPhone());
             existingEmployee.setAlternatePhone(updatedEmployeeDTO.getAlternatePhone());

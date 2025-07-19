@@ -59,7 +59,6 @@ public class CompanyOrchestratorService {
         DepartmentModel department = new DepartmentModel();
         department.setCompanyId(company.getCompanyId());
         department.setName("Company");
-        department.setDescription("Department for company heads");
         List<SimpleModule> allModules = masterModulesLoader.getConfig().getModules().stream()
                 .map(m -> new SimpleModule(m.getModuleId(), m.getModuleName()))
                 .toList();
@@ -70,7 +69,6 @@ public class CompanyOrchestratorService {
         DesignationModel designation = new DesignationModel();
         designation.setName("Company Head");
         designation.setDepartment(department.getDepartmentId());
-        designation.setDescription("Designation for company heads");
         designation.setCompanyHead(true);
         designation.setAdmin(true); // optional
         designation.setManager(true); // optional

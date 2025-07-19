@@ -18,7 +18,7 @@ public class Customer {
     @Id
     private String id;
 
-    @Indexed
+    @Indexed(unique = true)
     private String customerId;
 
     private String customerName;

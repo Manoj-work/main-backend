@@ -48,7 +48,8 @@ public class SecurityConfig {
                                 "/payslip/generate/**",
                                 "/leads/**",
                                 "/api/attendance/upload",
-                                "/employee/**"
+                                "/employee/**",
+                                "/actuator/**"
                         ).permitAll()
                         .requestMatchers("/**").hasAnyAuthority("COMPANY_HEAD", "SUPERADMIN","EMPLOYEE","ADMIN","MANAGER")
 

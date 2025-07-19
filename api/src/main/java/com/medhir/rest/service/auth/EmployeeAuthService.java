@@ -14,6 +14,7 @@ import com.medhir.rest.service.settings.DesignationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -88,19 +89,8 @@ public class EmployeeAuthService implements UserDetailsService {
         EmployeeModel employee = employeeRepository.findByEmployeeId(employeeAuth.getEmployeeId())
                 .orElseThrow(() -> new RuntimeException("Employee not found"));
 
-        // If password has been changed, verify against stored password
-        if (employeeAuth.isPasswordChanged()) {
-            if (!passwordEncoder.matches(request.getPassword(), employeeAuth.getPassword())) {
-                throw new RuntimeException("Invalid credentials");
-            }
-        } else {
-            // If password hasn't been changed, verify against phone number
-            String normalizedInputPhone = normalizePhoneNumber(request.getPassword());
-            String normalizedStoredPhone = normalizePhoneNumber(employee.getPhone());
-            
-            if (!normalizedInputPhone.equals(normalizedStoredPhone)) {
-                throw new RuntimeException("Invalid credentials. Expected phone number: " + normalizedStoredPhone);
-            }
+        if (!passwordEncoder.matches(request.getPassword(), employeeAuth.getPassword())) {
+            throw new BadCredentialsException("Invalid email or password");
         }
 
         // Fetch department and moduleIds

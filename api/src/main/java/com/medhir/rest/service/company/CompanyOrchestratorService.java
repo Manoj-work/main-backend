@@ -58,7 +58,7 @@ public class CompanyOrchestratorService {
         // 2. Create "CompanyHead - <CompanyName>" department
         DepartmentModel department = new DepartmentModel();
         department.setCompanyId(company.getCompanyId());
-        department.setName("CompanyHead - " + company.getName());
+        department.setName("Company");
         department.setDescription("Department for company heads");
         List<SimpleModule> allModules = masterModulesLoader.getConfig().getModules().stream()
                 .map(m -> new SimpleModule(m.getModuleId(), m.getModuleName()))

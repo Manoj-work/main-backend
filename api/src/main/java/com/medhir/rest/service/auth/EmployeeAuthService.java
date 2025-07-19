@@ -112,31 +112,23 @@ public class EmployeeAuthService implements UserDetailsService {
 
         // Fetch designation and roles
         List<String> roleList = new ArrayList<>();
+        roleList.add("EMPLOYEE");
         if (employee.getDesignation() != null && !employee.getDesignation().isEmpty()) {
 
-                var designation = designationService.getDesignationById(employee.getDesignation());
-                if (designation.isManager()) {
-                    roleList.add("MANAGER");
-                }
-                if (designation.isAdmin()) {
-                    roleList.add("ADMIN");
-                }
-                if (!designation.isManager() && !designation.isAdmin()) {
-                    roleList.add(designation.getName().toUpperCase());
-                }
-
-        } else {
-            roleList.add("EMPLOYEE");
-        }
-
-        // Add previous roles from employee.getRoles()
-        if (employee.getRoles() != null) {
-            for (String prevRole : employee.getRoles()) {
-                if (prevRole != null && !prevRole.trim().isEmpty() && !roleList.contains(prevRole)) {
-                    roleList.add(prevRole);
-                }
+            var designation = designationService.getDesignationById(employee.getDesignation());
+            if (designation.isManager()) {
+                roleList.add("MANAGER");
             }
+            if (designation.isAdmin()) {
+                roleList.add("ADMIN");
+            }
+            if (designation.isCompanyHead()) {
+                roleList.add("COMPANY_HEAD");
+            }
+
         }
+
+
 
         log.info("Roles for employee {}: {}", employeeAuth.getEmployeeId(), roleList);
         log.info("ModuleIds for employee {}: {}", employeeAuth.getEmployeeId(), moduleIds);

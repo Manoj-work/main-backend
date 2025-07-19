@@ -48,7 +48,8 @@ public class SecurityConfig {
                                 "/payslip/generate/**",
                                 "/leads/**",
                                 "/api/attendance/upload",
-                                "/employee/**"
+                                "/employee/**",
+                                "/actuator/**"
                         ).permitAll()
 
                         // Only HR Admin can access /hradmin/**

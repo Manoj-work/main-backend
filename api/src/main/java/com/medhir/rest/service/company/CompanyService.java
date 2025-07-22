@@ -41,16 +41,14 @@ public class CompanyService {
     public  CompanyModel createCompany(CompanyModel company) {
         // Check if email already exists
         if (companyRepository.findByEmail(company.getEmail()).isPresent()) {
-            throw new DuplicateResourceException("Email already exists: " + company.getEmail());
+            throw new DuplicateResourceException("Company with this Email already exists: " + company.getEmail());
         }
         // Check if phone number already exists
         if (companyRepository.findByPhone(company.getPhone()).isPresent()) {
-            throw new DuplicateResourceException("Phone number already exists: " + company.getPhone());
+            throw new DuplicateResourceException("Company with this Phone number already exists: " + company.getPhone());
         }
 
         company.setCompanyId("CID" + snowflakeIdGenerator.nextId());
-
-
         return companyRepository.save(company);
     }
 
@@ -64,12 +62,9 @@ public class CompanyService {
                         .map(companyMapper::toCompanyHeadResponseDTO)
                         .collect(Collectors.toList()));
             }
-
             return dto;
         }).collect(Collectors.toList());
     }
-
-
 
     public void deleteCompany(String companyId) {
         if (!companyRepository.existsByCompanyId(companyId)) {
@@ -99,7 +94,6 @@ public class CompanyService {
                     .map(companyMapper::toCompanyHeadResponseDTO)
                     .collect(Collectors.toList()));
         }
-
 
         return dto;
     }

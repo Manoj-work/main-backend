@@ -118,7 +118,6 @@ public class EmployeeService {
             }
         }
 
-
         List<String> nameParts = new ArrayList<>();
         if (employee.getFirstName() != null && !employee.getFirstName().trim().isEmpty()) {
             nameParts.add(employee.getFirstName().trim());

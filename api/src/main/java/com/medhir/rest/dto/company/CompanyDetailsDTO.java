@@ -29,7 +29,7 @@ public class CompanyDetailsDTO {
     @NotBlank
     private String regAdd;
 
-    private String colorCode="#FFFFFF";
+    private String colorCode;
 
     private String prefixForEmpID;
 

@@ -256,4 +256,15 @@ public class EmployeeController {
         return ResponseEntity.ok(employeeService.getEmployeeLeavePolicy(employeeId));
     }
 
+    @GetMapping("/employees/existence-check")
+    public ResponseEntity<Map<String, Boolean>> checkEmployeeExistence(
+            @RequestParam(required = false) String email,
+            @RequestParam(required = false) String phone) {
+
+        boolean exists = employeeService.checkEmployeeExists(email, phone);
+        return ResponseEntity.ok(Map.of("exists", exists));
+    }
+
+
+
 }

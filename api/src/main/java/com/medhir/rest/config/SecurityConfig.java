@@ -43,12 +43,6 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/auth/**",
                                 "/api/auth/**",
-                                "/employee/id/*",
-                                "/employee/update-request",
-                                "/payslip/generate/**",
-                                "/leads/**",
-                                "/api/attendance/upload",
-                                "/employee/**",
                                 "/actuator/**"
                         ).permitAll()
                         .requestMatchers("/**").hasAnyAuthority("COMPANY_HEAD", "SUPERADMIN","EMPLOYEE","ADMIN","MANAGER")

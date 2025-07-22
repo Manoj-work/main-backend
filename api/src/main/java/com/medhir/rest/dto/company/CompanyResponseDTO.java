@@ -12,7 +12,7 @@ public class CompanyResponseDTO {
     private String phone;
     private String gst;
     private String regAdd;
-    private String prefixForEmpId;
+    private String prefixForEmpID;
     private String colorCode;
     private List<CompanyHeadResponseDTO> companyHeads;
 

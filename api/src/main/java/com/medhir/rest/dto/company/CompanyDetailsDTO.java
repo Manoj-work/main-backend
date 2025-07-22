@@ -31,6 +31,6 @@ public class CompanyDetailsDTO {
 
     private String colorCode;
 
-    private String prefixForEmpId;
+    private String prefixForEmpID;
 
 }

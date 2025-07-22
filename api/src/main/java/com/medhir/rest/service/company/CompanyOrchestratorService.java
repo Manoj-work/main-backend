@@ -59,7 +59,7 @@ public class CompanyOrchestratorService {
                 company.setPhone(companyDto.getPhone());
                 company.setGst(companyDto.getGst());
                 company.setRegAdd(companyDto.getRegAdd());
-                company.setPrefixForEmpID(companyDto.getPrefixForEmpId());
+                company.setPrefixForEmpID(companyDto.getPrefixForEmpID());
                 company.setColorCode(companyDto.getColorCode());
                 company.setAssignedModules(modulePermissions);
                 company = companyService.createCompany(company);

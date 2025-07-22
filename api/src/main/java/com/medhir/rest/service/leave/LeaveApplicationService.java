@@ -9,15 +9,14 @@ import com.medhir.rest.model.leave.LeaveBalance;
 import com.medhir.rest.model.leave.LeaveModel;
 import com.medhir.rest.repository.leave.LeaveBalanceRepository;
 import com.medhir.rest.repository.leave.LeaveRepository;
-import com.medhir.rest.service.CompanyService;
-import com.medhir.rest.service.EmployeeService;
+import com.medhir.rest.service.employee.EmployeeService;
+import com.medhir.rest.service.company.CompanyService;
 import com.medhir.rest.service.settings.DepartmentService;
 import com.medhir.rest.service.settings.LeavePolicyService;
 import com.medhir.rest.service.settings.LeaveTypeService;
 import com.medhir.rest.utils.SnowflakeIdGenerator;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
@@ -33,9 +32,6 @@ public class LeaveApplicationService {
 
     @Autowired
     private EmployeeService employeeService;
-
-//    @Autowired
-//    private GeneratedId generatedId;
 
     @Autowired
     private SnowflakeIdGenerator snowflakeIdGenerator;
@@ -59,6 +55,8 @@ public class LeaveApplicationService {
     private LeaveBalanceRepository leaveBalanceRepository;
 
     private final RestTemplate restTemplate = new RestTemplate();
+
+
     public LeaveModel applyLeave(LeaveModel request) {
         // Validate employee exists
         Optional<EmployeeWithLeaveDetailsDTO> employeeOpt = employeeService.getEmployeeById(request.getEmployeeId());
@@ -80,9 +78,6 @@ public class LeaveApplicationService {
 
         // Copy all properties except leaveId and status
         BeanUtils.copyProperties(request, leave, "leaveId", "status");
-
-////         Set system-generated values
-//        leave.setLeaveId(generatedId.generateId("LID"+ LeaveModel.class, "leaveId"));
 
         leave.setLeaveId("LID" + snowflakeIdGenerator.nextId());
         leave.setStatus("Pending");

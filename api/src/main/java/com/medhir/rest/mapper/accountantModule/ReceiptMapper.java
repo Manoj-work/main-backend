@@ -1,0 +1,13 @@
+package com.medhir.rest.mapper.accountantModule;
+
+import com.medhir.rest.dto.accountantModule.receipt.ReceiptCreateDTO;
+import com.medhir.rest.model.accountantModule.Receipt;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+
+@Mapper(componentModel = "spring")
+public interface ReceiptMapper {
+    @Mapping(target = "linkedInvoices", ignore = true)
+    Receipt toReceipt(ReceiptCreateDTO dto);
+
+}

@@ -280,7 +280,6 @@ public class EmployeeService {
         return saved;
     }
 
-
     // Get All Employees
     public List<EmployeeWithLeaveDetailsDTO> getAllEmployees() {
         List<EmployeeModel> employees = employeeRepository.findAll();

@@ -1172,5 +1172,16 @@ public class EmployeeService {
         employeeRepository.save(employee);
     }
 
+    public boolean checkEmployeeExists(String emailPersonal, String phone) {
+        if (emailPersonal != null && phone != null) {
+            return employeeRepository.existsByEmailPersonalOrPhone(emailPersonal, phone);
+        } else if (emailPersonal != null) {
+            return employeeRepository.existsByEmailPersonal(emailPersonal);
+        } else if (phone != null) {
+            return employeeRepository.existsByPhone(phone);
+        }
+        return false;
+    }
+
 
 }

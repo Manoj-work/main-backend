@@ -15,4 +15,7 @@ public interface CompanyRepository extends MongoRepository<CompanyModel, String>
     boolean existsByCompanyId(String companyId);
 
     void deleteByCompanyId(String companyId);
+    boolean existsByPhone(String phone);
+    boolean existsByPrefixForEmpID(String prefixForEmpID);
+    boolean existsByEmail(String email);
 }

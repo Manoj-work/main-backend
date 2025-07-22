@@ -17,9 +17,7 @@ import com.medhir.rest.utils.SnowflakeIdGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -144,6 +142,13 @@ public class CompanyService {
         CompanyModel company = companyRepository.findByCompanyId(companyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + companyId));
         return company.getAssignedModules();
+    }
+    public Map<String, Boolean> checkCompanyFieldsUnique(String phone, String prefixForEmpID, String email) {
+        Map<String, Boolean> result = new HashMap<>();
+        if (phone != null) result.put("phone", companyRepository.existsByPhone(phone));
+        if (prefixForEmpID != null) result.put("prefixForEmpID", companyRepository.existsByPrefixForEmpID(prefixForEmpID));
+        if (email != null) result.put("email", companyRepository.existsByEmail(email));
+        return result;
     }
 
 }

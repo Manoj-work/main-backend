@@ -21,7 +21,15 @@ public class CompanyController {
     private CompanyService companyService;
     @Autowired
     private CompanyOrchestratorService companyOrchestratorService;
+    @GetMapping("/check-unique")
+    public ResponseEntity<Map<String, Boolean>> checkCompanyUniqueFields(
+            @RequestParam(required = false) String phone,
+            @RequestParam(required = false) String prefixForEmpId,
+            @RequestParam(required = false) String email) {
 
+        Map<String, Boolean> result = companyService.checkCompanyFieldsUnique(phone, prefixForEmpId, email);
+        return ResponseEntity.ok(result);
+    }
     @PostMapping
     public ResponseEntity<Map<String, Object>> createCompany(@Valid @RequestBody CompanyModel company) {
         CompanyModel savedCompany = companyService.createCompany(company);
@@ -62,5 +70,6 @@ public class CompanyController {
             @RequestBody @Valid CreateCompanyWithHeadRequest request) {
         return ResponseEntity.ok(companyOrchestratorService.createCompanyWithHead(request));
     }
+
 
 }

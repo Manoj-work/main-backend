@@ -261,8 +261,8 @@ public class EmployeeController {
             @RequestParam(required = false) String email,
             @RequestParam(required = false) String phone) {
 
-        boolean exists = employeeService.checkEmployeeExists(email, phone);
-        return ResponseEntity.ok(Map.of("exists", exists));
+        Map<String,Boolean> result = employeeService.checkEmployeeExists(email, phone);
+        return ResponseEntity.ok(result);
     }
 
 

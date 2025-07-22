@@ -1172,16 +1172,10 @@ public class EmployeeService {
         employeeRepository.save(employee);
     }
 
-    public boolean checkEmployeeExists(String emailPersonal, String phone) {
-        if (emailPersonal != null && phone != null) {
-            return employeeRepository.existsByEmailPersonalOrPhone(emailPersonal, phone);
-        } else if (emailPersonal != null) {
-            return employeeRepository.existsByEmailPersonal(emailPersonal);
-        } else if (phone != null) {
-            return employeeRepository.existsByPhone(phone);
-        }
-        return false;
+    public Map<String, Boolean> checkEmployeeExists(String emailPersonal, String phone) {
+        Map<String, Boolean> result = new HashMap<>();
+        if (phone != null) result.put("phone", employeeRepository.existsByPhone(phone));
+        if(emailPersonal != null) result.put("emailPersonal",employeeRepository.existsByEmailPersonal(emailPersonal));
+        return result;
     }
-
-
 }

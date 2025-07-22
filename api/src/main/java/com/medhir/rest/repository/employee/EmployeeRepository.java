@@ -42,5 +42,4 @@ public interface EmployeeRepository extends MongoRepository<EmployeeModel, Strin
 
     boolean existsByPhone(String phone);
 
-    boolean existsByEmailPersonalOrPhone(String emailPersonal, String phone);
 }

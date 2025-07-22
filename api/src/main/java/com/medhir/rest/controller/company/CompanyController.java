@@ -21,6 +21,7 @@ public class CompanyController {
     private CompanyService companyService;
     @Autowired
     private CompanyOrchestratorService companyOrchestratorService;
+
     @GetMapping("/check-unique")
     public ResponseEntity<Map<String, Boolean>> checkCompanyUniqueFields(
             @RequestParam(required = false) String phone,
@@ -70,6 +71,5 @@ public class CompanyController {
             @RequestBody @Valid CreateCompanyWithHeadRequest request) {
         return ResponseEntity.ok(companyOrchestratorService.createCompanyWithHead(request));
     }
-
 
 }

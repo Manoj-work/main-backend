@@ -2,10 +2,7 @@ package com.medhir.rest.model.company;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.medhir.rest.model.rbac.ModulePermission;
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.data.annotation.Id;
@@ -42,7 +39,6 @@ public class CompanyModel {
     @Indexed(unique = true) //  Ensure unique phone in MongoDB
     private String phone;
 
-    @NotBlank(message = "GST number is required")
     @Pattern(
             regexp = "^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[0-9A-Z]{1}[Z]{1}[0-9A-Z]{1}$",
             message = "Invalid GST format. Must be a 15-character alphanumeric GSTIN.")
@@ -53,7 +49,8 @@ public class CompanyModel {
 
     private String prefixForEmpID;
 
-    private String colorCode="#FFFFFF";
+    @NotEmpty
+    private String colorCode;
 
     private Set<String> companyHeadIds;
 

@@ -133,4 +133,5 @@ public class DesignationService {
     public List<DesignationModel> getDesignationsByIds(Set<String> ids) {
         return designationRepository.findByDesignationIdIn(ids);
     }
+
 }

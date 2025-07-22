@@ -4,15 +4,19 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.util.ContentCachingRequestWrapper;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
@@ -61,11 +65,31 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ApiErrorResponse> handleValidationExceptions(MethodArgumentNotValidException ex, HttpServletRequest request) {
+    public ResponseEntity<ApiErrorResponse> handleValidationExceptions(
+            MethodArgumentNotValidException ex, HttpServletRequest request) {
+
         Map<String, String> validationErrors = new HashMap<>();
         ex.getBindingResult().getFieldErrors().forEach(error ->
                 validationErrors.put(error.getField(), error.getDefaultMessage())
         );
+
+        // Extract request body for logging
+        String requestBody = "<unavailable>";
+        if (request instanceof ContentCachingRequestWrapper wrapper) {
+            byte[] buf = wrapper.getContentAsByteArray();
+            if (buf.length > 0) {
+                requestBody = new String(buf, StandardCharsets.UTF_8);
+            }
+        }
+
+        // Extract JWT user info if available
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        Object userDetails = auth != null ? auth.getDetails() : null;
+
+        // Log full context
+        log.warn("Validation failed for [{} {}]", request.getMethod(), request.getRequestURI());
+        log.warn("Request Body: {}", requestBody);
+        log.warn("Validation Errors: {}", validationErrors);
 
         ApiErrorResponse error = new ApiErrorResponse(
                 LocalDateTime.now().toString(),
@@ -75,8 +99,54 @@ public class GlobalExceptionHandler {
                 validationErrors,
                 request.getRequestURI()
         );
+
         return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
     }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiErrorResponse> handleJsonParseException(
+            HttpMessageNotReadableException ex,
+            HttpServletRequest request
+    ) {
+        String errorDetail = "Malformed JSON request";
+
+        // Get root cause message if available
+        Throwable rootCause = ex.getCause();
+        if (rootCause != null) {
+            errorDetail = rootCause.getMessage();
+        }
+
+        // Extract request body for logging
+        String requestBody = "<unavailable>";
+        if (request instanceof ContentCachingRequestWrapper wrapper) {
+            byte[] buf = wrapper.getContentAsByteArray();
+            if (buf.length > 0) {
+                requestBody = new String(buf, StandardCharsets.UTF_8);
+            }
+        }
+
+        // Extract JWT user info if needed (optional)
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        Object userDetails = auth != null ? auth.getDetails() : null;
+
+        // Log context
+        log.warn("JSON parsing failed for [{} {}]", request.getMethod(), request.getRequestURI());
+        log.warn("Request Body: {}", requestBody);
+
+        // Create ApiErrorResponse using constructor
+        ApiErrorResponse error = new ApiErrorResponse(
+                LocalDateTime.now().toString(),
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                "Malformed JSON: " + errorDetail,
+                null,
+                request.getRequestURI()
+        );
+
+        return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+    }
+
+
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiErrorResponse> handleAccessDeniedException(AccessDeniedException ex, HttpServletRequest request) {

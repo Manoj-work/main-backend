@@ -146,7 +146,7 @@ public class CompanyService {
     public Map<String, Boolean> checkCompanyFieldsUnique(String phone, String prefixForEmpID, String email) {
         Map<String, Boolean> result = new HashMap<>();
         if (phone != null) result.put("phone", companyRepository.existsByPhone(phone));
-        if (prefixForEmpID != null) result.put("prefixForEmpId", companyRepository.existsByPrefixForEmpID(prefixForEmpID));
+        if (prefixForEmpID != null) result.put("prefixForEmpID", companyRepository.existsByPrefixForEmpID(prefixForEmpID));
         if (email != null) result.put("email", companyRepository.existsByEmail(email));
         return result;
     }

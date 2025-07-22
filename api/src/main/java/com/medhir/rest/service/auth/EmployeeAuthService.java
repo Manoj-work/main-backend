@@ -112,7 +112,7 @@ public class EmployeeAuthService implements UserDetailsService {
 
         // Fetch designation and roles
         List<String> roleList = new ArrayList<>();
-        roleList.add("EMPLOYEE");
+
         if (employee.getDesignation() != null && !employee.getDesignation().isEmpty()) {
 
             var designation = designationService.getDesignationById(employee.getDesignation());
@@ -122,10 +122,17 @@ public class EmployeeAuthService implements UserDetailsService {
             if (designation.isAdmin()) {
                 roleList.add("ADMIN");
             }
-            if (designation.isCompanyHead()) {
-                roleList.add("COMPANY_HEAD");
-            }
 
+
+
+        }
+        // Add roles from employee model (EMPLOYEE, COMPANY_HEAD, etc.)
+        if (employee.getRoles() != null) {
+            for (String role : employee.getRoles()) {
+                if (!roleList.contains(role)) {
+                    roleList.add(role);
+                }
+            }
         }
 
 

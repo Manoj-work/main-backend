@@ -81,7 +81,6 @@ public class CompanyOrchestratorService {
                 designation = new DesignationModel();
                 designation.setName("Company Head");
                 designation.setDepartment(department.getDepartmentId());
-                designation.setCompanyHead(true);
                 designation.setAdmin(true);
                 designation.setManager(true);
                 designation = designationService.createDesignation(designation);

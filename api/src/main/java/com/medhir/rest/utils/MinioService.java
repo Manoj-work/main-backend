@@ -77,7 +77,7 @@ public class MinioService {
         return uploadFile(billsBucketName, file, paymentId);
     }
 
-    public String uploadAssetInvoice(MultipartFile file, Long vendorId) {
-        return uploadFile(assetBucketName, file, vendorId.toString());
+    public String uploadAssetInvoice(MultipartFile file, String vendorId) {
+        return uploadFile(assetBucketName, file, vendorId);
     }
 }

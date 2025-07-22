@@ -25,7 +25,7 @@ public class CompanyController {
     @GetMapping("/check-unique")
     public ResponseEntity<Map<String, Boolean>> checkCompanyUniqueFields(
             @RequestParam(required = false) String phone,
-            @RequestParam(required = false) String prefixForEmpId,
+            @RequestParam(required = false) String prefixForEmpID,
             @RequestParam(required = false) String email) {
 
         Map<String, Boolean> result = companyService.checkCompanyFieldsUnique(phone, prefixForEmpId, email);

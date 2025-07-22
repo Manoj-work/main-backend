@@ -28,7 +28,7 @@ public class CompanyController {
             @RequestParam(required = false) String prefixForEmpID,
             @RequestParam(required = false) String email) {
 
-        Map<String, Boolean> result = companyService.checkCompanyFieldsUnique(phone, prefixForEmpId, email);
+        Map<String, Boolean> result = companyService.checkCompanyFieldsUnique(phone, prefixForEmpID, email);
         return ResponseEntity.ok(result);
     }
     @PostMapping

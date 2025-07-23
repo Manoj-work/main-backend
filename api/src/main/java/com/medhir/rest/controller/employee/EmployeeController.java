@@ -82,13 +82,17 @@ public class EmployeeController {
         Validator validator = factory.getValidator();
         Set<ConstraintViolation<EmployeeDTO>> violations = validator.validate(employeeDTO);
 
+//        if (!violations.isEmpty()) {
+//            Map<String, String> errors = new HashMap<>();
+//            for (ConstraintViolation<EmployeeDTO> violation : violations) {
+//                errors.put(violation.getPropertyPath().toString(), violation.getMessage());
+//            }
+//            return ResponseEntity.badRequest().body(Map.of("errors", errors));
+//        }
         if (!violations.isEmpty()) {
-            Map<String, String> errors = new HashMap<>();
-            for (ConstraintViolation<EmployeeDTO> violation : violations) {
-                errors.put(violation.getPropertyPath().toString(), violation.getMessage());
-            }
-            return ResponseEntity.badRequest().body(Map.of("errors", errors));
+            throw new jakarta.validation.ConstraintViolationException(violations);
         }
+
 
         // Pass the DTO directly to the service layer
         EmployeeWithLeaveDetailsDTO createdEmployee = employeeService.createEmployee(
@@ -155,13 +159,18 @@ public class EmployeeController {
         Validator validator = factory.getValidator();
         Set<ConstraintViolation<EmployeeDTO>> violations = validator.validate(employeeDTO);
 
+//        if (!violations.isEmpty()) {
+//            Map<String, String> errors = new HashMap<>();
+//            for (ConstraintViolation<EmployeeDTO> violation : violations) {
+//                errors.put(violation.getPropertyPath().toString(), violation.getMessage());
+//            }
+//            return ResponseEntity.badRequest().body(Map.of("errors", errors));
+//        }
         if (!violations.isEmpty()) {
-            Map<String, String> errors = new HashMap<>();
-            for (ConstraintViolation<EmployeeDTO> violation : violations) {
-                errors.put(violation.getPropertyPath().toString(), violation.getMessage());
-            }
-            return ResponseEntity.badRequest().body(Map.of("errors", errors));
+            throw new jakarta.validation.ConstraintViolationException(violations);
         }
+
+
 
         // Pass the DTO directly to the service layer
         EmployeeWithLeaveDetailsDTO updatedEmployee = employeeService.updateEmployee(

@@ -1,6 +1,5 @@
 package com.medhir.Attendance.controller;
 
-import com.medhir.Attendance.dto.BulkAttendanceRequest;
 import com.medhir.Attendance.dto.DayAttendanceResponse;
 import com.medhir.Attendance.model.RegisteredUser;
 import com.medhir.Attendance.service.AttendanceService;
@@ -66,12 +65,6 @@ public class AttendanceController {
             @PathVariable String year,
             @PathVariable String month) {
         return ResponseEntity.ok(attendanceService.getMonthlySummary(employeeId, year, month));
-    }
-
-    @PostMapping("manager/mark-bulk")
-    public ResponseEntity<String> markBulkAttendance(@RequestBody BulkAttendanceRequest request) {
-        attendanceService.markBulkAttendance(request.getEmployeeId(), request.getStatus(), request.getLeaveId(), request.getDates());
-        return ResponseEntity.ok("Attendance updated for selected dates.");
     }
 
     @GetMapping("manager/mark-weekends")

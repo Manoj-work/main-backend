@@ -1,6 +1,8 @@
 package com.medhir.Attendance.service;
 
+import com.medhir.Attendance.dto.ManualBulkCheckinRequest;
 import com.medhir.Attendance.dto.MonthlyAttendanceSummaryDTO;
+import com.medhir.Attendance.model.CheckInOut;
 import com.medhir.Attendance.model.DailyAttendance;
 import com.medhir.Attendance.model.Employee;
 import com.medhir.Attendance.model.LeaveModel;
@@ -29,6 +31,9 @@ public class AttendanceSummaryService {
     private EmployeeRepository employeeRepository;
     @Autowired
     private LeaveRepository leaveRepository;
+    @Autowired
+    private DailyAttendanceRepository dailyRepo;
+
 
     public MonthlyAttendanceSummaryDTO getMonthlySummary(String employeeId, int year, int month) {
         // 0. Check if employee exists
@@ -89,7 +94,7 @@ public class AttendanceSummaryService {
         long endEpoch = EpochUtil.toEpochSeconds(end.plusDays(1), ZONE_ID) - 1;
 
         List<DailyAttendance> records = dailyAttendanceRepository
-                .findByEmployeeIdAndDateEpochBetween(employeeId, startEpoch, endEpoch);
+                .findByEmployeeIdAndDateEpochInclusive(employeeId, startEpoch, endEpoch);
 
         return records.stream()
                 .filter(d -> d.getLogs() != null && !d.getLogs().isEmpty())
@@ -145,5 +150,61 @@ public class AttendanceSummaryService {
         List<LocalDate> halfDayLeaveDates = new ArrayList<>();
         List<LocalDate> fullCompoffDates = new ArrayList<>();
         List<LocalDate> halfCompoffDates = new ArrayList<>();
+    }
+    public  Map<String, Object> manualBulkCheckin(ManualBulkCheckinRequest request) {
+        ZoneId zone = ZoneId.of("Asia/Kolkata");
+        List<String> employeeIds = request.getEmployeeIds();
+        List<String> presentDates = request.getPresentDates();
+        List<String> absentDates = request.getAbsentDates();
+        // Check all employeeIds exist in EmployeeRepository
+        List<Employee> foundEmployees = employeeRepository.findByEmployeeIdIn(employeeIds);
+        List<String> foundEmpIds = foundEmployees.stream().map(Employee::getEmployeeId).toList();
+        List<String> notFound = new ArrayList<>();
+        for (String empId : employeeIds) {
+            if (!foundEmpIds.contains(empId)) {
+                notFound.add(empId);
+            }
+        }
+        if (!notFound.isEmpty()) {
+            throw new CustomException("Employee(s) not found: " + notFound, HttpStatus.NOT_FOUND);
+        }
+        int totalPresent = 0;
+        int totalAbsent = 0;
+        for (Employee employee : foundEmployees) {
+            String empId = employee.getEmployeeId();
+            String empName = employee.getName();
+            // Handle present dates
+            for (String dateStr : presentDates) {
+                LocalDate date = LocalDate.parse(dateStr);
+                long dayEpoch = EpochUtil.toEpochSeconds(date.atStartOfDay(), zone);
+                long checkinEpoch = EpochUtil.toEpochSeconds(date.atTime(9, 0), zone);
+                long checkoutEpoch = EpochUtil.toEpochSeconds(date.atTime(18, 0), zone);
+                DailyAttendance daily = dailyRepo.findByEmployeeIdAndDateEpoch(empId, dayEpoch)
+                        .orElse(new DailyAttendance(null, empId, dayEpoch, new ArrayList<>()));
+                List<CheckInOut> logs = daily.getLogs();
+                boolean alreadyMarked = logs.stream().anyMatch(log -> "checkin".equalsIgnoreCase(log.getType()));
+                if (alreadyMarked) continue;
+                logs.add(new CheckInOut("checkin", checkinEpoch, null));
+                logs.add(new CheckInOut("checkout", checkoutEpoch, null));
+                daily.setLogs(logs);
+                dailyRepo.save(daily);
+//                updateSummaryOnCheckIn(empId, date);
+                totalPresent++;
+            }
+            // Handle absent dates
+            for (String dateStr : absentDates) {
+                LocalDate date = LocalDate.parse(dateStr);
+                long dayEpoch = EpochUtil.toEpochSeconds(date.atStartOfDay(), zone);
+                Optional<DailyAttendance> dailyOpt = dailyRepo.findByEmployeeIdAndDateEpoch(empId, dayEpoch);
+                if (dailyOpt.isPresent()) {
+                    dailyRepo.delete(dailyOpt.get());
+                    totalAbsent++;
+                }
+            }
+        }
+        return Map.of(
+                "status", true,
+                "message", "Marked present for " + totalPresent + " entries and deleted " + totalAbsent + " absent entries."
+        );
     }
 }

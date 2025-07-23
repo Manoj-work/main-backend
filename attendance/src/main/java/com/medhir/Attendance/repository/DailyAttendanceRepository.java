@@ -2,6 +2,7 @@ package com.medhir.Attendance.repository;
 
 import com.medhir.Attendance.model.DailyAttendance;
 import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.mongodb.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -18,5 +19,8 @@ public interface DailyAttendanceRepository extends MongoRepository<DailyAttendan
 
     List<DailyAttendance> findByEmployeeIdInAndDateEpoch(List<String> teamMembers, long todayEpoch);
 
-    List<DailyAttendance> findByEmployeeIdAndDateEpochBetween(String employeeId, long startEpoch, long endEpoch);
+    @Query("{ 'employeeId': ?0, 'dateEpoch': { $gte: ?1, $lte: ?2 } }")
+    List<DailyAttendance> findByEmployeeIdAndDateEpochInclusive(String employeeId, long startEpoch, long endEpoch);
+
+
 }

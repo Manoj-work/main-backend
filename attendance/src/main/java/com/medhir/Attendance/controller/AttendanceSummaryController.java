@@ -1,15 +1,13 @@
 package com.medhir.Attendance.controller;
 
+import com.medhir.Attendance.dto.ManualBulkCheckinRequest;
 import com.medhir.Attendance.service.AttendanceSummaryService;
 import com.medhir.Attendance.dto.MonthlyAttendanceSummaryDTO;
 import com.medhir.Attendance.model.Employee;
 import com.medhir.Attendance.repository.EmployeeRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -21,6 +19,12 @@ public class AttendanceSummaryController {
     private AttendanceSummaryService attendanceSummaryService;
     @Autowired
     private EmployeeRepository employeeRepository;
+
+    @PostMapping("employee/manual-bulk-checkin")
+    public ResponseEntity<Map<String, Object>> manualBulkCheckin(@RequestBody ManualBulkCheckinRequest request) {
+        Map<String, Object> result = attendanceSummaryService.manualBulkCheckin(request);
+        return ResponseEntity.ok(result);
+    }
 
     @GetMapping("/{employeeId}/{year}/{month}")
     public ResponseEntity<MonthlyAttendanceSummaryDTO> getMonthlyAttendanceSummary(

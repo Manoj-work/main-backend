@@ -160,6 +160,17 @@ public class EmployeeUpdateService {
                     employee.getIdProofs().setVoterIdImgUrl(request.getVoterIdImgUrl());
                 if (request.getPassportImgUrl() != null)
                     employee.getIdProofs().setPassportImgUrl(request.getPassportImgUrl());
+                if (request.getAadharNo() != null)
+                    employee.getIdProofs().setAadharNo(request.getAadharNo());
+                if (request.getPanNo() != null)
+                    employee.getIdProofs().setPanNo(request.getPanNo());
+                if (request.getPassport() != null)
+                    employee.getIdProofs().setPassport(request.getPassport());
+                if (request.getDrivingLicense() != null)
+                    employee.getIdProofs().setDrivingLicense(request.getDrivingLicense());
+                if (request.getVoterId() != null)
+                    employee.getIdProofs().setVoterId(request.getVoterId());
+
             }
 
             // Clear pending request after approval

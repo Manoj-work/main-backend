@@ -49,4 +49,9 @@ public class EmployeeUpdateRequest {
     private String voterIdImgUrl;
     private String passportImgUrl;
 
+    private String aadharNo;
+    private String panNo ;
+    private String passport;
+    private String drivingLicense ;
+    private String voterId ;
 }

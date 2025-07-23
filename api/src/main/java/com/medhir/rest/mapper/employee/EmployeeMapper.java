@@ -37,6 +37,8 @@ public class EmployeeMapper {
         model.setLeavePolicyId(dto.getLeavePolicyId());
         model.setUpdateStatus(dto.getUpdateStatus());
         model.setAssignTo(dto.getAssignTo());
+        model.setPendingUpdateRequest(dto.getPendingUpdateRequest());
+
         // Map nested IdProofs
         if (dto.getIdProofs() != null) {
             EmployeeModel.IdProofs idProofs = new EmployeeModel.IdProofs();
@@ -112,6 +114,8 @@ public class EmployeeMapper {
         dto.setLeavePolicyId(model.getLeavePolicyId());
         dto.setUpdateStatus(model.getUpdateStatus());
         dto.setAssignTo(model.getAssignTo());
+        dto.setPendingUpdateRequest(model.getPendingUpdateRequest());
+
         // Map nested IdProofs
         if (model.getIdProofs() != null) {
             EmployeeDTO.IdProofsDTO idProofs = new EmployeeDTO.IdProofsDTO();
@@ -188,6 +192,7 @@ public class EmployeeMapper {
         dto.setLeavePolicyId(model.getLeavePolicyId());
         dto.setUpdateStatus(model.getUpdateStatus());
         dto.setAssignTo(model.getAssignTo());
+        dto.setPendingUpdateRequest(model.getPendingUpdateRequest());
         dto.setIdProofs(model.getIdProofs());
         dto.setBankDetails(model.getBankDetails());
         dto.setSalaryDetails(model.getSalaryDetails());

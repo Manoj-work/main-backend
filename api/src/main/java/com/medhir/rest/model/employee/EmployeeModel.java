@@ -123,7 +123,7 @@ public class EmployeeModel {
     private List<String> assignTo = new ArrayList<>(); // Field to store who the employee is assigned to
 
     @Valid
-    private EmployeeUpdateRequest pendingUpdateRequest = null; // Reference to EmployeeUpdateRequest which stores the pending
+    private EmployeeUpdateRequest pendingUpdateRequest = new EmployeeUpdateRequest(); // Reference to EmployeeUpdateRequest which stores the pending
     // updates
 
     @Getter

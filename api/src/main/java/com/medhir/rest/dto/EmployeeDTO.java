@@ -1,5 +1,6 @@
 package com.medhir.rest.dto;
 
+import com.medhir.rest.dto.employeeUpdateRequest.EmployeeUpdateRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -72,6 +73,8 @@ public class EmployeeDTO {
     private SalaryDetailsDTO salaryDetails;
     private String updateStatus;
     private List<String> assignTo;
+    private EmployeeUpdateRequest pendingUpdateRequest;
+
 
     @Getter
     @Setter

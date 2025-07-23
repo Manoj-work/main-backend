@@ -6,6 +6,7 @@ import com.medhir.Attendance.exception.CustomException;
 import com.medhir.Attendance.model.*;
 import com.medhir.Attendance.repository.DailyAttendanceRepository;
 import com.medhir.Attendance.repository.EmployeeAttendanceSummaryRepository;
+import com.medhir.Attendance.repository.EmployeeRepository;
 import com.medhir.Attendance.util.EpochUtil;
 import com.medhir.Attendance.util.MinIOService;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +43,7 @@ public class AttendanceService {
     private final MinIOService minIOService;
     private final RegisteredUserRepository registeredUserRepository;
     private final EmployeeService employeeService;
+    private final EmployeeRepository employeeRepository;
 
     // Helper method to check if employee is registered
     public boolean isEmployeeRegistered(String empId) {
@@ -100,9 +102,8 @@ public class AttendanceService {
 
 
     public DayAttendanceResponse getDailyData(String employeeId, LocalDate date) {
-        if (!isEmployeeRegistered(employeeId)) {
-            throw new CustomException("User is not registered", HttpStatus.NOT_FOUND);
-        }
+        employeeRepository.findByEmployeeId(employeeId)
+                .orElseThrow(()-> new CustomException("User is not registered", HttpStatus.NOT_FOUND));
 
         DayAttendanceResponse response = new DayAttendanceResponse();
 

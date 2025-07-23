@@ -21,6 +21,4 @@ public interface DailyAttendanceRepository extends MongoRepository<DailyAttendan
 
     @Query("{ 'employeeId': ?0, 'dateEpoch': { $gte: ?1, $lte: ?2 } }")
     List<DailyAttendance> findByEmployeeIdAndDateEpochInclusive(String employeeId, long startEpoch, long endEpoch);
-
-
 }

@@ -160,6 +160,41 @@ public class HrUpdateController {
                             : "No previous image",
                     updateRequest.getPassbookImgUrl()));
         }
+        // Compare textual ID numbers inside IdProofs
+        if (employee.getIdProofs() != null) {
+            if (updateRequest.getAadharNo() != null &&
+                    !updateRequest.getAadharNo().equals(employee.getIdProofs().getAadharNo())) {
+                changes.add(new UpdateFieldComparison("Aadhar Number",
+                        employee.getIdProofs().getAadharNo(), updateRequest.getAadharNo()));
+            }
+
+            if (updateRequest.getPanNo() != null &&
+                    !updateRequest.getPanNo().equals(employee.getIdProofs().getPanNo())) {
+                changes.add(new UpdateFieldComparison("PAN Number",
+                        employee.getIdProofs().getPanNo(), updateRequest.getPanNo()));
+            }
+
+            if (updateRequest.getPassport() != null &&
+                    !updateRequest.getPassport().equals(employee.getIdProofs().getPassport())) {
+                changes.add(new UpdateFieldComparison("Passport Number",
+                        employee.getIdProofs().getPassport(), updateRequest.getPassport()));
+            }
+
+            if (updateRequest.getDrivingLicense() != null &&
+                    !updateRequest.getDrivingLicense().equals(employee.getIdProofs().getDrivingLicense())) {
+                changes.add(new UpdateFieldComparison("Driving License Number",
+                        employee.getIdProofs().getDrivingLicense(), updateRequest.getDrivingLicense()));
+            }
+
+            if (updateRequest.getVoterId() != null &&
+                    !updateRequest.getVoterId().equals(employee.getIdProofs().getVoterId())) {
+                changes.add(new UpdateFieldComparison("Voter ID Number",
+                        employee.getIdProofs().getVoterId(), updateRequest.getVoterId()));
+            }
+        }
+
+
+
         return changes;
     }
 

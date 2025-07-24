@@ -47,6 +47,7 @@ public class AttendanceSummaryController {
         }
         Employee manager = managerOpt.get();
         List<String> teamIds = manager.getAssignTo();
+        teamIds.add(managerId);
         if (teamIds == null || teamIds.isEmpty()) {
             return ResponseEntity.ok(Map.of("managerId", managerId, "teamAttendance", Collections.emptyList()));
         }

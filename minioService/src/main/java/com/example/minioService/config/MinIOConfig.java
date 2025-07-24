@@ -27,6 +27,7 @@ public class MinIOConfig {
         log.info("accesskey : " + accessKey);
         log.info("secretkey : " + secretKey);
 
+        System.setProperty("jdk.tls.client.protocols", "TLSv1.3");
         return MinioClient.builder()
                 .endpoint(minioUrl)
                 .credentials(accessKey, secretKey)

@@ -197,23 +197,6 @@ public class EmployeeService {
             }
         }
 
-        try {
-            // Register employee for login with email and phone number as password
-            if (savedEmployee.getPhone() != null && !savedEmployee.getPhone().isEmpty() &&
-                    savedEmployee.getEmailPersonal() != null && !savedEmployee.getEmailPersonal().isEmpty()) {
-                employeeAuthService.registerEmployee(
-                        savedEmployee.getEmployeeId(),
-                        savedEmployee.getEmailPersonal(),
-                        savedEmployee.getPhone());
-            }
-//
-//            // call Attendance Service to register user for face verification
-//            registerUserInAttendanceService(savedEmployee);
-        } catch (Exception e) {
-            // Log the error but don't fail the employee creation
-            System.err.println("Failed to register employee in auth/attendance service: " + e.getMessage());
-        }
-
         return response;
     }
 
@@ -270,12 +253,6 @@ public class EmployeeService {
 
         // Save
         EmployeeModel saved = employeeRepository.save(employee);
-
-        // Optionally register login too
-        if (phone != null && email != null) {
-            employeeAuthService.registerEmployee(saved.getEmployeeId(), email, phone);
-        }
-
         return saved;
     }
 

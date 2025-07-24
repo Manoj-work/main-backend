@@ -21,14 +21,16 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import javax.swing.text.html.Option;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class EmployeeAuthService implements UserDetailsService {
+public class EmployeeAuthService  {
     private final EmployeeAuthRepository employeeAuthRepository;
     private final EmployeeRoleService employeeRoleService;
     private final EmployeeRepository employeeRepository;
@@ -41,31 +43,11 @@ public class EmployeeAuthService implements UserDetailsService {
     private DesignationService designationService;
 
 
-    @Override
-    public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-        return employeeAuthRepository.findByEmail(email)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + email));
-    }
-
-    public EmployeeAuth registerEmployee(String employeeId, String email, String phone) {
-        // Check if employee already registered
-        if (employeeAuthRepository.findByEmployeeId(employeeId).isPresent() ||
-            employeeAuthRepository.findByEmail(email).isPresent()) {
-            throw new ResourceNotFoundException("Employee already registered");
-        }
-
-        EmployeeAuth employeeAuth = new EmployeeAuth();
-        employeeAuth.setEmployeeId(employeeId);
-        employeeAuth.setEmail(email);
-        employeeAuth.setPassword(passwordEncoder.encode(phone)); // Use phone number as password
-
-        return employeeAuthRepository.save(employeeAuth);
-    }
-
-    public EmployeeAuth findByEmail(String email) {
-        return employeeAuthRepository.findByEmail(email)
-                .orElseThrow(() -> new UsernameNotFoundException("No auth record found for email: " + email));
-    }
+//    @Override
+//    public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
+//        return employeeAuthRepository.findByEmail(email)
+//                .orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + email));
+//    }
 
     private String normalizePhoneNumber(String phone) {
         if (phone == null) {
@@ -77,44 +59,51 @@ public class EmployeeAuthService implements UserDetailsService {
 
     public LoginResponse authenticate(LoginRequest request) {
         log.info("Attempting authentication for email: {}", request.getEmail());
-        
-        // Find auth record by email
-        EmployeeAuth employeeAuth = employeeAuthRepository.findByEmail(request.getEmail())
+
+        // STEP 1: Find employee by email (either personal or official)
+        EmployeeModel employee = employeeRepository
+                .findByEmailPersonalOrEmailOfficial(request.getEmail(), request.getEmail())
                 .orElseThrow(() -> {
-                    log.error("No auth record found for email: {}", request.getEmail());
-                    throw new RuntimeException("No auth record found for email: " + request.getEmail());
+                    log.error("No employee found with email: {}", request.getEmail());
+                    throw new ResourceNotFoundException("No employee found with email: " + request.getEmail());
                 });
 
-        // Get employee details
-        EmployeeModel employee = employeeRepository.findByEmployeeId(employeeAuth.getEmployeeId())
-                .orElseThrow(() -> new RuntimeException("Employee not found"));
+        // STEP 2: Try to find auth record by employeeId
+        Optional<EmployeeAuth> employeeAuth = employeeAuthRepository.findByEmployeeId(employee.getEmployeeId());
 
-        if (!passwordEncoder.matches(request.getPassword(), employeeAuth.getPassword())) {
-            throw new BadCredentialsException("Invalid email or password");
+        boolean isFirstTime = false;
+
+        if (employeeAuth.isPresent()) {
+            // Auth record exists → match password with encoded auth password
+            if (!passwordEncoder.matches(request.getPassword(), employeeAuth.get().getPassword())) {
+                throw new BadCredentialsException("Invalid email or password");
+            }
+        } else {
+            // No auth record → match password with employee phone directly
+            if (!request.getPassword().equals(employee.getPhone())) {
+                throw new BadCredentialsException("Invalid email or password");
+            }
+            isFirstTime = true;
         }
 
-        // Fetch department and moduleIds
+        // STEP 3: Fetch department and module IDs
         List<String> moduleIds = new ArrayList<>();
         String departmentName = "";
         if (employee.getDepartment() != null && !employee.getDepartment().isEmpty()) {
-
-                var department = departmentService.getDepartmentById(employee.getDepartment());
-                departmentName = department.getName();
-                if (department.getAssignedModules() != null) {
-                    department.getAssignedModules().forEach(am -> {
-                        if (am.getModuleId() != null && !am.getModuleId().isEmpty()) {
-                            moduleIds.add(am.getModuleId());
-                        }
-                    });
-                }
-
+            var department = departmentService.getDepartmentById(employee.getDepartment());
+            departmentName = department.getName();
+            if (department.getAssignedModules() != null) {
+                department.getAssignedModules().forEach(am -> {
+                    if (am.getModuleId() != null && !am.getModuleId().isEmpty()) {
+                        moduleIds.add(am.getModuleId());
+                    }
+                });
+            }
         }
 
-        // Fetch designation and roles
+        // STEP 4: Fetch roles from designation and employee model
         List<String> roleList = new ArrayList<>();
-
         if (employee.getDesignation() != null && !employee.getDesignation().isEmpty()) {
-
             var designation = designationService.getDesignationById(employee.getDesignation());
             if (designation.isManager()) {
                 roleList.add("MANAGER");
@@ -122,11 +111,8 @@ public class EmployeeAuthService implements UserDetailsService {
             if (designation.isAdmin()) {
                 roleList.add("ADMIN");
             }
-
-
-
         }
-        // Add roles from employee model (EMPLOYEE, COMPANY_HEAD, etc.)
+
         if (employee.getRoles() != null) {
             for (String role : employee.getRoles()) {
                 if (!roleList.contains(role)) {
@@ -135,58 +121,63 @@ public class EmployeeAuthService implements UserDetailsService {
             }
         }
 
+        // STEP 5: Generate token
+        String token = jwtService.generateToken(
+                employee.getName(),
+                employee.getEmailPersonal(),
+                employee.getEmployeeId(),
+                employee.getCompanyId(),
+                moduleIds,
+                roleList
+        );
 
+        log.info("JWT token generated successfully for employee: {}", employee.getEmployeeId());
 
-        log.info("Roles for employee {}: {}", employeeAuth.getEmployeeId(), roleList);
-        log.info("ModuleIds for employee {}: {}", employeeAuth.getEmployeeId(), moduleIds);
-
-        // Generate JWT token with moduleIds and roles
-        String token = jwtService.generateToken(employeeAuth, moduleIds, roleList);
-        log.info("JWT token generated successfully for employee: {}", employeeAuth.getEmployeeId());
-
+        // STEP 6: Return response
         return LoginResponse.builder()
                 .token(token)
                 .roles(roleList)
-                .employeeId(employeeAuth.getEmployeeId())
-                .isPasswordChanged(employeeAuth.isPasswordChanged())
+                .employeeId(employee.getEmployeeId())
+                .isFirstTime(isFirstTime)
                 .departmentName(departmentName)
                 .moduleIds(moduleIds)
                 .build();
     }
 
-    public void createEmployeeAuth(EmployeeModel employee) {
-        log.info("Creating auth record for employee: {}", employee.getEmployeeId());
-        log.info("Employee phone number: {}", employee.getPhone());
-        
-        // Check if auth record already exists
-        if (employeeAuthRepository.findByEmployeeId(employee.getEmployeeId()).isPresent()) {
-            log.warn("Auth record already exists for employee: {}", employee.getEmployeeId());
-            return;
-        }
 
-        // Normalize phone number before encoding
-        String normalizedPhone = normalizePhoneNumber(employee.getPhone());
-        log.info("Normalized phone number: {}", normalizedPhone);
-        String encodedPassword = passwordEncoder.encode(normalizedPhone);
-        log.info("Encoded phone number: {}", encodedPassword);
-
-        // Get roles from employee model
-        Set<String> roles = employee.getRoles();
-        if (roles == null || roles.isEmpty()) {
-            roles = Set.of("EMPLOYEE");
-        }
-        log.info("Setting roles for employee {}: {}", employee.getEmployeeId(), roles);
-
-        EmployeeAuth employeeAuth = EmployeeAuth.builder()
-                .employeeId(employee.getEmployeeId())
-                .email(employee.getEmailPersonal())
-                .password(encodedPassword)
-                .roles(roles)
-                .build();
-        
-        employeeAuthRepository.save(employeeAuth);
-        log.info("Auth record created successfully for employee: {}", employee.getEmployeeId());
-    }
+//    public void createEmployeeAuth(EmployeeModel employee) {
+//        log.info("Creating auth record for employee: {}", employee.getEmployeeId());
+//        log.info("Employee phone number: {}", employee.getPhone());
+//
+//        // Check if auth record already exists
+//        if (employeeAuthRepository.findByEmployeeId(employee.getEmployeeId()).isPresent()) {
+//            log.warn("Auth record already exists for employee: {}", employee.getEmployeeId());
+//            return;
+//        }
+//
+//        // Normalize phone number before encoding
+//        String normalizedPhone = normalizePhoneNumber(employee.getPhone());
+//        log.info("Normalized phone number: {}", normalizedPhone);
+//        String encodedPassword = passwordEncoder.encode(normalizedPhone);
+//        log.info("Encoded phone number: {}", encodedPassword);
+//
+//        // Get roles from employee model
+//        Set<String> roles = employee.getRoles();
+//        if (roles == null || roles.isEmpty()) {
+//            roles = Set.of("EMPLOYEE");
+//        }
+//        log.info("Setting roles for employee {}: {}", employee.getEmployeeId(), roles);
+//
+//        EmployeeAuth employeeAuth = EmployeeAuth.builder()
+//                .employeeId(employee.getEmployeeId())
+//                .email(employee.getEmailPersonal())
+//                .password(encodedPassword)
+//                .roles(roles)
+//                .build();
+//
+//        employeeAuthRepository.save(employeeAuth);
+//        log.info("Auth record created successfully for employee: {}", employee.getEmployeeId());
+//    }
 
     private String generateToken(String email, Set<String> roles) {
         return jwtUtil.generateTokenWithStringRoles(email, roles);

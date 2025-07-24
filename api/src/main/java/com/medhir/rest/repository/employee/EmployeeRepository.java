@@ -11,6 +11,8 @@ import java.util.Set;
 @Repository
 public interface EmployeeRepository extends MongoRepository<EmployeeModel, String> {
     Optional<EmployeeModel> findByEmailPersonal(String email);
+    Optional<EmployeeModel> findByEmailPersonalOrEmailOfficial(String emailPersonal, String emailOfficial);
+
 
     Optional<EmployeeModel> findByPhone(String phone);
 

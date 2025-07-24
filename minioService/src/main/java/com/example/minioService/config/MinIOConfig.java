@@ -24,6 +24,9 @@ public class MinIOConfig {
     @Bean
     public MinioClient minioClient() {
         log.info("connecting to mino-container at url : " +minioUrl);
+        log.info("accesskey : " + accessKey);
+        log.info("secretkey : " + secretKey);
+
         return MinioClient.builder()
                 .endpoint(minioUrl)
                 .credentials(accessKey, secretKey)

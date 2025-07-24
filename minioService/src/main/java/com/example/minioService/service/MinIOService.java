@@ -11,7 +11,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.UUID;
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -23,30 +22,31 @@ public class MinIOService {
     @Value("${minio.url}")
     private String minioUrl;
 
-
     public String generateUniqueID() {
         return String.valueOf(snowflakeIDGenerator.nextId());
     }
 
     public String uploadFile(String bucketName, String filePath, MultipartFile file) {
         try {
-            boolean found = minioClient.bucketExists(BucketExistsArgs.builder().bucket(bucketName).build());
-            if (!found) {
+            if (!minioClient.bucketExists(BucketExistsArgs.builder().bucket(bucketName).build())) {
                 minioClient.makeBucket(MakeBucketArgs.builder().bucket(bucketName).build());
             }
 
             minioClient.putObject(
                     PutObjectArgs.builder()
                             .bucket(bucketName)
-                            .object(filePath) // Using the pre-generated file path
+                            .object(filePath)
                             .stream(file.getInputStream(), file.getSize(), -1)
                             .contentType(file.getContentType())
                             .build()
             );
 
-            log.info("uploaded image at : " + minioUrl + "/" + bucketName + "/" + filePath);
-            return minioUrl + "/" + bucketName + "/" + filePath;
+            String fileUrl = minioUrl + "/" + bucketName + "/" + filePath;
+            log.info("File uploaded: {}", fileUrl);
+            return fileUrl;
+
         } catch (Exception e) {
+            log.error("Upload failed: {}", e.getMessage());
             throw new RuntimeException("File upload failed", e);
         }
     }

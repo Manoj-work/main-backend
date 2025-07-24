@@ -130,6 +130,20 @@ public class DepartmentService {
         if (department.getCompanyId() != null) {
             existingDepartment.setCompanyId(department.getCompanyId());
         }
+        //  Only update modules if explicitly provided
+        if (department.getAssignedModules() != null) {
+            List<SimpleModule> simpleModules = department.getAssignedModules().stream()
+                    .map(moduleDTO -> {
+                        var masterModule = masterModulesLoader.getConfig().getModules().stream()
+                                .filter(m -> m.getModuleId().equals(moduleDTO.getModuleId()))
+                                .findFirst()
+                                .orElseThrow(() -> new IllegalArgumentException("Invalid module ID: " + moduleDTO.getModuleId()));
+                        return new SimpleModule(masterModule.getModuleId(), masterModule.getModuleName());
+                    })
+                    .toList();
+
+            existingDepartment.setAssignedModules(simpleModules);
+        }
 
         return departmentRepository.save(existingDepartment);
     }

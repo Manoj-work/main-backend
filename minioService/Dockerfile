@@ -24,10 +24,9 @@ RUN jdeps \
     unpacked/BOOT-INF/classes \
     > /app/modules.info
 
-# Use jlink to create a minimized JDK
 RUN $JAVA_HOME/bin/jlink \
     --verbose \
-    --add-modules $(cat /app/modules.info) \
+    --add-modules $(cat modules.info),java.logging,java.security.sasl,java.security.jgss,jdk.crypto.cryptoki,jdk.crypto.ec,java.net.http \
     --strip-debug \
     --no-man-pages \
     --no-header-files \

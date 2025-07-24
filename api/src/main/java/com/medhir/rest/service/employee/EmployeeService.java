@@ -29,6 +29,8 @@ import java.util.*;
 import java.util.stream.Collectors;
 import com.medhir.rest.dto.EmployeeDTO;
 import com.medhir.rest.mapper.employee.EmployeeMapper;
+import com.medhir.rest.repository.settings.DesignationRepository;
+
 
 @Service
 public class EmployeeService {
@@ -40,6 +42,9 @@ public class EmployeeService {
 
     @Autowired
     private EmployeeRepository employeeRepository;
+    @Autowired
+    private DesignationRepository designationRepository;
+
     @Autowired
     private MinioService minioService;
     @Autowired
@@ -801,6 +806,23 @@ public class EmployeeService {
                         "employeeId", manager.getEmployeeId()))
                 .collect(Collectors.toList());
     }
+    public List<Map<String, String>> getAllEmployeesWithManagerDesignations() {
+        List<DesignationModel> managerDesignations = designationRepository.findByIsManagerTrue();
+
+        List<String> managerDesignationIds = managerDesignations.stream()
+                .map(DesignationModel::getDesignationId)
+                .collect(Collectors.toList());
+
+        List<EmployeeModel> managers = employeeRepository.findByDesignationIn(managerDesignationIds);
+
+        return managers.stream()
+                .map(emp -> Map.of(
+                        "employeeId", emp.getEmployeeId(),
+                        "name", emp.getName()
+                ))
+                .collect(Collectors.toList());
+    }
+
 
     // Get All Employees by Company ID with additional details
     public List<CompanyEmployeeDTO> getAllEmployeesByCompanyIdWithDetails(String companyId) {

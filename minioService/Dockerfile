@@ -32,30 +32,25 @@ RUN $JAVA_HOME/bin/jlink \
     --no-header-files \
     --compress=2 \
     --output /optimized-jdk-21
-
 # Stage 2: Minimal runtime image
-FROM alpine:latest
+FROM debian:bullseye-slim
 
-# Environment variables
 ENV JAVA_HOME=/opt/jdk/jdk-21
 ENV PATH="${JAVA_HOME}/bin:${PATH}"
 ENV JAVA_OPTS="-Xmx512m"
 
-# Add non-root user
 ARG APPLICATION_USER=minio
-RUN adduser --no-create-home -u 1000 -D $APPLICATION_USER
+RUN useradd -m -u 1000 $APPLICATION_USER
 
-# Create app dir and set permissions
 RUN mkdir /app && chown -R $APPLICATION_USER /app
 
-# Copy custom JRE and app jar
-COPY --from=jre-builder /optimized-jdk-21 $JAVA_HOME
+COPY --from=jre-builder /optimized-jdk-21 /opt/jdk/jdk-21
 COPY --chown=$APPLICATION_USER:$APPLICATION_USER build/libs/minioService-0.0.1.jar /app/minioService.jar
 
-# Set working directory and user
 WORKDIR /app
 USER $APPLICATION_USER
 
 EXPOSE 8085
 
 ENTRYPOINT ["java", "-jar", "/app/minioService.jar"]
+

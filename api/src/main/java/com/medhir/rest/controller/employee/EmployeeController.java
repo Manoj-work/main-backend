@@ -201,6 +201,11 @@ public class EmployeeController {
             @PathVariable String departmentId) {
         return ResponseEntity.ok(employeeService.getManagersByDepartment(departmentId));
     }
+    @GetMapping("/employees/managers")
+    public ResponseEntity<List<Map<String, String>>> getAllManagers() {
+        return ResponseEntity.ok(employeeService.getAllEmployeesWithManagerDesignations());
+    }
+
 
     @PutMapping("/hradmin/employees/{employeeId}/roles")
     public ResponseEntity<Map<String, Object>> updateEmployeeRole(

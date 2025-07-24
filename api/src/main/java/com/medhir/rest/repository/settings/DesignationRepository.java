@@ -19,5 +19,7 @@ public interface DesignationRepository extends MongoRepository<DesignationModel,
     boolean existsByNameAndDepartment(String name, String department);
     @Query("{ 'designationId': { '$in': ?0 } }")
     List<DesignationModel> findByDesignationIdIn(Set<String> ids);
+    List<DesignationModel> findByIsManagerTrue();
+
 
 }

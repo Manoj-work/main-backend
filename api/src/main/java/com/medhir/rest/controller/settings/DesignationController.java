@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/designations")
@@ -32,6 +33,8 @@ public class DesignationController {
     public ResponseEntity<List<DesignationModel>> getDesignationsByDepartment(@PathVariable String departmentId) {
         return ResponseEntity.ok(designationService.getDesignationsByDepartment(departmentId));
     }
+
+
 
     @GetMapping("/{id}")
     public ResponseEntity<DesignationModel> getDesignationById(@PathVariable String id) {

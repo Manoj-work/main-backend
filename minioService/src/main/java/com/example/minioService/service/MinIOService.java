@@ -6,11 +6,13 @@ import io.minio.PutObjectArgs;
 import io.minio.MakeBucketArgs;
 import io.minio.BucketExistsArgs;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.UUID;
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class MinIOService {
@@ -42,6 +44,7 @@ public class MinIOService {
                             .build()
             );
 
+            log.info("uploaded image at : " + minioUrl + "/" + bucketName + "/" + filePath);
             return minioUrl + "/" + bucketName + "/" + filePath;
         } catch (Exception e) {
             throw new RuntimeException("File upload failed", e);

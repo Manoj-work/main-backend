@@ -101,7 +101,7 @@ public class JwtService {
                 .compact();
     }
 
-    public String generateToken(String name,String email,String employeeId,String companyId, List<String> moduleIds, List<String> roles,String isFirsttime) {
+    public String generateToken(String name,String email,String employeeId,String companyId, List<String> moduleIds, List<String> roles,boolean isFirsttime) {
 
 
         String companyName = companyService.getCompanyById(companyId)

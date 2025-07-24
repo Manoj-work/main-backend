@@ -806,22 +806,40 @@ public class EmployeeService {
                         "employeeId", manager.getEmployeeId()))
                 .collect(Collectors.toList());
     }
-    public List<Map<String, String>> getAllEmployeesWithManagerDesignations() {
-        List<DesignationModel> managerDesignations = designationRepository.findByIsManagerTrue();
+//    public List<Map<String, String>> getAllEmployeesWithManagerDesignations() {
+//        List<DesignationModel> managerDesignations = designationRepository.findByIsManagerTrue();
+//
+//        List<String> managerDesignationIds = managerDesignations.stream()
+//                .map(DesignationModel::getDesignationId)
+//                .collect(Collectors.toList());
+//
+//        List<EmployeeModel> managers = employeeRepository.findByDesignationIn(managerDesignationIds);
+//
+//        return managers.stream()
+//                .map(emp -> Map.of(
+//                        "employeeId", emp.getEmployeeId(),
+//                        "name", emp.getName()
+//                ))
+//                .collect(Collectors.toList());
+//    }
+public List<Map<String, String>> getAllEmployeesWithManagerDesignations(String currentEmployeeId) {
+    List<DesignationModel> managerDesignations = designationRepository.findByIsManagerTrue();
 
-        List<String> managerDesignationIds = managerDesignations.stream()
-                .map(DesignationModel::getDesignationId)
-                .collect(Collectors.toList());
+    List<String> managerDesignationIds = managerDesignations.stream()
+            .map(DesignationModel::getDesignationId)
+            .collect(Collectors.toList());
 
-        List<EmployeeModel> managers = employeeRepository.findByDesignationIn(managerDesignationIds);
+    List<EmployeeModel> managers = employeeRepository.findByDesignationIn(managerDesignationIds);
 
-        return managers.stream()
-                .map(emp -> Map.of(
-                        "employeeId", emp.getEmployeeId(),
-                        "name", emp.getName()
-                ))
-                .collect(Collectors.toList());
-    }
+    return managers.stream()
+            .filter(emp -> !emp.getEmployeeId().equals(currentEmployeeId)) // ✅ exclude self
+            .map(emp -> Map.of(
+                    "employeeId", emp.getEmployeeId(),
+                    "name", emp.getName()
+            ))
+            .collect(Collectors.toList());
+}
+
 
 
     // Get All Employees by Company ID with additional details

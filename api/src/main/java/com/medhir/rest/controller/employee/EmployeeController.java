@@ -22,6 +22,7 @@ import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
@@ -201,10 +202,16 @@ public class EmployeeController {
             @PathVariable String departmentId) {
         return ResponseEntity.ok(employeeService.getManagersByDepartment(departmentId));
     }
-    @GetMapping("/employees/managers")
-    public ResponseEntity<List<Map<String, String>>> getAllManagers() {
-        return ResponseEntity.ok(employeeService.getAllEmployeesWithManagerDesignations());
-    }
+//    @GetMapping("/employees/managers")
+//    public ResponseEntity<List<Map<String, String>>> getAllManagers() {
+//        return ResponseEntity.ok(employeeService.getAllEmployeesWithManagerDesignations());
+//    }
+@GetMapping("/employees/managers")
+public ResponseEntity<List<Map<String, String>>> getAllManagers(Authentication authentication) {
+    String currentEmployeeId = (String) ((Map<String, Object>) authentication.getDetails()).get("employeeId");
+    return ResponseEntity.ok(employeeService.getAllEmployeesWithManagerDesignations(currentEmployeeId));
+}
+
 
 
     @PutMapping("/hradmin/employees/{employeeId}/roles")

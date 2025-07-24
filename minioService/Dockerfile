@@ -1,5 +1,5 @@
 # Stage 1: Build minimal JRE with jlink
-FROM eclipse-temurin:21-jdk AS builder
+FROM eclipse-temurin:21-jdk AS jre-builder
 
 WORKDIR /app
 

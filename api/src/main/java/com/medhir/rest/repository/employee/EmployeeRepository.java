@@ -44,6 +44,8 @@ public interface EmployeeRepository extends MongoRepository<EmployeeModel, Strin
 
     boolean existsByPhone(String phone);
     List<EmployeeModel> findByDesignationIn(List<String> designationIds);
+    List<EmployeeModel> findByDesignationInAndCompanyId(List<String> designationIds, String companyId);
+
 
 
 }

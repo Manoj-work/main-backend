@@ -202,15 +202,22 @@ public class EmployeeController {
             @PathVariable String departmentId) {
         return ResponseEntity.ok(employeeService.getManagersByDepartment(departmentId));
     }
-//    @GetMapping("/employees/managers")
-//    public ResponseEntity<List<Map<String, String>>> getAllManagers() {
-//        return ResponseEntity.ok(employeeService.getAllEmployeesWithManagerDesignations());
-//    }
-@GetMapping("/employees/managers")
-public ResponseEntity<List<Map<String, String>>> getAllManagers(Authentication authentication) {
-    String currentEmployeeId = (String) ((Map<String, Object>) authentication.getDetails()).get("employeeId");
-    return ResponseEntity.ok(employeeService.getAllEmployeesWithManagerDesignations(currentEmployeeId));
-}
+
+
+    @GetMapping("/employees/managers/{companyId}")
+    public ResponseEntity<List<Map<String, String>>> getAllManagersWithoutExclusion(
+            @PathVariable String companyId) {
+        return ResponseEntity.ok(employeeService.getAllEmployeesWithManagerDesignations(companyId, null));
+    }
+
+    @GetMapping("/employees/managers/{companyId}/{excludeEmployeeId}")
+    public ResponseEntity<List<Map<String, String>>> getAllManagersWithExclusion(
+            @PathVariable String companyId,
+            @PathVariable String excludeEmployeeId) {
+        return ResponseEntity.ok(employeeService.getAllEmployeesWithManagerDesignations(companyId, excludeEmployeeId));
+    }
+
+
 
 
 

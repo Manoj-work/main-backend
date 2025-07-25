@@ -53,7 +53,10 @@ public class EmployeeAttendanceSummaryController {
         if (summary == null) {
             return ResponseEntity.notFound().build();
         }
-        Map<String, Integer> statusCounts = summaryService.getStatusCounts(summary);
+        // Default to current year and month for summary counts
+        String year = String.valueOf(java.time.LocalDate.now().getYear());
+        String month = String.valueOf(java.time.LocalDate.now().getMonthValue());
+        Map<String, Integer> statusCounts = summaryService.getStatusCounts(summary, year, month);
         Map<String, Object> response = new HashMap<>();
         response.put("attendanceSummary", summary);
         response.put("statusCounts", statusCounts);
@@ -66,7 +69,10 @@ public class EmployeeAttendanceSummaryController {
             List<String> empIds = new ArrayList<>();
             for (Employee emp : employees) empIds.add(emp.getEmployeeId());
             List<EmployeeAttendanceSummary> summaries = summaryService.getAttendanceSummariesForEmployees(empIds);
-            Map<String, Integer> statusCounts = summaryService.getStatusCountsForSummaries(summaries);
+            // Default to current year and month for summary counts
+            String year = String.valueOf(java.time.LocalDate.now().getYear());
+            String month = String.valueOf(java.time.LocalDate.now().getMonthValue());
+            Map<String, Integer> statusCounts = summaryService.getStatusCountsForSummaries(summaries, year, month);
             Map<String, Object> response = new HashMap<>();
             response.put("attendanceSummaries", summaries);
             response.put("statusCounts", statusCounts);
@@ -86,10 +92,11 @@ public class EmployeeAttendanceSummaryController {
         int lengthOfMonth = firstDay.lengthOfMonth();
         for (int d = 1; d <= lengthOfMonth; d++) {
             LocalDate date = LocalDate.of(y, m, d);
-            String dayOfWeek = date.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.ENGLISH); // e.g. "Mon", "Tue"
-            if (weeklyHolidays.contains(dayOfWeek)) {
+            String dayOfWeekFull = date.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH); // e.g. "Monday", "Saturday"
+            boolean isWeeklyOff = weeklyHolidays.stream().anyMatch(wh -> wh != null && wh.equalsIgnoreCase(dayOfWeekFull));
+            if (isWeeklyOff) {
                 String dayStr = String.valueOf(d);
-                if (!days.containsKey(dayStr)) {
+                if (!days.containsKey(dayStr) || days.get(dayStr) == null || days.get(dayStr).getStatusCode() == null) {
                     days.put(dayStr, new EmployeeAttendanceSummary.DayAttendanceMeta("HO"));
                 }
             }
@@ -106,6 +113,16 @@ public class EmployeeAttendanceSummaryController {
         if (days == null) {
             days = new HashMap<>();
         }
+        List<String> weeklyOffDays = new ArrayList<>();
+        if (employee != null && employee.getDepartment() != null) {
+            Optional<DepartmentModel> deptOpt = departmentRepository.findByDepartmentId(employee.getDepartment());
+            if (deptOpt.isPresent()) {
+                DepartmentModel dept = deptOpt.get();
+                if (dept.getWeeklyHolidays() != null) {
+                    weeklyOffDays = dept.getWeeklyHolidays();
+                }
+            }
+        }
         addWeeklyOffsToDays(employee, year, month, days);
         if (days.isEmpty()) {
             return ResponseEntity.notFound().build();
@@ -119,6 +136,7 @@ public class EmployeeAttendanceSummaryController {
         Map<String, Object> response = new HashMap<>();
         response.put("days", days);
         response.put("statusCounts", statusCounts);
+        response.put("weeklyOffDays", weeklyOffDays);
         return ResponseEntity.ok(response);
     }
 
@@ -132,11 +150,22 @@ public class EmployeeAttendanceSummaryController {
         for (Employee emp : employees) {
             Map<String, EmployeeAttendanceSummary.DayAttendanceMeta> days = summaryService.getMonthlyAttendance(emp.getEmployeeId(), year, month);
             if (days == null) days = new HashMap<>();
+            List<String> weeklyOffDays = new ArrayList<>();
+            if (emp.getDepartment() != null) {
+                Optional<DepartmentModel> deptOpt = departmentRepository.findByDepartmentId(emp.getDepartment());
+                if (deptOpt.isPresent()) {
+                    DepartmentModel dept = deptOpt.get();
+                    if (dept.getWeeklyHolidays() != null) {
+                        weeklyOffDays = dept.getWeeklyHolidays();
+                    }
+                }
+            }
             addWeeklyOffsToDays(emp, year, month, days);
             if (!days.isEmpty()) {
                 Map<String, Object> empAttendance = new HashMap<>();
                 empAttendance.put("employeeId", emp.getEmployeeId());
                 empAttendance.put("days", days);
+                empAttendance.put("weeklyOffDays", weeklyOffDays);
                 allMonthly.add(empAttendance);
                 for (EmployeeAttendanceSummary.DayAttendanceMeta meta : days.values()) {
                     if (meta != null && meta.getStatusCode() != null) {
@@ -165,11 +194,22 @@ public class EmployeeAttendanceSummaryController {
             Employee emp = employeeRepository.findByEmployeeId(empId).orElse(null);
             Map<String, EmployeeAttendanceSummary.DayAttendanceMeta> days = summaryService.getMonthlyAttendance(empId, year, month);
             if (days == null) days = new HashMap<>();
+            List<String> weeklyOffDays = new ArrayList<>();
+            if (emp != null && emp.getDepartment() != null) {
+                Optional<DepartmentModel> deptOpt = departmentRepository.findByDepartmentId(emp.getDepartment());
+                if (deptOpt.isPresent()) {
+                    DepartmentModel dept = deptOpt.get();
+                    if (dept.getWeeklyHolidays() != null) {
+                        weeklyOffDays = dept.getWeeklyHolidays();
+                    }
+                }
+            }
             addWeeklyOffsToDays(emp, year, month, days);
             if (!days.isEmpty()) {
                 Map<String, Object> empAttendance = new HashMap<>();
                 empAttendance.put("employeeId", empId);
                 empAttendance.put("days", days);
+                empAttendance.put("weeklyOffDays", weeklyOffDays);
                 allMonthly.add(empAttendance);
                 for (EmployeeAttendanceSummary.DayAttendanceMeta meta : days.values()) {
                     if (meta != null && meta.getStatusCode() != null) {

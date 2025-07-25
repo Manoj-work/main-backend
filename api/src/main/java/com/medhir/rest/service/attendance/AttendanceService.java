@@ -1,7 +1,7 @@
 package com.medhir.rest.service.attendance;
 
-import com.medhir.rest.model.attendance.EmployeeAttendanceSummary;
-import com.medhir.rest.repository.attendance.EmployeeAttendanceSummaryRepository;
+import com.medhir.rest.model.attendance.AttendanceSummaryModel;
+import com.medhir.rest.repository.attendance.AttendanceRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -13,28 +13,29 @@ import java.util.Map;
 public class AttendanceService {
 
     @Autowired
-    EmployeeAttendanceSummaryRepository summaryRepository;
+    AttendanceRepository summaryRepository;
 
-    public void updateAttendanceSummary(String employeeId, Map<String, String> dateStatusMap) {
+    public void updateAttendanceSummary(String employeeId, Map<String, String> dateStatusMap,String leaveId) {
         String summaryId = "summary_" + employeeId;
-        EmployeeAttendanceSummary summary = summaryRepository.findById(summaryId).orElse(
-                new EmployeeAttendanceSummary(summaryId, employeeId, new HashMap<>())
+        AttendanceSummaryModel summary = summaryRepository.findById(summaryId).orElse(
+                new AttendanceSummaryModel(summaryId, employeeId, new HashMap<>())
         );
         for (Map.Entry<String, String> entry : dateStatusMap.entrySet()) {
             String dateStr = entry.getKey(); // yyyy-MM-dd
             String statusCode = entry.getValue();
             // Validate status code
-            EmployeeAttendanceSummary.AttendanceStatus.fromCode(statusCode); // throws if invalid
+            AttendanceSummaryModel.AttendanceStatus.fromCode(statusCode); // throws if invalid
             LocalDate date = LocalDate.parse(dateStr);
             String year = String.valueOf(date.getYear());
             String month = String.valueOf(date.getMonthValue());
             String day = String.valueOf(date.getDayOfMonth());
 
-            summary.getYears().putIfAbsent(year, new EmployeeAttendanceSummary.YearAttendance(new HashMap<>()));
-            EmployeeAttendanceSummary.YearAttendance yearAttendance = summary.getYears().get(year);
-            yearAttendance.getMonths().putIfAbsent(month, new EmployeeAttendanceSummary.MonthAttendance(new HashMap<>()));
-            EmployeeAttendanceSummary.MonthAttendance monthAttendance = yearAttendance.getMonths().get(month);
-            monthAttendance.getDays().put(day, new EmployeeAttendanceSummary.DayAttendanceMeta(statusCode));
+            summary.getYears().putIfAbsent(year, new AttendanceSummaryModel.YearAttendance(new HashMap<>()));
+            AttendanceSummaryModel.YearAttendance yearAttendance = summary.getYears().get(year);
+            yearAttendance.getMonths().putIfAbsent(month, new AttendanceSummaryModel.MonthAttendance(new HashMap<>()));
+            AttendanceSummaryModel.MonthAttendance monthAttendance = yearAttendance.getMonths().get(month);
+            monthAttendance.getDays().put(day, new AttendanceSummaryModel.DayAttendanceMeta(statusCode, leaveId));
+
         }
         summaryRepository.save(summary);
     }

@@ -14,7 +14,7 @@ import java.util.Map;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class EmployeeAttendanceSummary {
+public class AttendanceSummaryModel {
 
     @Id
     @JsonIgnore
@@ -54,7 +54,7 @@ public class EmployeeAttendanceSummary {
 
     public enum AttendanceStatus {
         PRESENT("PR", "Present"),
-        PRESENT_WITH_LEAVE("PL", "Approved Leave"),
+        APPROVED_LEAVE("AL", "Approved Leave"),
         PRESENT_ON_HOLIDAY("PH", "Present on Holiday"),
         HALF_DAY("HD", "Half Day"),
         HALF_DAY_ON_HOLIDAY("HH", "Half Day on Holiday"),

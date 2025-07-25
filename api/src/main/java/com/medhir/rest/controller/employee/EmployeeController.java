@@ -45,6 +45,8 @@ public class EmployeeController {
     @Autowired
     private ModuleRepository moduleRepository;
 
+
+
     // Get all companies associated with admins
     @GetMapping("/hradmin/companies/{employeeId}")
     public ResponseEntity<List<UserCompanyDTO>> getCompaniesForAdmin(@PathVariable String employeeId) {
@@ -199,10 +201,23 @@ public class EmployeeController {
             @PathVariable String departmentId) {
         return ResponseEntity.ok(employeeService.getManagersByDepartment(departmentId));
     }
-    @GetMapping("/employees/managers")
-    public ResponseEntity<List<Map<String, String>>> getAllManagers() {
-        return ResponseEntity.ok(employeeService.getAllEmployeesWithManagerDesignations());
+
+
+    @GetMapping("/employees/managers/{companyId}")
+    public ResponseEntity<List<Map<String, String>>> getAllManagersWithoutExclusion(
+            @PathVariable String companyId) {
+        return ResponseEntity.ok(employeeService.getAllEmployeesWithManagerDesignations(companyId, null));
     }
+
+    @GetMapping("/employees/managers/{companyId}/{excludeEmployeeId}")
+    public ResponseEntity<List<Map<String, String>>> getAllManagersWithExclusion(
+            @PathVariable String companyId,
+            @PathVariable String excludeEmployeeId) {
+        return ResponseEntity.ok(employeeService.getAllEmployeesWithManagerDesignations(companyId, excludeEmployeeId));
+    }
+
+
+
 
 
     @PutMapping("/hradmin/employees/{employeeId}/roles")

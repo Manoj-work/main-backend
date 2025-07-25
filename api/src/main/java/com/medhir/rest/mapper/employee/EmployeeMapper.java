@@ -63,7 +63,7 @@ public class EmployeeMapper {
             bankDetails.setBankName(dto.getBankDetails().getBankName());
             bankDetails.setBranchName(dto.getBankDetails().getBranchName());
             bankDetails.setUpiId(dto.getBankDetails().getUpiId());
-            bankDetails.setUpiPhoneNumber(dto.getBankDetails().getUpiPhoneNumber());
+            bankDetails.setUpiContactName(dto.getBankDetails().getUpiContactName());
             bankDetails.setPassbookImgUrl(dto.getBankDetails().getPassbookImgUrl());
             model.setBankDetails(bankDetails);
         }
@@ -140,7 +140,7 @@ public class EmployeeMapper {
             bankDetails.setBankName(model.getBankDetails().getBankName());
             bankDetails.setBranchName(model.getBankDetails().getBranchName());
             bankDetails.setUpiId(model.getBankDetails().getUpiId());
-            bankDetails.setUpiPhoneNumber(model.getBankDetails().getUpiPhoneNumber());
+            bankDetails.setUpiContactName(model.getBankDetails().getUpiContactName());
             bankDetails.setPassbookImgUrl(model.getBankDetails().getPassbookImgUrl());
             dto.setBankDetails(bankDetails);
         }
@@ -226,7 +226,7 @@ public class EmployeeMapper {
         model.setBankName(dto.getBankName());
         model.setBranchName(dto.getBranchName());
         model.setUpiId(dto.getUpiId());
-        model.setUpiPhoneNumber(dto.getUpiPhoneNumber());
+        model.setUpiContactName(dto.getUpiContactName());
         model.setPassbookImgUrl(dto.getPassbookImgUrl());
         return model;
     }

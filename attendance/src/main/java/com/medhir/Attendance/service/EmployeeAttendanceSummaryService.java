@@ -57,4 +57,35 @@ public class EmployeeAttendanceSummaryService {
         if (monthAttendance == null) return null;
         return monthAttendance.getDays();
     }
+
+    public java.util.List<EmployeeAttendanceSummary> getAttendanceSummariesForEmployees(java.util.List<String> employeeIds) {
+        return summaryRepository.findByEmployeeIdIn(employeeIds);
+    }
+
+    public java.util.Map<String, Integer> getStatusCounts(EmployeeAttendanceSummary summary) {
+        java.util.Map<String, Integer> counts = new java.util.HashMap<>();
+        if (summary == null || summary.getYears() == null) return counts;
+        for (EmployeeAttendanceSummary.YearAttendance year : summary.getYears().values()) {
+            if (year == null || year.getMonths() == null) continue;
+            for (EmployeeAttendanceSummary.MonthAttendance month : year.getMonths().values()) {
+                if (month == null || month.getDays() == null) continue;
+                for (EmployeeAttendanceSummary.DayAttendanceMeta day : month.getDays().values()) {
+                    if (day == null || day.getStatusCode() == null) continue;
+                    counts.put(day.getStatusCode(), counts.getOrDefault(day.getStatusCode(), 0) + 1);
+                }
+            }
+        }
+        return counts;
+    }
+
+    public java.util.Map<String, Integer> getStatusCountsForSummaries(java.util.List<EmployeeAttendanceSummary> summaries) {
+        java.util.Map<String, Integer> counts = new java.util.HashMap<>();
+        for (EmployeeAttendanceSummary summary : summaries) {
+            java.util.Map<String, Integer> single = getStatusCounts(summary);
+            for (java.util.Map.Entry<String, Integer> entry : single.entrySet()) {
+                counts.put(entry.getKey(), counts.getOrDefault(entry.getKey(), 0) + entry.getValue());
+            }
+        }
+        return counts;
+    }
 } 

@@ -9,5 +9,6 @@ import java.util.Optional;
 @Repository
 public interface EmployeeAttendanceSummaryRepository extends MongoRepository<EmployeeAttendanceSummary, String> {
     Optional<EmployeeAttendanceSummary> findByEmployeeId(String employeeId);
+    java.util.List<EmployeeAttendanceSummary> findByEmployeeIdIn(java.util.List<String> employeeIds);
 }
 

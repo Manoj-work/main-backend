@@ -205,7 +205,7 @@ public class EmployeeController {
     @GetMapping("/employees/managers/{companyId}")
     public ResponseEntity<List<Map<String, String>>> getAllManagersWithExclusion(
             @PathVariable String companyId,
-            @RequestParam String excludeEmployeeId) {
+            @RequestParam(required = false) String excludeEmployeeId) {
         return ResponseEntity.ok(employeeService.getAllEmployeesWithManagerDesignations(companyId, excludeEmployeeId));
     }
 

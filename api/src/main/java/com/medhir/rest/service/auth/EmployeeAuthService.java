@@ -128,7 +128,8 @@ public class EmployeeAuthService  {
                 employee.getEmployeeId(),
                 employee.getCompanyId(),
                 moduleIds,
-                roleList
+                roleList,
+                isFirstTime
         );
 
         log.info("JWT token generated successfully for employee: {}", employee.getEmployeeId());

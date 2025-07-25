@@ -101,7 +101,7 @@ public class JwtService {
                 .compact();
     }
 
-    public String generateToken(String name,String email,String employeeId,String companyId, List<String> moduleIds, List<String> roles) {
+    public String generateToken(String name,String email,String employeeId,String companyId, List<String> moduleIds, List<String> roles,boolean isFirsttime) {
 
 
         String companyName = companyService.getCompanyById(companyId)
@@ -115,6 +115,7 @@ public class JwtService {
                 .claim("employeeId", employeeId)
                 .claim("roles", roles)
                 .claim("module_ids", moduleIds)
+                .claim("isFirstTime",isFirsttime)
                 .setSubject(email)
                 .setIssuedAt(new Date())
                 .setExpiration(new Date(System.currentTimeMillis() + expirationTime))

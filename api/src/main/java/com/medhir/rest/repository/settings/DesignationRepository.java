@@ -22,4 +22,6 @@ public interface DesignationRepository extends MongoRepository<DesignationModel,
     List<DesignationModel> findByIsManagerTrue();
 
 
+
+
 }

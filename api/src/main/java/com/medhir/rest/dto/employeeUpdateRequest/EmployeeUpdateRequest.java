@@ -40,7 +40,7 @@ public class EmployeeUpdateRequest {
     private String ifscCode;
 
     private String upiId;
-    private String upiPhoneNumber;
+    private String upiContactName;
 
     private String passbookImgUrl;
     private String aadharImgUrl;

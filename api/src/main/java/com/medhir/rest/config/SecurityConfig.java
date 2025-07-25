@@ -43,7 +43,8 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/auth/**",
                                 "/api/auth/**",
-                                "/actuator/**"
+                                "/actuator/**",
+                                "/minio/fetch-image/**"
                         ).permitAll()
                         .requestMatchers("/**").hasAnyAuthority("COMPANY_HEAD", "SUPERADMIN","EMPLOYEE","ADMIN","MANAGER")
 

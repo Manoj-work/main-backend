@@ -45,8 +45,6 @@ public class EmployeeController {
     @Autowired
     private ModuleRepository moduleRepository;
 
-
-
     // Get all companies associated with admins
     @GetMapping("/hradmin/companies/{employeeId}")
     public ResponseEntity<List<UserCompanyDTO>> getCompaniesForAdmin(@PathVariable String employeeId) {

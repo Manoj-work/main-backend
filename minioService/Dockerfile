@@ -53,4 +53,3 @@ USER $APPLICATION_USER
 EXPOSE 8085
 
 ENTRYPOINT ["java", "-jar", "/app/minioService.jar"]
-

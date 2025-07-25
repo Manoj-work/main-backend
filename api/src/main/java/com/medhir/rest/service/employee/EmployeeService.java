@@ -807,6 +807,24 @@ public class EmployeeService {
                 .collect(Collectors.toList());
     }
     public List<Map<String, String>> getAllEmployeesWithManagerDesignations(String companyId, String excludeEmployeeId) {
+        // Step 0: Check if the employeeId belongs to COMPANY_HEAD
+        if (excludeEmployeeId != null && !excludeEmployeeId.isBlank()) {
+            Optional<EmployeeModel> optionalEmployee = employeeRepository.findByEmployeeId(excludeEmployeeId);
+
+            if (optionalEmployee.isPresent()) {
+                EmployeeModel employee = optionalEmployee.get();
+
+                //  Check if "COMPANY_HEAD" is one of the roles
+                if (employee.getRoles() != null && employee.getRoles().stream()
+                        .anyMatch(role -> "COMPANY_HEAD".equalsIgnoreCase(role))) {
+                    Map<String, String> result = new HashMap<>();
+                    result.put("employeeId", employee.getEmployeeId());
+                    result.put("name", employee.getFirstName() + " " + employee.getLastName());
+                    return List.of(result); //  Only return this one
+                }
+            }
+        }
+
         // Step 1: Get all manager designations (global)
         List<DesignationModel> managerDesignations = designationRepository.findByIsManagerTrue();
 
@@ -825,13 +843,13 @@ public class EmployeeService {
                     .collect(Collectors.toList());
         }
 
-        // Step 5: Map to simplified response
-        return managers.stream()
-                .map(emp -> Map.of(
-                        "employeeId", emp.getEmployeeId(),
-                        "name", emp.getName()
-                ))
-                .collect(Collectors.toList());
+        // Step 5: Map to ID and name
+        return managers.stream().map(emp -> {
+            Map<String, String> map = new HashMap<>();
+            map.put("employeeId", emp.getEmployeeId());
+            map.put("name", emp.getFirstName() + " " + emp.getLastName());
+            return map;
+        }).collect(Collectors.toList());
     }
 
 

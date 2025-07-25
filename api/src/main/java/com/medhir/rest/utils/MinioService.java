@@ -1,15 +1,17 @@
 package com.medhir.rest.utils;
 
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
+import org.springframework.core.io.Resource;
+import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.util.StreamUtils;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
 
 @Service
 public class MinioService {
@@ -38,24 +40,32 @@ public class MinioService {
     public String generateUUID() {
         return restTemplate.getForObject(minioserviceUrl + "/minio/generate-uuid", String.class);
     }
-    public String uploadFile(String bucketName, MultipartFile file,String employeeId) {
-
-        String uniqueId = generateUUID(); // Fetch UUID from MinIO Service
-        String filePath = employeeId + "/" + uniqueId + "_" + file.getOriginalFilename(); // Construct path
+    public String uploadFile(String bucketName, MultipartFile file, String employeeId) {
+        String uniqueId = generateUUID();
+        String filePath = employeeId + "/" + uniqueId + "_" + file.getOriginalFilename();
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
 
         MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
         body.add("bucketName", bucketName);
-        body.add("file", file.getResource());
         body.add("filePath", filePath);
 
-        HttpEntity<MultiValueMap<String, Object>> requestEntity = new HttpEntity<>(body, headers);
-        ResponseEntity<String> response = restTemplate.postForEntity(minioserviceUrl + "/minio/upload", requestEntity, String.class);
+        // Correctly wrap file with its own headers
+        HttpHeaders fileHeaders = new HttpHeaders();
+        fileHeaders.setContentType(MediaType.parseMediaType(file.getContentType()));
+        HttpEntity<Resource> filePart = new HttpEntity<>(file.getResource(), fileHeaders);
 
-        return response.getBody();  // MinIO file URL
+        body.add("file", filePart);
+
+        HttpEntity<MultiValueMap<String, Object>> requestEntity = new HttpEntity<>(body, headers);
+
+        ResponseEntity<String> response = restTemplate.postForEntity(
+                minioserviceUrl + "/minio/upload", requestEntity, String.class);
+
+        return response.getBody();
     }
+
 
 
     public String uploadProfileImage(MultipartFile file,String employeeId){
@@ -80,4 +90,41 @@ public class MinioService {
     public String uploadAssetInvoice(MultipartFile file, String vendorId) {
         return uploadFile(assetBucketName, file, vendorId);
     }
+
+    public void streamImageFromMinio(String bucket, String objectName, HttpServletResponse response) throws IOException {
+        String minioUrl = minioserviceUrl + "/minio/" + bucket + "/" + objectName;
+
+        restTemplate.execute(
+                minioUrl,
+                HttpMethod.GET,
+                null,
+                clientHttpResponse -> {
+                    MediaType contentType = clientHttpResponse.getHeaders().getContentType();
+                    long contentLength = clientHttpResponse.getHeaders().getContentLength();
+
+                    // Set content type correctly, fallback to octet-stream
+                    response.setContentType(
+                            contentType != null ? contentType.toString() : "application/octet-stream"
+                    );
+
+                    // Always force download for non-image/pdf
+                    response.setHeader("Content-Disposition", "attachment; filename=\"" + objectName + "\"");
+
+                    // Optional but better to set if known
+                    if (contentLength > 0) {
+                        response.setContentLengthLong(contentLength);
+                    }
+
+                    // Copy binary stream directly
+                    StreamUtils.copy(clientHttpResponse.getBody(), response.getOutputStream());
+                    response.flushBuffer();
+
+                    return null;
+                }
+        );
+    }
+
+
+
+
 }

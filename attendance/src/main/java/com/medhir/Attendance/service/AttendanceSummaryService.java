@@ -2,12 +2,10 @@ package com.medhir.Attendance.service;
 
 import com.medhir.Attendance.dto.ManualBulkCheckinRequest;
 import com.medhir.Attendance.dto.MonthlyAttendanceSummaryDTO;
-import com.medhir.Attendance.model.CheckInOut;
-import com.medhir.Attendance.model.DailyAttendance;
-import com.medhir.Attendance.model.Employee;
-import com.medhir.Attendance.model.LeaveModel;
+import com.medhir.Attendance.model.*;
 import com.medhir.Attendance.exception.CustomException;
 import com.medhir.Attendance.repository.DailyAttendanceRepository;
+import com.medhir.Attendance.repository.DepartmentRepository;
 import com.medhir.Attendance.repository.EmployeeRepository;
 import com.medhir.Attendance.repository.LeaveRepository;
 import com.medhir.Attendance.util.EpochUtil;
@@ -33,6 +31,8 @@ public class AttendanceSummaryService {
     private LeaveRepository leaveRepository;
     @Autowired
     private DailyAttendanceRepository dailyRepo;
+    @Autowired
+    private DepartmentRepository departmentRepository;
 
 
     public MonthlyAttendanceSummaryDTO getMonthlySummary(String employeeId, int year, int month) {
@@ -41,6 +41,9 @@ public class AttendanceSummaryService {
         if (empOpt.isEmpty()) {
             throw new CustomException("Employee not found", HttpStatus.NOT_FOUND);
         }
+
+        Optional<DepartmentModel> departmentModel = departmentRepository.findByDepartmentId(empOpt.get().getDepartment());
+
 
         Employee employee = empOpt.get();
         LocalDate start = LocalDate.of(year, month, 1);
@@ -57,7 +60,10 @@ public class AttendanceSummaryService {
         LeaveDatesSummary leaveSummary = getLeaveDates(employeeId, start, end, year, month);
 
         // 3. Weekly offs
-        List<String> weeklyOffs = employee.getWeeklyOffs();
+        List<String> weeklyOffs = new ArrayList<>();
+        if(departmentModel.isPresent()){
+            weeklyOffs = departmentModel.get().getWeeklyHolidays();
+        }
         List<LocalDate> weeklyOffDates = calculateWeeklyOffDates(weeklyOffs, start, end);
 
         // 4. All days in range
@@ -151,6 +157,7 @@ public class AttendanceSummaryService {
         List<LocalDate> fullCompoffDates = new ArrayList<>();
         List<LocalDate> halfCompoffDates = new ArrayList<>();
     }
+
     public  Map<String, Object> manualBulkCheckin(ManualBulkCheckinRequest request) {
         ZoneId zone = ZoneId.of("Asia/Kolkata");
         List<String> employeeIds = request.getEmployeeIds();

@@ -18,13 +18,17 @@ public class EmployeeAttendanceSummaryController {
     // DTO for update request
     public static class AttendanceUpdateRequest {
         public String employeeId;
-        public Map<String, String> dateStatusMap; // key: yyyy-MM-dd, value: status
+        public Map<String, String> dateStatusMap; // key: yyyy-MM-dd, value: statusCode (e.g. "PR", "AB")
     }
 
     @PostMapping("/update")
     public ResponseEntity<?> updateAttendanceSummary(@RequestBody AttendanceUpdateRequest request) {
-        summaryService.updateAttendanceSummary(request.employeeId, request.dateStatusMap);
-        return ResponseEntity.ok("Attendance summary updated successfully");
+        try {
+            summaryService.updateAttendanceSummary(request.employeeId, request.dateStatusMap);
+            return ResponseEntity.ok("Attendance summary updated successfully");
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
     }
 
     @GetMapping("/{employeeId}")
@@ -47,4 +51,4 @@ public class EmployeeAttendanceSummaryController {
         }
         return ResponseEntity.ok(days);
     }
-} 
+}

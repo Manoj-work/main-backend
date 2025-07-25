@@ -25,17 +25,19 @@ public class EmployeeAttendanceSummaryService {
         );
         for (Map.Entry<String, String> entry : dateStatusMap.entrySet()) {
             String dateStr = entry.getKey(); // yyyy-MM-dd
-            String status = entry.getValue();
+            String statusCode = entry.getValue();
+            // Validate status code
+            EmployeeAttendanceSummary.AttendanceStatus.fromCode(statusCode); // throws if invalid
             LocalDate date = LocalDate.parse(dateStr);
             String year = String.valueOf(date.getYear());
             String month = String.valueOf(date.getMonthValue());
             String day = String.valueOf(date.getDayOfMonth());
 
-            summary.getYears().putIfAbsent(year, new YearAttendance(new HashMap<>()));
-            YearAttendance yearAttendance = summary.getYears().get(year);
-            yearAttendance.getMonths().putIfAbsent(month, new MonthAttendance(new HashMap<>()));
-            MonthAttendance monthAttendance = yearAttendance.getMonths().get(month);
-            monthAttendance.getDays().put(day, new DayAttendanceMeta(status));
+            summary.getYears().putIfAbsent(year, new EmployeeAttendanceSummary.YearAttendance(new HashMap<>()));
+            EmployeeAttendanceSummary.YearAttendance yearAttendance = summary.getYears().get(year);
+            yearAttendance.getMonths().putIfAbsent(month, new EmployeeAttendanceSummary.MonthAttendance(new HashMap<>()));
+            EmployeeAttendanceSummary.MonthAttendance monthAttendance = yearAttendance.getMonths().get(month);
+            monthAttendance.getDays().put(day, new EmployeeAttendanceSummary.DayAttendanceMeta(statusCode));
         }
         summaryRepository.save(summary);
     }

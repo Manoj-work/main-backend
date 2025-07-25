@@ -107,8 +107,17 @@ public class MinioService {
                             contentType != null ? contentType.toString() : "application/octet-stream"
                     );
 
-                    // Always force download for non-image/pdf
-                    response.setHeader("Content-Disposition", "attachment; filename=\"" + objectName + "\"");
+//                    // Always force download for non-image/pdf
+//                    response.setHeader("Content-Disposition", "attachment; filename=\"" + objectName + "\"");
+
+                    // Determine disposition: inline for image/pdf, attachment otherwise
+                    String disposition;
+                    if (contentType != null && (contentType.toString().startsWith("image/") || contentType.toString().equals("application/pdf"))) {
+                        disposition = "inline; filename=\"" + objectName + "\"";
+                    } else {
+                        disposition = "attachment; filename=\"" + objectName + "\"";
+                    }
+                    response.setHeader("Content-Disposition", disposition);
 
                     // Optional but better to set if known
                     if (contentLength > 0) {

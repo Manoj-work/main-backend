@@ -144,8 +144,8 @@ public class EmployeeUpdateService {
                     employee.getBankDetails().setPassbookImgUrl(request.getPassbookImgUrl());
                 if (request.getUpiId() != null)
                     employee.getBankDetails().setUpiId(request.getUpiId());
-                if (request.getUpiPhoneNumber() != null)
-                    employee.getBankDetails().setUpiPhoneNumber(request.getUpiPhoneNumber());
+                if (request.getUpiContactName() != null)
+                    employee.getBankDetails().setUpiContactName(request.getUpiContactName());
             }
 
             // ID Proofs

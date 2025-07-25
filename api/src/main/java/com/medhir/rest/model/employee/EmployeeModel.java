@@ -164,7 +164,7 @@ public class EmployeeModel {
         private String bankName = "";
         private String branchName = "";
         private String upiId = "";
-        private String upiPhoneNumber = "";
+        private String upiContactName = "";
 
         private String passbookImgUrl = "";
     }

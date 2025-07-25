@@ -110,10 +110,10 @@ public class HrUpdateController {
                         employee.getBankDetails().getUpiId(), updateRequest.getUpiId()));
             }
 
-            if (updateRequest.getUpiPhoneNumber() != null &&
-                    !updateRequest.getUpiPhoneNumber().equals(employee.getBankDetails().getUpiPhoneNumber())) {
-                changes.add(new UpdateFieldComparison("UPI Phone Number",
-                        employee.getBankDetails().getUpiPhoneNumber(), updateRequest.getUpiPhoneNumber()));
+            if (updateRequest.getUpiContactName() != null &&
+                    !updateRequest.getUpiContactName().equals(employee.getBankDetails().getUpiContactName())) {
+                changes.add(new UpdateFieldComparison("UPI Contact Name",
+                        employee.getBankDetails().getUpiContactName(), updateRequest.getUpiContactName()));
             }
         }
 

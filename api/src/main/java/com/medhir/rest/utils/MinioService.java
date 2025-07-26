@@ -12,6 +12,7 @@ import org.springframework.web.client.RestTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.List;
 
 @Service
 public class MinioService {
@@ -41,6 +42,16 @@ public class MinioService {
         return restTemplate.getForObject(minioserviceUrl + "/minio/generate-uuid", String.class);
     }
     public String uploadFile(String bucketName, MultipartFile file, String employeeId) {
+
+        List<String> allowedExtensions = List.of(".jpg", ".pdf",".jpeg",".png"); // Add more extensions here when needed
+
+        String originalFilename = file.getOriginalFilename();
+
+        if (originalFilename == null ||
+                allowedExtensions.stream().noneMatch(ext -> originalFilename.toLowerCase().endsWith(ext))) {
+            throw new IllegalArgumentException("Only files with extensions " + allowedExtensions + " are allowed for upload.");
+        }
+
         String uniqueId = generateUUID();
         String filePath = employeeId + "/" + uniqueId + "_" + file.getOriginalFilename();
 
@@ -69,7 +80,7 @@ public class MinioService {
 
 
     public String uploadProfileImage(MultipartFile file,String employeeId){
-        return uploadFile(attendanceBucketName,file,employeeId);
+        return uploadFile(documentBucketName,file,employeeId);
     }
 
     public String uploadDocumentsImg(MultipartFile file, String employeeId){

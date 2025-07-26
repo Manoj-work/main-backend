@@ -9,6 +9,7 @@ import com.medhir.rest.model.leave.LeaveBalance;
 import com.medhir.rest.model.leave.LeaveModel;
 import com.medhir.rest.repository.leave.LeaveBalanceRepository;
 import com.medhir.rest.repository.leave.LeaveRepository;
+import com.medhir.rest.service.attendance.AttendanceService;
 import com.medhir.rest.service.employee.EmployeeService;
 import com.medhir.rest.service.company.CompanyService;
 import com.medhir.rest.service.settings.DepartmentService;
@@ -20,7 +21,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
+import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -54,7 +58,8 @@ public class LeaveApplicationService {
     @Autowired
     private LeaveBalanceRepository leaveBalanceRepository;
 
-    private final RestTemplate restTemplate = new RestTemplate();
+    @Autowired
+    AttendanceService attendanceService;
 
 
     public LeaveModel applyLeave(LeaveModel request) {
@@ -131,6 +136,26 @@ public class LeaveApplicationService {
         
         // Save the updated balance
         leaveBalanceRepository.save(currentBalance);
+
+       // Prepare dateStatusMap for attendance summary update
+       Map<String, String> dateStatusMap = new HashMap<>();
+       String statusCode;
+
+       String shiftType = leave.getShiftType();
+       if ("FULL_DAY".equalsIgnoreCase(shiftType)) {
+           statusCode = "AL"; // Approved Leave
+       } else if ("FIRST_HALF".equalsIgnoreCase(shiftType) || "SECOND_HALF".equalsIgnoreCase(shiftType)) {
+           statusCode = "P/A"; // Half Day
+       } else {
+           throw new IllegalArgumentException("Unknown shift type: " + shiftType);
+       }
+
+       for (LocalDate dateStr : leave.getLeaveDates()) {
+           dateStatusMap.put(String.valueOf(dateStr), statusCode);
+       }
+
+       // Update the attendance summary with approved leave days
+       attendanceService.updateAttendanceSummary(leave.getEmployeeId(), dateStatusMap, leave.getLeaveId());
     }
 
     private void handleCompOffApproval(LeaveModel leave) {

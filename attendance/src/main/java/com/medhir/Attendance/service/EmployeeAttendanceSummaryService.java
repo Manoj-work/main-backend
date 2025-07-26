@@ -178,8 +178,6 @@ public class EmployeeAttendanceSummaryService {
         for (Employee emp : employees) empIds.add(emp.getEmployeeId());
 
         List<Map<String, Object>> allMonthly = new ArrayList<>();
-//        Map<String, Integer> statusCounts = new HashMap<>();
-
         for (Employee emp : employees) {
             Map<String, EmployeeAttendanceSummary.DayAttendanceMeta> days = getMonthlyAttendance(emp.getEmployeeId(), year, month);
             if (days == null) days = new HashMap<>();
@@ -200,21 +198,16 @@ public class EmployeeAttendanceSummaryService {
             if (!days.isEmpty()) {
                 Map<String, Object> empAttendance = new HashMap<>();
                 empAttendance.put("employeeId", emp.getEmployeeId());
+                empAttendance.put("paidDays",0);
                 empAttendance.put("days", days);
                 empAttendance.put("weeklyOffDays", weeklyOffDays);
                 allMonthly.add(empAttendance);
 
-//                for (EmployeeAttendanceSummary.DayAttendanceMeta meta : days.values()) {
-//                    if (meta != null && meta.getStatusCode() != null) {
-//                        statusCounts.put(meta.getStatusCode(), statusCounts.getOrDefault(meta.getStatusCode(), 0) + 1);
-//                    }
-//                }
             }
         }
 
         Map<String, Object> response = new HashMap<>();
         response.put("monthlyAttendance", allMonthly);
-//        response.put("statusCounts", statusCounts);
         return response;
     }
 
@@ -228,7 +221,6 @@ public class EmployeeAttendanceSummaryService {
         if (!teamIds.contains(managerId)) teamIds.add(managerId); // include manager himself
 
         List<Map<String, Object>> allMonthly = new ArrayList<>();
-//        Map<String, Integer> statusCounts = new HashMap<>();
 
         for (String empId : teamIds) {
             Employee emp = employeeRepository.findByEmployeeId(empId).orElse(null);
@@ -255,19 +247,11 @@ public class EmployeeAttendanceSummaryService {
                 empAttendance.put("days", days);
                 empAttendance.put("weeklyOffDays", weeklyOffDays);
                 allMonthly.add(empAttendance);
-
-//                for (EmployeeAttendanceSummary.DayAttendanceMeta meta : days.values()) {
-//                    if (meta != null && meta.getStatusCode() != null) {
-//                        statusCounts.put(meta.getStatusCode(),
-//                                statusCounts.getOrDefault(meta.getStatusCode(), 0) + 1);
-//                    }
-//                }
             }
         }
 
         Map<String, Object> response = new HashMap<>();
         response.put("monthlyAttendance", allMonthly);
-//        response.put("statusCounts", statusCounts);
         return response;
     }
 

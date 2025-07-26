@@ -21,7 +21,7 @@ import java.time.format.TextStyle;
 import java.util.Locale;
 
 @RestController
-@RequestMapping("/api/employee-attendance-summary")
+@RequestMapping("/attendance-summary")
 public class EmployeeAttendanceSummaryController {
 
     @Autowired
@@ -37,7 +37,7 @@ public class EmployeeAttendanceSummaryController {
         public Map<String, String> dateStatusMap; // key: yyyy-MM-dd, value: statusCode (e.g. "PR", "AB")
     }
 
-    @PostMapping("/update")
+    @PostMapping("/employee/manual-bulk-checkin")
     public ResponseEntity<?> updateAttendanceSummary(@RequestBody AttendanceUpdateRequest request) {
         try {
             summaryService.updateAttendanceSummary(request.employeeId, request.dateStatusMap);
@@ -140,7 +140,7 @@ public class EmployeeAttendanceSummaryController {
         return ResponseEntity.ok(response);
     }
 
-    @GetMapping("/company/{companyId}/{year}/{month}")
+    @GetMapping("/hr/{companyId}/{year}/{month}")
     public ResponseEntity<?> getCompanyMonthlyAttendance(@PathVariable String companyId, @PathVariable String year, @PathVariable String month) {
         List<Employee> employees = employeeRepository.findByCompanyId(companyId);
         List<String> empIds = new ArrayList<>();

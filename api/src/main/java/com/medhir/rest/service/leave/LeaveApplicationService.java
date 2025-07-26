@@ -145,7 +145,7 @@ public class LeaveApplicationService {
        if ("FULL_DAY".equalsIgnoreCase(shiftType)) {
            statusCode = "AL"; // Approved Leave
        } else if ("FIRST_HALF".equalsIgnoreCase(shiftType) || "SECOND_HALF".equalsIgnoreCase(shiftType)) {
-           statusCode = "HD"; // Half Day
+           statusCode = "P/A"; // Half Day
        } else {
            throw new IllegalArgumentException("Unknown shift type: " + shiftType);
        }

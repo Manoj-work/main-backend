@@ -92,7 +92,6 @@ public class AttendanceController {
     }
 
 
-
     @GetMapping("manager/registered-users")
     public ResponseEntity<List<RegisteredUser>> getRegisteredUsers() {
         List<RegisteredUser> users = attendanceService.getRegisteredUsers();
@@ -128,4 +127,3 @@ public class AttendanceController {
     }
 
 }
-

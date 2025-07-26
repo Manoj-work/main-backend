@@ -202,23 +202,12 @@ public class EmployeeController {
         return ResponseEntity.ok(employeeService.getManagersByDepartment(departmentId));
     }
 
-
     @GetMapping("/employees/managers/{companyId}")
-    public ResponseEntity<List<Map<String, String>>> getAllManagersWithoutExclusion(
-            @PathVariable String companyId) {
-        return ResponseEntity.ok(employeeService.getAllEmployeesWithManagerDesignations(companyId, null));
-    }
-
-    @GetMapping("/employees/managers/{companyId}/{excludeEmployeeId}")
     public ResponseEntity<List<Map<String, String>>> getAllManagersWithExclusion(
             @PathVariable String companyId,
-            @PathVariable String excludeEmployeeId) {
+            @RequestParam(required = false) String excludeEmployeeId) {
         return ResponseEntity.ok(employeeService.getAllEmployeesWithManagerDesignations(companyId, excludeEmployeeId));
     }
-
-
-
-
 
     @PutMapping("/hradmin/employees/{employeeId}/roles")
     public ResponseEntity<Map<String, Object>> updateEmployeeRole(
@@ -291,7 +280,4 @@ public class EmployeeController {
         Map<String,Boolean> result = employeeService.checkEmployeeExists(email, phone);
         return ResponseEntity.ok(result);
     }
-
-
-
 }

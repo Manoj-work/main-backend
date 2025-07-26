@@ -47,6 +47,24 @@ public class EmployeeAttendanceSummaryController {
         }
     }
 
+    @PostMapping("/employee/manual-bulk-checkin-batch")
+    public ResponseEntity<?> updateAttendanceSummaryBatch(@RequestBody List<AttendanceUpdateRequest> requests) {
+        List<String> success = new ArrayList<>();
+        Map<String, String> failed = new HashMap<>();
+        for (AttendanceUpdateRequest request : requests) {
+            try {
+                summaryService.updateAttendanceSummary(request.employeeId, request.dateStatusMap);
+                success.add(request.employeeId);
+            } catch (Exception e) {
+                failed.put(request.employeeId, e.getMessage());
+            }
+        }
+        Map<String, Object> response = new HashMap<>();
+        response.put("updated", success);
+        response.put("failed", failed);
+        return ResponseEntity.ok(response);
+    }
+
     @GetMapping("/{employeeId}")
     public ResponseEntity<?> getAttendanceSummary(@PathVariable String employeeId) {
         EmployeeAttendanceSummary summary = summaryService.getAttendanceSummary(employeeId);
@@ -221,6 +239,40 @@ public class EmployeeAttendanceSummaryController {
         Map<String, Object> response = new HashMap<>();
         response.put("monthlyAttendance", allMonthly);
         response.put("statusCounts", statusCounts);
+        return ResponseEntity.ok(response);
+    }
+
+    // DTO for bulk date attendance update
+    public static class BulkDateAttendanceRequest {
+        public String date; // yyyy-MM-dd format
+        public List<EmployeeStatus> employeeStatuses;
+    }
+
+    public static class EmployeeStatus {
+        public String employeeId;
+        public String statusCode; // e.g. "PR", "AB", etc.
+    }
+
+    @PostMapping("/date/bulk-attendance")
+    public ResponseEntity<?> updateBulkDateAttendance(@RequestBody BulkDateAttendanceRequest request) {
+        List<String> success = new ArrayList<>();
+        Map<String, String> failed = new HashMap<>();
+        
+        for (EmployeeStatus empStatus : request.employeeStatuses) {
+            try {
+                Map<String, String> dateStatusMap = new HashMap<>();
+                dateStatusMap.put(request.date, empStatus.statusCode);
+                summaryService.updateAttendanceSummary(empStatus.employeeId, dateStatusMap);
+                success.add(empStatus.employeeId);
+            } catch (Exception e) {
+                failed.put(empStatus.employeeId, e.getMessage());
+            }
+        }
+        
+        Map<String, Object> response = new HashMap<>();
+        response.put("date", request.date);
+        response.put("updated", success);
+        response.put("failed", failed);
         return ResponseEntity.ok(response);
     }
 }

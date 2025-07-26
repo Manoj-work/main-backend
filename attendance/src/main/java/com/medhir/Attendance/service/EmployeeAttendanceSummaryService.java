@@ -195,7 +195,7 @@ public class EmployeeAttendanceSummaryService {
 
             addWeeklyOffsToDays(emp, year, month, days);
 
-            if (!days.isEmpty()) {
+
                 Map<String, Object> empAttendance = new HashMap<>();
                 empAttendance.put("employeeId", emp.getEmployeeId());
                 empAttendance.put("paidDays",0);
@@ -203,7 +203,7 @@ public class EmployeeAttendanceSummaryService {
                 empAttendance.put("weeklyOffDays", weeklyOffDays);
                 allMonthly.add(empAttendance);
 
-            }
+
         }
 
         Map<String, Object> response = new HashMap<>();
@@ -241,13 +241,13 @@ public class EmployeeAttendanceSummaryService {
 
             addWeeklyOffsToDays(emp, year, month, days);
 
-            if (!days.isEmpty()) {
+
                 Map<String, Object> empAttendance = new HashMap<>();
                 empAttendance.put("employeeId", empId);
                 empAttendance.put("days", days);
                 empAttendance.put("weeklyOffDays", weeklyOffDays);
                 allMonthly.add(empAttendance);
-            }
+
         }
 
         Map<String, Object> response = new HashMap<>();

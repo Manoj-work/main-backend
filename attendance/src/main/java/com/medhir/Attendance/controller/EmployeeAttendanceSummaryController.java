@@ -97,7 +97,7 @@ public class EmployeeAttendanceSummaryController {
             if (isWeeklyOff) {
                 String dayStr = String.valueOf(d);
                 if (!days.containsKey(dayStr) || days.get(dayStr) == null || days.get(dayStr).getStatusCode() == null) {
-                    days.put(dayStr, new EmployeeAttendanceSummary.DayAttendanceMeta("HO"));
+                    days.put(dayStr, new EmployeeAttendanceSummary.DayAttendanceMeta("H"));
                 }
             }
         }

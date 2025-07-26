@@ -135,7 +135,6 @@ public class EmployeeAttendanceSummaryController {
         return ResponseEntity.ok(response);
     }
 
-
     @GetMapping("/manager/{managerId}/{year}/{month}")
     public ResponseEntity<?> getManagerTeamMonthlyAttendance(
             @PathVariable String managerId,

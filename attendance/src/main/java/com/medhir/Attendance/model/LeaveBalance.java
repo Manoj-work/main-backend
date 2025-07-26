@@ -16,6 +16,7 @@ public class LeaveBalance {
     @Id
     @JsonIgnore
     private String id;
+
     private String employeeId;
     private String month;
     private int numericMonth; // For sorting (1-12)

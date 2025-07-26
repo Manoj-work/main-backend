@@ -1,14 +1,10 @@
 package com.medhir.Attendance.service;
 
 import com.medhir.Attendance.model.EmployeeAttendanceSummary;
-import com.medhir.Attendance.model.EmployeeAttendanceSummary.DayAttendanceMeta;
-import com.medhir.Attendance.model.EmployeeAttendanceSummary.MonthAttendance;
-import com.medhir.Attendance.model.EmployeeAttendanceSummary.YearAttendance;
 import com.medhir.Attendance.model.LeaveBalance;
 import com.medhir.Attendance.repository.EmployeeAttendanceSummaryRepository;
 import com.medhir.Attendance.repository.LeaveBalanceRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -18,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 @Service
+@Slf4j
 public class EmployeeAttendanceSummaryService {
 
     @Autowired
@@ -26,7 +23,6 @@ public class EmployeeAttendanceSummaryService {
     @Autowired
     private LeaveBalanceRepository leaveBalanceRepository;
 
-    private static final Logger logger = LoggerFactory.getLogger(EmployeeAttendanceSummaryService.class);
 
     public void updateAttendanceSummary(String employeeId, Map<String, String> dateStatusMap) {
         String summaryId = "summary_" + employeeId;
@@ -68,7 +64,7 @@ public class EmployeeAttendanceSummaryService {
         return monthAttendance.getDays();
     }
 
-    public java.util.List<EmployeeAttendanceSummary> getAttendanceSummariesForEmployees(java.util.List<String> employeeIds) {
+    public List<EmployeeAttendanceSummary> getAttendanceSummariesForEmployees(List<String> employeeIds) {
         return summaryRepository.findByEmployeeIdIn(employeeIds);
     }
 
@@ -90,28 +86,18 @@ public class EmployeeAttendanceSummaryService {
             LeaveBalance leaveBalance = leaveBalanceRepository.findByEmployeeIdAndMonthAndYear(summary.getEmployeeId(), month, Integer.parseInt(year)).orElse(null);
             if (leaveBalance != null) {
                 double totalAvailable = leaveBalance.getTotalAvailableBalance();
-                logger.info("Leave balance for empId={}, month={}, year={}: {}", summary.getEmployeeId(), month, year, totalAvailable);
+                log.info("Leave balance for empId={}, month={}, year={}: {}", summary.getEmployeeId(), month, year, totalAvailable);
                 if (totalAvailable < 0) {
                     int negativeDays = (int)Math.ceil(Math.abs(totalAvailable));
-                    logger.info("Adding {} to LOP count due to negative leave balance", negativeDays);
+                    log.info("Adding {} to LOP count due to negative leave balance", negativeDays);
                     counts.put("LOP", counts.getOrDefault("LOP", 0) + negativeDays);
                 }
             } else {
-                logger.info("No leave balance found for empId={}, month={}, year={}", summary.getEmployeeId(), month, year);
+                log.info("No leave balance found for empId={}, month={}, year={}", summary.getEmployeeId(), month, year);
             }
         }
-        logger.info("Final LOP count for empId={}, month={}, year={}: {}", summary != null ? summary.getEmployeeId() : null, month, year, counts.getOrDefault("LOP", 0));
+        log.info("Final LOP count for empId={}, month={}, year={}: {}", summary != null ? summary.getEmployeeId() : null, month, year, counts.getOrDefault("LOP", 0));
         return counts;
     }
 
-    public Map<String, Integer> getStatusCountsForSummaries(List<EmployeeAttendanceSummary> summaries, String year, String month) {
-        Map<String, Integer> counts = new HashMap<>();
-        for (EmployeeAttendanceSummary summary : summaries) {
-            Map<String, Integer> single = getStatusCounts(summary, year, month);
-            for (Map.Entry<String, Integer> entry : single.entrySet()) {
-                counts.put(entry.getKey(), counts.getOrDefault(entry.getKey(), 0) + entry.getValue());
-            }
-        }
-        return counts;
-    }
 } 

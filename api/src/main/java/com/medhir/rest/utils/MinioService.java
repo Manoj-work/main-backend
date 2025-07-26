@@ -1,5 +1,7 @@
 package com.medhir.rest.utils;
 
+import com.medhir.rest.dto.AllowedFileExtension;
+import com.medhir.rest.exception.BadRequestException;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
@@ -43,14 +45,11 @@ public class MinioService {
     }
     public String uploadFile(String bucketName, MultipartFile file, String employeeId) {
 
-        List<String> allowedExtensions = List.of(".jpg", ".pdf",".jpeg",".png"); // Add more extensions here when needed
-
-        String originalFilename = file.getOriginalFilename();
-
-        if (originalFilename == null ||
-                allowedExtensions.stream().noneMatch(ext -> originalFilename.toLowerCase().endsWith(ext))) {
-            throw new IllegalArgumentException("Only files with extensions " + allowedExtensions + " are allowed for upload.");
+        String originalFileName = file.getOriginalFilename();
+        if (!AllowedFileExtension.isAllowed(originalFileName)) {
+            throw new BadRequestException("Only files with extensions " + AllowedFileExtension.getAllExtensions() + " are allowed for upload.");
         }
+
 
         String uniqueId = generateUUID();
         String filePath = employeeId + "/" + uniqueId + "_" + file.getOriginalFilename();

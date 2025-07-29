@@ -1,6 +1,7 @@
 package com.medhir.rest.service.employeeUpdateRequest;
 
 import com.medhir.rest.dto.employeeUpdateRequest.EmployeeUpdateRequest;
+import com.medhir.rest.exception.PermissionDeniedException;
 import com.medhir.rest.model.employee.EmployeeModel;
 import com.medhir.rest.repository.employee.EmployeeRepository;
 import com.medhir.rest.exception.DuplicateResourceException;
@@ -103,11 +104,17 @@ public class EmployeeUpdateService {
                 .collect(Collectors.toList());
     }
 
-    public boolean processUpdateRequest(String employeeId, String status) {
+    public boolean processUpdateRequest(String loggedInEmployeeId,String employeeId, String status) {
         Optional<EmployeeModel> requestOpt = employeeRepository.findByEmployeeId(employeeId);
+
+        if (employeeId.equals(loggedInEmployeeId)) {
+            throw new PermissionDeniedException("You are not allowed to update your own details");
+        }
+
         if (requestOpt.isEmpty()) {
             throw new ResourceNotFoundException("Employee not found: " + employeeId);
         }
+
 
         EmployeeModel employee = requestOpt.get();
 

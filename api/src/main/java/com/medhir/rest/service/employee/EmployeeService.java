@@ -2,6 +2,7 @@ package com.medhir.rest.service.employee;
 
 import com.medhir.rest.dto.*;
 import com.medhir.rest.exception.BadRequestException;
+import com.medhir.rest.exception.PermissionDeniedException;
 import com.medhir.rest.service.auth.EmployeeAuthService;
 import com.medhir.rest.model.employee.EmployeeModel;
 import com.medhir.rest.exception.DuplicateResourceException;
@@ -25,6 +26,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.file.AccessDeniedException;
 import java.util.*;
 import java.util.stream.Collectors;
 import com.medhir.rest.dto.EmployeeDTO;
@@ -516,7 +518,7 @@ public class EmployeeService {
     }
 
     // Update Employee
-    public EmployeeWithLeaveDetailsDTO updateEmployee(String employeeId, EmployeeDTO updatedEmployeeDTO,
+    public EmployeeWithLeaveDetailsDTO updateEmployee(String loggedInEmployeeId,String employeeId, EmployeeDTO updatedEmployeeDTO,
                                                       MultipartFile profileImage,
                                                       MultipartFile aadharImage,
                                                       MultipartFile panImage,
@@ -530,6 +532,10 @@ public class EmployeeService {
                     .findByEmployeeId(updatedEmployeeDTO.getEmployeeId());
             if (employeeIDExists.isPresent() && !employeeIDExists.get().getEmployeeId().equals(employeeId)) {
                 throw new DuplicateResourceException("Employee ID already exists: " + updatedEmployeeDTO.getEmployeeId());
+            }
+
+            if (employeeId.equals(loggedInEmployeeId)) {
+                throw new PermissionDeniedException("You are not allowed to update your own details");
             }
 
             if (updatedEmployeeDTO.getEmailPersonal() != null) {

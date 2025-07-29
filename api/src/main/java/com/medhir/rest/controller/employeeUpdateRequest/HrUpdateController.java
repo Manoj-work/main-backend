@@ -214,13 +214,18 @@ public class HrUpdateController {
     @PutMapping("/update-requests/{employeeId}")
     public ResponseEntity<Map<String, Object>> approveOrRejectUpdate(
             @PathVariable String employeeId,
-            @RequestParam String status) {
+            @RequestParam String status,
+            HttpServletRequest request) {
+
+        // Extract logged-in employee ID from JWT
+        String token = request.getHeader("Authorization").substring(7);
+        String loggedInEmployeeId = jwtService.extractEmployeeId(token);
 
         if (!status.equals("Approved") && !status.equals("Rejected")) {
             return ResponseEntity.badRequest().body(Map.of("error", "Invalid status"));
         }
 
-        boolean result = employeeUpdateService.processUpdateRequest(employeeId, status);
+        boolean result = employeeUpdateService.processUpdateRequest(loggedInEmployeeId,employeeId, status);
 
         if (!result) {
             return ResponseEntity.badRequest().body(Map.of("error", "Request not found or already processed"));

@@ -14,8 +14,10 @@ import com.medhir.rest.dto.EmployeeDTO;
 import com.medhir.rest.exception.ResourceNotFoundException;
 import com.medhir.rest.model.employee.EmployeeModel;
 import com.medhir.rest.repository.ModuleRepository;
+import com.medhir.rest.service.auth.JwtService;
 import com.medhir.rest.service.employee.EmployeeService;
 import com.medhir.rest.utils.GeneratedId;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -45,7 +47,8 @@ public class EmployeeController {
     @Autowired
     private ModuleRepository moduleRepository;
 
-
+    @Autowired
+    private JwtService jwtService;
 
     // Get all companies associated with admins
     @GetMapping("/hradmin/companies/{employeeId}")
@@ -146,7 +149,13 @@ public class EmployeeController {
             @RequestParam(value = "passportImage", required = false) MultipartFile passportImage,
             @RequestParam(value = "drivingLicenseImage", required = false) MultipartFile drivingLicenseImage,
             @RequestParam(value = "voterIdImage", required = false) MultipartFile voterIdImage,
-            @RequestParam(value = "passbookImage", required = false) MultipartFile passbookImage) throws Exception {
+            @RequestParam(value = "passbookImage", required = false) MultipartFile passbookImage,
+            HttpServletRequest request
+    ) throws Exception {
+
+        // Extract logged-in employee ID from JWT
+        String token = request.getHeader("Authorization").substring(7);
+        String loggedInEmployeeId = jwtService.extractEmployeeId(token);
 
         // Convert JSON string to EmployeeDTO object
         ObjectMapper objectMapper = new ObjectMapper();
@@ -173,7 +182,7 @@ public class EmployeeController {
 
 
         // Pass the DTO directly to the service layer
-        EmployeeWithLeaveDetailsDTO updatedEmployee = employeeService.updateEmployee(
+        EmployeeWithLeaveDetailsDTO updatedEmployee = employeeService.updateEmployee(loggedInEmployeeId,
                 employeeId, employeeDTO, profileImage, aadharImage, panImage, passportImage, drivingLicenseImage, voterIdImage, passbookImage);
 
         Map<String, Object> response = new HashMap<>();

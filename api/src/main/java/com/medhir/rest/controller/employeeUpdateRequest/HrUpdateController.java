@@ -2,8 +2,10 @@ package com.medhir.rest.controller.employeeUpdateRequest;
 
 import com.medhir.rest.dto.employeeUpdateRequest.EmployeeUpdateRequest;
 import com.medhir.rest.dto.employeeUpdateRequest.UpdateFieldComparison;
+import com.medhir.rest.service.auth.JwtService;
 import com.medhir.rest.service.employeeUpdateRequest.EmployeeUpdateService;
 import com.medhir.rest.model.employee.EmployeeModel;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -20,11 +22,20 @@ public class HrUpdateController {
 
     @Autowired
     private EmployeeUpdateService employeeUpdateService;
+    @Autowired
+    private JwtService jwtService;
 
     @GetMapping("/company/{companyId}/update-requests")
     public ResponseEntity<List<Map<String, Object>>> getUpdateRequestsByCompanyId(
-            @PathVariable @NotBlank(message = "Company ID is required") String companyId) {
-        List<EmployeeModel> pendingRequests = employeeUpdateService.getPendingRequestsByCompanyId(companyId);
+            @PathVariable @NotBlank(message = "Company ID is required") String companyId,
+            HttpServletRequest request
+    ) {
+        // Extract token and employeeId
+        String token = request.getHeader("Authorization").substring(7);
+        String currentEmployeeId = jwtService.extractEmployeeId(token);
+
+        // Fetch update requests excluding current employee
+        List<EmployeeModel> pendingRequests = employeeUpdateService.getPendingRequestsByCompanyId(companyId, currentEmployeeId);
 
         List<Map<String, Object>> detailedRequests = pendingRequests.stream()
                 .map(employee -> {
@@ -33,12 +44,14 @@ public class HrUpdateController {
                             "employeeId", employee.getEmployeeId(),
                             "employeeName", employee.getName(),
                             "status", employee.getUpdateStatus(),
-                            "changes", changes);
+                            "changes", changes
+                    );
                 })
                 .collect(Collectors.toList());
 
         return ResponseEntity.ok(detailedRequests);
     }
+
 
     private List<UpdateFieldComparison> compareFields(EmployeeModel employee, EmployeeUpdateRequest updateRequest) {
         List<UpdateFieldComparison> changes = new ArrayList<>();

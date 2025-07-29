@@ -12,6 +12,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 public class EmployeeUpdateService {
@@ -87,12 +88,19 @@ public class EmployeeUpdateService {
         return employeeRepository.findByUpdateStatus("Pending");
     }
 
-    public List<EmployeeModel> getPendingRequestsByCompanyId(String companyId) {
-        return employeeRepository.findByCompanyIdAndUpdateStatus(companyId, "Pending");
+    public List<EmployeeModel> getPendingRequestsByCompanyId(String companyId, String excludeEmployeeId) {
+        return employeeRepository.findByCompanyIdAndUpdateStatus(companyId, "Pending")
+                .stream()
+                .filter(employee -> !employee.getEmployeeId().equals(excludeEmployeeId))
+                .collect(Collectors.toList());
     }
 
+
     public List<EmployeeModel> getPendingRequestsByManagerId(String managerId) {
-        return employeeRepository.findByReportingManagerAndUpdateStatus(managerId, "Pending");
+        return employeeRepository.findByReportingManagerAndUpdateStatus(managerId, "Pending")
+                .stream()
+                .filter(employee -> !employee.getEmployeeId().equals(managerId))
+                .collect(Collectors.toList());
     }
 
     public boolean processUpdateRequest(String employeeId, String status) {

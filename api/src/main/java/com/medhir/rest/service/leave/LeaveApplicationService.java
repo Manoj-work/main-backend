@@ -193,52 +193,47 @@ public class LeaveApplicationService {
                 .orElseThrow(() -> new ResourceNotFoundException("Leave not found with ID: " + leaveId));
     }
 
-    public List<LeaveWithEmployeeDetails> getLeavesByStatus(String companyId, String status) {
-        // Validate company exists
+    public List<LeaveWithEmployeeDetails> getLeavesByStatus(String companyId, String status, String excludeEmployeeId) {
         companyService.getCompanyById(companyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Company not found with id: " + companyId));
 
-        if (!"Pending".equals(status) && !"Approved".equals(status) && !"Rejected".equals(status)) {
+        if (!List.of("Pending", "Approved", "Rejected").contains(status)) {
             throw new IllegalArgumentException("Status must be either 'Pending', 'Approved', or 'Rejected'");
         }
 
         List<LeaveModel> leaves = leaveRepository.findByCompanyIdAndStatus(companyId, status);
 
-        return leaves.stream().map(leave -> {
-            LeaveWithEmployeeDetails leaveWithDetails = new LeaveWithEmployeeDetails();
+        return leaves.stream()
+                .filter(leave -> !leave.getEmployeeId().equals(excludeEmployeeId))
+                .map(leave -> {
+                    LeaveWithEmployeeDetails dto = new LeaveWithEmployeeDetails();
 
-            // Copy all fields from LeaveModel to LeaveWithEmployeeDetails
-            leaveWithDetails.setId(leave.getId());
-            leaveWithDetails.setLeaveDates(leave.getLeaveDates());
-            leaveWithDetails.setLeaveId(leave.getLeaveId());
-            leaveWithDetails.setEmployeeId(leave.getEmployeeId());
-            leaveWithDetails.setCompanyId(leave.getCompanyId());
-            leaveWithDetails.setLeaveName(leave.getLeaveName());
-//            leaveWithDetails.setLeaveType(leave.getLeaveType());
-            leaveWithDetails.setShiftType(leave.getShiftType());
-            leaveWithDetails.setReason(leave.getReason());
-            leaveWithDetails.setStatus(leave.getStatus());
-            leaveWithDetails.setRemarks(leave.getRemarks());
-            leaveWithDetails.setCreatedAt(leave.getCreatedAt());
+                    dto.setId(leave.getId());
+                    dto.setLeaveDates(leave.getLeaveDates());
+                    dto.setLeaveId(leave.getLeaveId());
+                    dto.setEmployeeId(leave.getEmployeeId());
+                    dto.setCompanyId(leave.getCompanyId());
+                    dto.setLeaveName(leave.getLeaveName());
+                    dto.setShiftType(leave.getShiftType());
+                    dto.setReason(leave.getReason());
+                    dto.setStatus(leave.getStatus());
+                    dto.setRemarks(leave.getRemarks());
+                    dto.setCreatedAt(leave.getCreatedAt());
 
-            // Get employee details
-            Optional<EmployeeWithLeaveDetailsDTO> employeeOpt = employeeService.getEmployeeById(leave.getEmployeeId());
-            if (employeeOpt.isPresent()) {
-                EmployeeWithLeaveDetailsDTO employee = employeeOpt.get();
-                leaveWithDetails.setEmployeeName(employee.getName());
+                    employeeService.getEmployeeById(leave.getEmployeeId()).ifPresent(employee -> {
+                        dto.setEmployeeName(employee.getName());
+                        try {
+                            if (employee.getDepartment() != null && !employee.getDepartment().isEmpty()) {
+                                dto.setDepartment(departmentService.getDepartmentById(employee.getDepartment()).getName());
+                            }
+                        } catch (Exception e) {
+                            dto.setDepartment(employee.getDepartment()); // fallback
+                        }
+                    });
 
-                // Get department name
-                try {
-                    if (employee.getDepartment() != null && !employee.getDepartment().isEmpty()) {
-                        leaveWithDetails.setDepartment(departmentService.getDepartmentById(employee.getDepartment()).getName());
-                    }
-                } catch (Exception e) {
-                    leaveWithDetails.setDepartment(employee.getDepartment());
-                }
-            }
-
-            return leaveWithDetails;
-        }).collect(Collectors.toList());
+                    return dto;
+                })
+                .collect(Collectors.toList());
     }
 
     public List<LeaveModel> getLeavesByEmployeeId(String employeeId) {

@@ -612,7 +612,6 @@ public class AttendanceService {
         updateSummaryOnCheckIn(employeeId, todayDate);
     }
 
-
     public List<RegisteredUser> getRegisteredUsers() {
         return registeredUserRepository.findAll();
     }

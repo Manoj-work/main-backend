@@ -32,7 +32,7 @@ public class DepartmentModel {
 //    @NotBlank(message = "Leave policy name is required")
     private String leavePolicy;
 
-    private String weeklyHolidays;
+    private List<String> weeklyHolidays = new ArrayList<>();
 
     private String createdAt;
     private String updatedAt;

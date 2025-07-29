@@ -1,5 +1,7 @@
 package com.medhir.rest.utils;
 
+import com.medhir.rest.dto.AllowedFileExtension;
+import com.medhir.rest.exception.BadRequestException;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
@@ -12,6 +14,7 @@ import org.springframework.web.client.RestTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.List;
 
 @Service
 public class MinioService {
@@ -41,6 +44,13 @@ public class MinioService {
         return restTemplate.getForObject(minioserviceUrl + "/minio/generate-uuid", String.class);
     }
     public String uploadFile(String bucketName, MultipartFile file, String employeeId) {
+
+        String originalFileName = file.getOriginalFilename();
+        if (!AllowedFileExtension.isAllowed(originalFileName)) {
+            throw new BadRequestException("Only files with extensions " + AllowedFileExtension.getAllExtensions() + " are allowed for upload.");
+        }
+
+
         String uniqueId = generateUUID();
         String filePath = employeeId + "/" + uniqueId + "_" + file.getOriginalFilename();
 
@@ -69,7 +79,7 @@ public class MinioService {
 
 
     public String uploadProfileImage(MultipartFile file,String employeeId){
-        return uploadFile(attendanceBucketName,file,employeeId);
+        return uploadFile(documentBucketName,file,employeeId);
     }
 
     public String uploadDocumentsImg(MultipartFile file, String employeeId){

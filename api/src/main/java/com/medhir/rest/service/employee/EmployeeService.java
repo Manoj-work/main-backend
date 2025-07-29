@@ -12,6 +12,7 @@ import com.medhir.rest.model.ModuleModel;
 import com.medhir.rest.repository.employee.EmployeeRepository;
 import com.medhir.rest.repository.ModuleRepository;
 import com.medhir.rest.model.settings.DepartmentModel;
+import com.medhir.rest.service.auth.JwtService;
 import com.medhir.rest.service.company.CompanyService;
 import com.medhir.rest.service.settings.DepartmentService;
 import com.medhir.rest.model.settings.DesignationModel;
@@ -65,6 +66,8 @@ public class EmployeeService {
     private LeavePolicyService leavePolicyService;
     @Autowired
     private LeaveTypeService leaveTypeService;
+    @Autowired
+    private JwtService jwtService;
 
     // Create Employee
     public EmployeeWithLeaveDetailsDTO createEmployee(EmployeeDTO employeeDTO,
@@ -525,7 +528,8 @@ public class EmployeeService {
                                                       MultipartFile passportImage,
                                                       MultipartFile drivingLicenseImage,
                                                       MultipartFile voterIdImage,
-                                                      MultipartFile passbookImage) {
+                                                      MultipartFile passbookImage,
+                                                      String token) {
         return employeeRepository.findByEmployeeId(employeeId).map(existingEmployee -> {
 
             Optional<EmployeeModel> employeeIDExists = employeeRepository
@@ -534,7 +538,11 @@ public class EmployeeService {
                 throw new DuplicateResourceException("Employee ID already exists: " + updatedEmployeeDTO.getEmployeeId());
             }
 
-            if (employeeId.equals(loggedInEmployeeId)) {
+            // Allow COMPANY_HEAD to approve their own request
+            boolean isSelfUpdate = employeeId.equals(loggedInEmployeeId);
+            List<String> roles = jwtService.extractRoles(token);
+
+            if (isSelfUpdate && !roles.contains("COMPANY_HEAD")) {
                 throw new PermissionDeniedException("You are not allowed to update your own details");
             }
 

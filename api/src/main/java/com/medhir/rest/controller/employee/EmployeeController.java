@@ -180,10 +180,9 @@ public class EmployeeController {
         }
 
 
-
         // Pass the DTO directly to the service layer
         EmployeeWithLeaveDetailsDTO updatedEmployee = employeeService.updateEmployee(loggedInEmployeeId,
-                employeeId, employeeDTO, profileImage, aadharImage, panImage, passportImage, drivingLicenseImage, voterIdImage, passbookImage);
+                employeeId, employeeDTO, profileImage, aadharImage, panImage, passportImage, drivingLicenseImage, voterIdImage, passbookImage,token);
 
         Map<String, Object> response = new HashMap<>();
         response.put("message", "Employee updated successfully");

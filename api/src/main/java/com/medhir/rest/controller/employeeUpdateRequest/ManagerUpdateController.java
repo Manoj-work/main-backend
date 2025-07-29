@@ -74,7 +74,7 @@ public class ManagerUpdateController {
             return ResponseEntity.badRequest().body(Map.of("error", "Invalid status"));
         }
 
-        boolean result = employeeUpdateService.processUpdateRequest(loggedInEmployeeId,employeeId, status);
+        boolean result = employeeUpdateService.processUpdateRequest(loggedInEmployeeId,employeeId, status,token);
 
         if (!result) {
             return ResponseEntity.badRequest().body(Map.of("error", "Request not found or already processed"));

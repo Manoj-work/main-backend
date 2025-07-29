@@ -126,5 +126,10 @@ public class JwtService {
         Claims claims = extractAllClaims(token);
         return claims.get("employeeId", String.class);
     }
+    public List<String> extractRoles(String token) {
+        Claims claims = extractAllClaims(token);
+        return claims.get("roles", List.class);
+    }
+
 
 } 

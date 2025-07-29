@@ -30,12 +30,19 @@ public class HrUpdateController {
             @PathVariable @NotBlank(message = "Company ID is required") String companyId,
             HttpServletRequest request
     ) {
-        // Extract token and employeeId
         String token = request.getHeader("Authorization").substring(7);
         String currentEmployeeId = jwtService.extractEmployeeId(token);
+        List<String> roles = jwtService.extractRoles(token);
 
-        // Fetch update requests excluding current employee
-        List<EmployeeModel> pendingRequests = employeeUpdateService.getPendingRequestsByCompanyId(companyId, currentEmployeeId);
+        // Only exclude the current employee if they are NOT a company head
+        boolean isCompanyHead = roles.contains("COMPANY_HEAD");
+
+        List<EmployeeModel> pendingRequests;
+        if (isCompanyHead) {
+            pendingRequests = employeeUpdateService.getPendingRequestsByCompanyId(companyId);
+        } else {
+            pendingRequests = employeeUpdateService.getPendingRequestsByCompanyId(companyId, currentEmployeeId);
+        }
 
         List<Map<String, Object>> detailedRequests = pendingRequests.stream()
                 .map(employee -> {
@@ -51,6 +58,7 @@ public class HrUpdateController {
 
         return ResponseEntity.ok(detailedRequests);
     }
+
 
 
     private List<UpdateFieldComparison> compareFields(EmployeeModel employee, EmployeeUpdateRequest updateRequest) {
@@ -217,7 +225,6 @@ public class HrUpdateController {
             @RequestParam String status,
             HttpServletRequest request) {
 
-        // Extract logged-in employee ID from JWT
         String token = request.getHeader("Authorization").substring(7);
         String loggedInEmployeeId = jwtService.extractEmployeeId(token);
 
@@ -225,13 +232,13 @@ public class HrUpdateController {
             return ResponseEntity.badRequest().body(Map.of("error", "Invalid status"));
         }
 
-        boolean result = employeeUpdateService.processUpdateRequest(loggedInEmployeeId,employeeId, status);
+        boolean result = employeeUpdateService.processUpdateRequest(loggedInEmployeeId, employeeId, status, token);
 
         if (!result) {
             return ResponseEntity.badRequest().body(Map.of("error", "Request not found or already processed"));
         }
 
-        return ResponseEntity.ok(Map.of(
-                "message", "Update request processed successfully"));
+        return ResponseEntity.ok(Map.of("message", "Update request processed successfully"));
     }
+
 }

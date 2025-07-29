@@ -76,8 +76,9 @@ public class LeaveApplicationController {
         try {
             String token = request.getHeader("Authorization").substring(7); // remove "Bearer "
             String employeeId = jwtService.extractEmployeeId(token);
+            List<String> roles = jwtService.extractRoles(token);
 
-            List<LeaveWithEmployeeDetails> leaves = leaveApplicationService.getLeavesByStatus(companyId, status, employeeId);
+            List<LeaveWithEmployeeDetails> leaves = leaveApplicationService.getLeavesByStatus(companyId, status, employeeId, roles);
 
             return ResponseEntity.ok(Map.of(
                     "count", leaves.size(),
@@ -87,6 +88,7 @@ public class LeaveApplicationController {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
     }
+
 
     @GetMapping("/employee/{employeeId}")
     public ResponseEntity<?> getLeavesByEmployeeId(@PathVariable String employeeId) {

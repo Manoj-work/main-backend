@@ -6,6 +6,7 @@ import com.medhir.rest.model.employee.EmployeeModel;
 import com.medhir.rest.repository.employee.EmployeeRepository;
 import com.medhir.rest.exception.DuplicateResourceException;
 import com.medhir.rest.exception.ResourceNotFoundException;
+import com.medhir.rest.service.auth.JwtService;
 import com.medhir.rest.utils.MinioService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -23,6 +24,9 @@ public class EmployeeUpdateService {
 
     @Autowired
     private MinioService minioService;
+
+    @Autowired
+    private JwtService jwtService;
 
     // Create update request with images
     public EmployeeModel createUpdateRequest(EmployeeUpdateRequest request,
@@ -96,6 +100,11 @@ public class EmployeeUpdateService {
                 .collect(Collectors.toList());
     }
 
+    public List<EmployeeModel> getPendingRequestsByCompanyId(String companyId) {
+        return employeeRepository.findByCompanyIdAndUpdateStatus(companyId, "Pending");
+    }
+
+
 
     public List<EmployeeModel> getPendingRequestsByManagerId(String managerId) {
         return employeeRepository.findByReportingManagerAndUpdateStatus(managerId, "Pending")
@@ -104,19 +113,24 @@ public class EmployeeUpdateService {
                 .collect(Collectors.toList());
     }
 
-    public boolean processUpdateRequest(String loggedInEmployeeId,String employeeId, String status) {
+    public boolean processUpdateRequest(String loggedInEmployeeId,String employeeId, String status,String token) {
         Optional<EmployeeModel> requestOpt = employeeRepository.findByEmployeeId(employeeId);
 
-        if (employeeId.equals(loggedInEmployeeId)) {
-            throw new PermissionDeniedException("You are not allowed to update your own details");
-        }
 
         if (requestOpt.isEmpty()) {
             throw new ResourceNotFoundException("Employee not found: " + employeeId);
         }
 
-
         EmployeeModel employee = requestOpt.get();
+
+        // Allow COMPANY_HEAD to approve their own request
+        boolean isSelfUpdate = employeeId.equals(loggedInEmployeeId);
+        List<String> roles = jwtService.extractRoles(token);
+
+        if (isSelfUpdate && !roles.contains("COMPANY_HEAD")) {
+            throw new PermissionDeniedException("You are not allowed to update your own details");
+        }
+
 
         if (!"Pending".equals(employee.getUpdateStatus()))
             return false; // Prevent re-processing

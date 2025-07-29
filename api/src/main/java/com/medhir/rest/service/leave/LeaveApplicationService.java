@@ -187,13 +187,13 @@ public class LeaveApplicationService {
             return totalDays;
         }
     }
-// controller .. hit api..
+
     public LeaveModel getLeaveByLeaveId(String leaveId) {
         return leaveRepository.findByLeaveId(leaveId)
                 .orElseThrow(() -> new ResourceNotFoundException("Leave not found with ID: " + leaveId));
     }
 
-    public List<LeaveWithEmployeeDetails> getLeavesByStatus(String companyId, String status, String excludeEmployeeId) {
+    public List<LeaveWithEmployeeDetails> getLeavesByStatus(String companyId, String status, String excludeEmployeeId, List<String> roles) {
         companyService.getCompanyById(companyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Company not found with id: " + companyId));
 
@@ -203,8 +203,12 @@ public class LeaveApplicationService {
 
         List<LeaveModel> leaves = leaveRepository.findByCompanyIdAndStatus(companyId, status);
 
+
+        // Exclude self only if NOT COMPANY_HEAD
+        boolean isCompanyHead = roles.contains("COMPANY_HEAD");
+
         return leaves.stream()
-                .filter(leave -> !leave.getEmployeeId().equals(excludeEmployeeId))
+                .filter(leave -> isCompanyHead || !leave.getEmployeeId().equals(excludeEmployeeId))
                 .map(leave -> {
                     LeaveWithEmployeeDetails dto = new LeaveWithEmployeeDetails();
 

@@ -4,10 +4,12 @@ import com.medhir.Attendance.model.DepartmentModel;
 import com.medhir.Attendance.model.Employee;
 import com.medhir.Attendance.model.EmployeeAttendanceSummary;
 import com.medhir.Attendance.model.LeaveBalance;
+import com.medhir.Attendance.model.PublicHolidayModel;
 import com.medhir.Attendance.repository.DepartmentRepository;
 import com.medhir.Attendance.repository.EmployeeAttendanceSummaryRepository;
 import com.medhir.Attendance.repository.EmployeeRepository;
 import com.medhir.Attendance.repository.LeaveBalanceRepository;
+import com.medhir.Attendance.repository.PublicHolidayRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -29,7 +31,8 @@ public class EmployeeAttendanceSummaryService {
     private DepartmentRepository departmentRepository;
     @Autowired
     private EmployeeRepository employeeRepository;
-
+    @Autowired
+    private PublicHolidayRepository publicHolidayRepository;
 
 
     public void updateAttendanceSummary(String employeeId, Map<String, String> dateStatusMap) {
@@ -130,7 +133,8 @@ public class EmployeeAttendanceSummaryService {
         }
 
         addWeeklyOffsToDays(employee, year, month, days);
-        log.info("Days after adding weekly offs: {}", days.size());
+        addPublicHolidaysToDays(employee, year, month, days);
+        log.info("Days after adding weekly offs and public holidays: {}", days.size());
 
         Map<String, Double> statusCounts = new HashMap<>();
         for (EmployeeAttendanceSummary.DayAttendanceMeta meta : days.values()) {
@@ -164,10 +168,22 @@ public class EmployeeAttendanceSummaryService {
                     employeeId, numericMonth, year);
         }
 
+        // Get public holidays for the month
+        List<PublicHolidayModel> publicHolidays = new ArrayList<>();
+        if (employee != null && employee.getCompanyId() != null) {
+            int y = Integer.parseInt(year);
+            int m = Integer.parseInt(month);
+            LocalDate firstDay = LocalDate.of(y, m, 1);
+            LocalDate lastDay = firstDay.withDayOfMonth(firstDay.lengthOfMonth());
+            publicHolidays = publicHolidayRepository.findByCompanyIdAndDateBetween(
+                    employee.getCompanyId(), firstDay, lastDay);
+        }
+
         Map<String, Object> response = new HashMap<>();
         response.put("days", days);
         response.put("statusCounts", statusCounts);
         response.put("weeklyOffDays", weeklyOffDays);
+        response.put("publicHolidays", publicHolidays);
 
         return response;
     }
@@ -194,20 +210,30 @@ public class EmployeeAttendanceSummaryService {
             }
 
             addWeeklyOffsToDays(emp, year, month, days);
+            addPublicHolidaysToDays(emp, year, month, days);
 
+            Map<String, Object> empAttendance = new HashMap<>();
+            empAttendance.put("employeeId", emp.getEmployeeId());
+            empAttendance.put("paidDays",0);
+            empAttendance.put("days", days);
+            empAttendance.put("weeklyOffDays", weeklyOffDays);
+            allMonthly.add(empAttendance);
+        }
 
-                Map<String, Object> empAttendance = new HashMap<>();
-                empAttendance.put("employeeId", emp.getEmployeeId());
-                empAttendance.put("paidDays",0);
-                empAttendance.put("days", days);
-                empAttendance.put("weeklyOffDays", weeklyOffDays);
-                allMonthly.add(empAttendance);
-
-
+        // Get public holidays for the company
+        List<PublicHolidayModel> publicHolidays = new ArrayList<>();
+        if (!employees.isEmpty() && employees.get(0).getCompanyId() != null) {
+            int y = Integer.parseInt(year);
+            int m = Integer.parseInt(month);
+            LocalDate firstDay = LocalDate.of(y, m, 1);
+            LocalDate lastDay = firstDay.withDayOfMonth(firstDay.lengthOfMonth());
+            publicHolidays = publicHolidayRepository.findByCompanyIdAndDateBetween(
+                    employees.get(0).getCompanyId(), firstDay, lastDay);
         }
 
         Map<String, Object> response = new HashMap<>();
         response.put("monthlyAttendance", allMonthly);
+        response.put("publicHolidays", publicHolidays);
         return response;
     }
 
@@ -240,9 +266,9 @@ public class EmployeeAttendanceSummaryService {
             }
 
             addWeeklyOffsToDays(emp, year, month, days);
+            addPublicHolidaysToDays(emp, year, month, days);
 
-
-                Map<String, Object> empAttendance = new HashMap<>();
+            Map<String, Object> empAttendance = new HashMap<>();
                 empAttendance.put("employeeId", empId);
                 empAttendance.put("days", days);
                 empAttendance.put("weeklyOffDays", weeklyOffDays);
@@ -250,8 +276,20 @@ public class EmployeeAttendanceSummaryService {
 
         }
 
+        // Get public holidays for the manager's company
+        List<PublicHolidayModel> publicHolidays = new ArrayList<>();
+        if (manager != null && manager.getCompanyId() != null) {
+            int y = Integer.parseInt(year);
+            int m = Integer.parseInt(month);
+            LocalDate firstDay = LocalDate.of(y, m, 1);
+            LocalDate lastDay = firstDay.withDayOfMonth(firstDay.lengthOfMonth());
+            publicHolidays = publicHolidayRepository.findByCompanyIdAndDateBetween(
+                    manager.getCompanyId(), firstDay, lastDay);
+        }
+
         Map<String, Object> response = new HashMap<>();
         response.put("monthlyAttendance", allMonthly);
+        response.put("publicHolidays", publicHolidays);
         return response;
     }
 
@@ -277,6 +315,30 @@ public class EmployeeAttendanceSummaryService {
                 String dayStr = String.valueOf(d);
                 if (!days.containsKey(dayStr) || days.get(dayStr) == null || days.get(dayStr).getStatusCode() == null) {
                     days.put(dayStr, new EmployeeAttendanceSummary.DayAttendanceMeta("H"));
+                }
+            }
+        }
+    }
+
+    private void addPublicHolidaysToDays(Employee employee, String year, String month, Map<String, EmployeeAttendanceSummary.DayAttendanceMeta> days) {
+        if (employee == null || employee.getCompanyId() == null) return;
+        
+        int y = Integer.parseInt(year);
+        int m = Integer.parseInt(month);
+        LocalDate firstDay = LocalDate.of(y, m, 1);
+        LocalDate lastDay = firstDay.withDayOfMonth(firstDay.lengthOfMonth());
+        
+        List<PublicHolidayModel> publicHolidays = publicHolidayRepository.findByCompanyIdAndDateBetween(
+                employee.getCompanyId(), firstDay, lastDay);
+        
+        for (PublicHolidayModel holiday : publicHolidays) {
+            LocalDate holidayDate = holiday.getDate();
+            if (holidayDate.getYear() == y && holidayDate.getMonthValue() == m) {
+                String dayStr = String.valueOf(holidayDate.getDayOfMonth());
+                if (!days.containsKey(dayStr) || days.get(dayStr) == null || days.get(dayStr).getStatusCode() == null) {
+                    days.put(dayStr, new EmployeeAttendanceSummary.DayAttendanceMeta("H"));
+                    log.info("Added public holiday '{}' on day {} for employee {}", 
+                            holiday.getHolidayName(), dayStr, employee.getEmployeeId());
                 }
             }
         }

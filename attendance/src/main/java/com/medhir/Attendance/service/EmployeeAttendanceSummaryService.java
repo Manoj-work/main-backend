@@ -118,6 +118,7 @@ public class EmployeeAttendanceSummaryService {
 
         addWeeklyOffsToDays(employee, year, month, days);
         addPublicHolidaysToDays(employee, year, month, days);
+        setDaysBeforeJoiningAsNA(employee, year, month, days);
         log.info("Days after adding weekly offs and public holidays: {}", days.size());
 
         Map<String, Double> statusCounts = new HashMap<>();
@@ -155,7 +156,7 @@ public class EmployeeAttendanceSummaryService {
         response.put("days", days);
         response.put("statusCounts", statusCounts);
         response.put("weeklyOffDays", weeklyOffDays);
-        response.put("publicHolidays", publicHolidays);
+//        response.put("publicHolidays", publicHolidays);
 
         return response;
     }
@@ -183,6 +184,7 @@ public class EmployeeAttendanceSummaryService {
 
             addWeeklyOffsToDays(emp, year, month, days);
             addPublicHolidaysToDays(emp, year, month, days);
+            setDaysBeforeJoiningAsNA(emp, year, month, days);
 
             Map<String, Object> empAttendance = new HashMap<>();
             empAttendance.put("employeeId", emp.getEmployeeId());
@@ -205,7 +207,7 @@ public class EmployeeAttendanceSummaryService {
 
         Map<String, Object> response = new HashMap<>();
         response.put("monthlyAttendance", allMonthly);
-        response.put("publicHolidays", publicHolidays);
+//        response.put("publicHolidays", publicHolidays);
         return response;
     }
 
@@ -239,6 +241,7 @@ public class EmployeeAttendanceSummaryService {
 
             addWeeklyOffsToDays(emp, year, month, days);
             addPublicHolidaysToDays(emp, year, month, days);
+            setDaysBeforeJoiningAsNA(emp, year, month, days);
 
             Map<String, Object> empAttendance = new HashMap<>();
                 empAttendance.put("employeeId", empId);
@@ -261,7 +264,7 @@ public class EmployeeAttendanceSummaryService {
 
         Map<String, Object> response = new HashMap<>();
         response.put("monthlyAttendance", allMonthly);
-        response.put("publicHolidays", publicHolidays);
+//        response.put("publicHolidays", publicHolidays);
         return response;
     }
 
@@ -316,4 +319,18 @@ public class EmployeeAttendanceSummaryService {
         }
     }
 
+    private void setDaysBeforeJoiningAsNA(Employee employee, String year, String month, Map<String, EmployeeAttendanceSummary.DayAttendanceMeta> days) {
+        if (employee == null || employee.getJoiningDate() == null) return;
+        int y = Integer.parseInt(year);
+        int m = Integer.parseInt(month);
+        LocalDate firstDay = LocalDate.of(y, m, 1);
+        int lengthOfMonth = firstDay.lengthOfMonth();
+        for (int d = 1; d <= lengthOfMonth; d++) {
+            LocalDate date = LocalDate.of(y, m, d);
+            if (date.isBefore(employee.getJoiningDate())) {
+                String dayStr = String.valueOf(d);
+                days.put(dayStr, new EmployeeAttendanceSummary.DayAttendanceMeta("NA"));
+            }
+        }
+    }
 } 

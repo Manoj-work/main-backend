@@ -54,14 +54,13 @@ public class AttendanceSummaryModel {
 
     public enum AttendanceStatus {
         PRESENT("P", "Present"),
-        APPROVED_LEAVE("AL", "Approved Leave"),
+        LEAVE("L", "Approved full day Leave"),
         ABSENT("A", "Absent"),
         HALF_DAY("P/A", "Half Day"),
         HOLIDAY("H", "Holiday"),
         PRESENT_ON_HOLIDAY("PH", "Present on Holiday"),
-        HALF_DAY_ON_HOLIDAY("PH/A", "Half Day on Holiday"),
-        LOSS_OF_PAY("LOP", "Loss of Pay"),
-        PRESENT_ON_LOP("P/LOP", "Present Half Day on Loss of Pay");
+        HALF_DAY_LEAVE("P/L","Approved half day Leave"),
+        NOT_APPLICABLE("NA","Not Applicable");
 
         private final String code;
         private final String label;

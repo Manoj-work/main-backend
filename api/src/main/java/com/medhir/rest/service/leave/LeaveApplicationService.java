@@ -143,9 +143,9 @@ public class LeaveApplicationService {
 
        String shiftType = leave.getShiftType();
        if ("FULL_DAY".equalsIgnoreCase(shiftType)) {
-           statusCode = "AL"; // Approved Leave
+           statusCode = "L"; // Approved Leave
        } else if ("FIRST_HALF".equalsIgnoreCase(shiftType) || "SECOND_HALF".equalsIgnoreCase(shiftType)) {
-           statusCode = "P/A"; // Half Day
+           statusCode = "P/L"; // Half Day
        } else {
            throw new IllegalArgumentException("Unknown shift type: " + shiftType);
        }
@@ -173,6 +173,26 @@ public class LeaveApplicationService {
         
         // Save the updated balance
         leaveBalanceRepository.save(currentBalance);
+
+        // Prepare dateStatusMap for attendance summary update
+        Map<String, String> dateStatusMap = new HashMap<>();
+        String statusCode;
+
+        String shiftType = leave.getShiftType();
+        if ("FULL_DAY".equalsIgnoreCase(shiftType)) {
+            statusCode = "PH"; // Approved Leave
+        } else {
+            throw new IllegalArgumentException("Unknown shift type: " + shiftType);
+        }
+
+        for (LocalDate dateStr : leave.getLeaveDates()) {
+            dateStatusMap.put(String.valueOf(dateStr), statusCode);
+        }
+
+        // Update the attendance summary with approved leave days
+        attendanceService.updateAttendanceSummary(leave.getEmployeeId(), dateStatusMap, leave.getLeaveId());
+
+
     }
 
     private double calculateLeaveDays(LeaveModel leave) {

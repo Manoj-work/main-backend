@@ -92,22 +92,6 @@ public class EmployeeAttendanceSummaryService {
                 }
             }
         }
-        // Add LOP from negative leave balance for the month
-        if (summary != null && summary.getEmployeeId() != null && year != null && month != null) {
-            LeaveBalance leaveBalance = leaveBalanceRepository.findByEmployeeIdAndMonthAndYear(summary.getEmployeeId(), month, Integer.parseInt(year)).orElse(null);
-            if (leaveBalance != null) {
-                double totalAvailable = leaveBalance.getTotalAvailableBalance();
-                log.info("Leave balance for empId={}, month={}, year={}: {}", summary.getEmployeeId(), month, year, totalAvailable);
-                if (totalAvailable < 0) {
-                    int negativeDays = (int)Math.ceil(Math.abs(totalAvailable));
-                    log.info("Adding {} to LOP count due to negative leave balance", negativeDays);
-                    counts.put("LOP", counts.getOrDefault("LOP", 0) + negativeDays);
-                }
-            } else {
-                log.info("No leave balance found for empId={}, month={}, year={}", summary.getEmployeeId(), month, year);
-            }
-        }
-        log.info("Final LOP count for empId={}, month={}, year={}: {}", summary != null ? summary.getEmployeeId() : null, month, year, counts.getOrDefault("LOP", 0));
         return counts;
     }
 
@@ -142,7 +126,6 @@ public class EmployeeAttendanceSummaryService {
                 statusCounts.put(meta.getStatusCode(), statusCounts.getOrDefault(meta.getStatusCode(), 0.0) + 1.0);
             }
         }
-        log.info("Status counts before leave balance adjustment: {}", statusCounts);
 
         int numericMonth = Integer.parseInt(month);
         LeaveBalance leaveBalance = leaveBalanceRepository.findByEmployeeIdAndNumericMonthAndYear(
@@ -152,17 +135,6 @@ public class EmployeeAttendanceSummaryService {
             double totalAvailable = leaveBalance.getTotalAvailableBalance();
             log.info("Leave balance found for employeeId={}, month={}, year={}: totalAvailable={}",
                     employeeId, month, year, totalAvailable);
-
-            if (totalAvailable < 0) {
-                double negativeDays = Math.abs(totalAvailable);
-                double currentLOP = statusCounts.getOrDefault("LOP", 0.0);
-                double newLOP = currentLOP + negativeDays;
-                statusCounts.put("LOP", newLOP);
-                log.info("Adding negative leave balance: currentLOP={}, negativeDays={}, newLOP={}",
-                        currentLOP, negativeDays, newLOP);
-            } else {
-                log.info("Leave balance is not negative: {}", totalAvailable);
-            }
         } else {
             log.info("No leave balance found for employeeId={}, numericMonth={}, year={}",
                     employeeId, numericMonth, year);

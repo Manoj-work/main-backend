@@ -52,7 +52,8 @@ public class MinioService {
 
 
         String uniqueId = generateUUID();
-        String filePath = employeeId + "/" + uniqueId + "_" + file.getOriginalFilename();
+        String cleanedFileName = file.getOriginalFilename().trim().replaceAll("\\s+", "_");
+        String filePath = employeeId + "/" + uniqueId + "_" + cleanedFileName;
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);

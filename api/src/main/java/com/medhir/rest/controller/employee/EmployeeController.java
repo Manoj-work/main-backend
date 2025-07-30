@@ -56,6 +56,7 @@ public class EmployeeController {
         List<UserCompanyDTO> companies = employeeService.getEmployeeCompanies(employeeId);
         return ResponseEntity.ok(companies);
     }
+
     // Get all companies associated with admins
     @GetMapping("/employee/companies/{employeeId}")
     public ResponseEntity<List<UserCompanyDTO>> getUserCompanies(@PathVariable String employeeId) {
@@ -125,12 +126,16 @@ public class EmployeeController {
         return ResponseEntity.ok(employeeService.getAllEmployeesMinimal());
     }
 
-
-
     // Get All Employees by Company ID with additional details
     @GetMapping("/hradmin/companies/{companyId}/employees")
-    public ResponseEntity<List<CompanyEmployeeDTO>> getAllEmployeesByCompanyIdWithDetails(@PathVariable String companyId) {
-        return ResponseEntity.ok(employeeService.getAllEmployeesByCompanyIdWithDetails(companyId));
+    public ResponseEntity<List<CompanyEmployeeDTO>> getAllEmployeesByCompanyIdWithDetails(@PathVariable String companyId, HttpServletRequest request) {
+        String token = request.getHeader("Authorization");
+        if (token != null && token.startsWith("Bearer ")) {
+            token = token.substring(7);
+        }
+        String employeeId = jwtService.extractEmployeeId(token);
+        List<String> roles = jwtService.extractRoles(token);
+        return ResponseEntity.ok(employeeService.getAllEmployeesByCompanyIdWithDetails(companyId, employeeId, roles));
     }
 
     // Get Employee by Employee ID

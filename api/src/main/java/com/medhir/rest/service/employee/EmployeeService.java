@@ -889,15 +889,26 @@ public class EmployeeService {
 
         log.info("company employees : {}",allEmployees);
         
-        // Filter: exclude COMPANY_HEAD role and same department employees not reporting to requester
+        // Get all departments with HR module
+        List<DepartmentModel> allDepartments = departmentService.getDepartmentsByCompanyId(companyId);
+        Set<String> hrDepartmentIds = allDepartments.stream()
+                .filter(dept -> dept.getAssignedModules() != null)
+                .filter(dept -> dept.getAssignedModules().stream()
+                        .anyMatch(module -> "MOD_HR".equals(module.getModuleId())))
+                .map(DepartmentModel::getDepartmentId)
+                .collect(Collectors.toSet());
+        
+        log.info("HR department IDs: {}", hrDepartmentIds);
+        
+        // Filter: exclude COMPANY_HEAD role and HR department employees not reporting to requester
         List<EmployeeModel> filtered = allEmployees.stream()
                 .filter(e -> e.getRoles() == null || !e.getRoles().contains("COMPANY_HEAD"))
                 .filter(e -> {
-                    // If employee is in same department, check if they report to requester
-                    if (requesterDept != null && requesterDept.equals(e.getDepartment())) {
+                    // If employee is in HR department, check if they report to requester
+                    if (hrDepartmentIds.contains(e.getDepartment())) {
                         return requesterEmployeeId.equals(e.getReportingManager());
                     }
-                    // If different department, include them
+                    // If not in HR department, include them
                     return true;
                 })
                 .collect(Collectors.toList());

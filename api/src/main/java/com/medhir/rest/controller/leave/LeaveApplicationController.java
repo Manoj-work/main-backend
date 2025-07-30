@@ -89,7 +89,6 @@ public class LeaveApplicationController {
         }
     }
 
-
     @GetMapping("/employee/{employeeId}")
     public ResponseEntity<?> getLeavesByEmployeeId(@PathVariable String employeeId) {
         try {

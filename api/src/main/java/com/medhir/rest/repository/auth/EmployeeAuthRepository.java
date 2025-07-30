@@ -9,5 +9,4 @@ import java.util.Optional;
 @Repository
 public interface EmployeeAuthRepository extends MongoRepository<EmployeeAuth, String> {
     Optional<EmployeeAuth> findByEmployeeId(String employeeId);
-    Optional<EmployeeAuth> findByEmail(String email);
-} 
+}

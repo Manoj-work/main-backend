@@ -6,6 +6,7 @@ import com.medhir.Attendance.exception.CustomException;
 import com.medhir.Attendance.model.*;
 import com.medhir.Attendance.repository.DailyAttendanceRepository;
 import com.medhir.Attendance.repository.EmployeeAttendanceSummaryRepository;
+import com.medhir.Attendance.repository.EmployeeRepository;
 import com.medhir.Attendance.util.EpochUtil;
 import com.medhir.Attendance.util.MinIOService;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +43,7 @@ public class AttendanceService {
     private final MinIOService minIOService;
     private final RegisteredUserRepository registeredUserRepository;
     private final EmployeeService employeeService;
+    private final EmployeeRepository employeeRepository;
 
     // Helper method to check if employee is registered
     public boolean isEmployeeRegistered(String empId) {
@@ -93,16 +95,15 @@ public class AttendanceService {
         EmployeeAttendanceSummary.MonthAttendance monthData = months.computeIfAbsent(month, m -> new EmployeeAttendanceSummary.MonthAttendance(new HashMap<>()));
 
         Map<String, EmployeeAttendanceSummary.DayAttendanceMeta> days = monthData.getDays();
-        days.put(day, new EmployeeAttendanceSummary.DayAttendanceMeta("Present"));
+        days.put(day, new EmployeeAttendanceSummary.DayAttendanceMeta("P"));
 
         summaryRepo.save(summary);
     }
 
 
     public DayAttendanceResponse getDailyData(String employeeId, LocalDate date) {
-        if (!isEmployeeRegistered(employeeId)) {
-            throw new CustomException("User is not registered", HttpStatus.NOT_FOUND);
-        }
+        employeeRepository.findByEmployeeId(employeeId)
+                .orElseThrow(()-> new CustomException("User is not registered", HttpStatus.NOT_FOUND));
 
         DayAttendanceResponse response = new DayAttendanceResponse();
 
@@ -189,21 +190,21 @@ public class AttendanceService {
 
     public Map<String, Object> getMonthlySummary(String employeeId, String year, String month) {
         // Check if employee is registered
-        if (!isEmployeeRegistered(employeeId)) {
-            throw new CustomException("User is not registered", HttpStatus.NOT_FOUND);
-        }
+//        if (!isEmployeeRegistered(employeeId)) {
+//            throw new CustomException("User is not registered", HttpStatus.NOT_FOUND);
+//        }
 
         EmployeeAttendanceSummary summary = summaryRepo.findByEmployeeId(employeeId)
                 .orElseThrow(() -> new CustomException("No summary found", HttpStatus.NOT_FOUND));
 
         EmployeeAttendanceSummary.YearAttendance yearData = summary.getYears()
                 .getOrDefault(year, new EmployeeAttendanceSummary.YearAttendance());
-                
+
         EmployeeAttendanceSummary.MonthAttendance monthData = yearData.getMonths()
                 .getOrDefault(month, new EmployeeAttendanceSummary.MonthAttendance());
 
         Map<String, EmployeeAttendanceSummary.DayAttendanceMeta> days = monthData.getDays();
-        
+
         // Calculate summary from daily records
         int presentDays = 0;
         int approvedLeaveDays = 0;
@@ -211,16 +212,16 @@ public class AttendanceService {
         int unapprovedAbsenceDays = 0;
         int weeklyOffDays = 0;
 
-        for (EmployeeAttendanceSummary.DayAttendanceMeta dayMeta : days.values()) {
-            String status = dayMeta.getStatus();
-            switch (status) {
-                case "Present" -> presentDays++;
-                case "Leave" -> approvedLeaveDays++;
-                case "LOP" -> approvedLopDays++;
-                case "Absent" -> unapprovedAbsenceDays++;
-                case "Weekly Off" -> weeklyOffDays++;
-            }
-        }
+//        for (EmployeeAttendanceSummary.DayAttendanceMeta dayMeta : days.values()) {
+//            String status = dayMeta.getStatus();
+//            switch (status) {
+//                case "Present" -> presentDays++;
+//                case "Leave" -> approvedLeaveDays++;
+//                case "LOP" -> approvedLopDays++;
+//                case "Absent" -> unapprovedAbsenceDays++;
+//                case "Weekly Off" -> weeklyOffDays++;
+//            }
+//        }
 
         Map<String, Object> summaryMap = new LinkedHashMap<>();
 
@@ -257,12 +258,12 @@ public class AttendanceService {
 
             Map<String, EmployeeAttendanceSummary.DayAttendanceMeta> days = monthData.getDays();
             EmployeeAttendanceSummary.DayAttendanceMeta dayMeta = new EmployeeAttendanceSummary.DayAttendanceMeta(status, null);
-            
+
             // Set leaveId if provided, regardless of status
             if (leaveId != null && !leaveId.isEmpty()) {
                 dayMeta.setLeaveId(leaveId);
             }
-            
+
             days.put(day, dayMeta);
         }
 
@@ -277,13 +278,13 @@ public class AttendanceService {
             throw new CustomException("User is not registered", HttpStatus.NOT_FOUND);
         }
 
-        // Get employee details from external service
+//        // Get employee details from external service
         Optional<Employee> employeeDetails = employeeService.getEmployeeByEmpId(employeeId);
         LocalDate joiningDate = employeeDetails.get().getJoiningDate();
-        List<String> weeklyOffs = employeeDetails.get().getWeeklyOffs()
-                .stream()
-                .map(String::toUpperCase)
-                .toList();
+//        List<String> weeklyOffs = employeeDetails.get().getWeeklyOffs()
+//                .stream()
+//                .map(String::toUpperCase)
+//                .toList();
 
 
         boolean hasPreviousAttendance = dailyRepo.existsByEmployeeId(employeeId);
@@ -307,11 +308,11 @@ public class AttendanceService {
 
             Map<String, EmployeeAttendanceSummary.DayAttendanceMeta> days = monthData.getDays();
 
-            if (weeklyOffs.contains(dayName)) {
-                days.put(day, new EmployeeAttendanceSummary.DayAttendanceMeta("Weekly Off"));
-            } else {
-                days.put(day, new EmployeeAttendanceSummary.DayAttendanceMeta("Absent"));
-            }
+//            if (weeklyOffs.contains(dayName)) {
+//                days.put(day, new EmployeeAttendanceSummary.DayAttendanceMeta("Weekly Off"));
+//            } else {
+//                days.put(day, new EmployeeAttendanceSummary.DayAttendanceMeta("Absent"));
+//            }
         }
 
         summaryRepo.save(summary);
@@ -326,9 +327,9 @@ public class AttendanceService {
             throw new CustomException("User is not registered", HttpStatus.NOT_FOUND);
         }
 
-        // Get employee details from external service
-        Optional<Employee> employeeDetails = employeeService.getEmployeeByEmpId(employeeId);
-        List<String> weeklyOffs = employeeDetails.get().getWeeklyOffs();
+//        // Get employee details from external service
+//        Optional<Employee> employeeDetails = employeeService.getEmployeeByEmpId(employeeId);
+//        List<String> weeklyOffs = employeeDetails.get().getWeeklyOffs();
 
         EmployeeAttendanceSummary summary = summaryRepo.findByEmployeeId(employeeId)
                 .orElse(new EmployeeAttendanceSummary("summary_" + employeeId, employeeId, new HashMap<>()));
@@ -351,10 +352,10 @@ public class AttendanceService {
             LocalDate date = LocalDate.of(year, month, day);
             String dayOfWeek = date.getDayOfWeek().toString();
 
-            if (weeklyOffs.contains(dayOfWeek)) {
-                String dayKey = String.valueOf(day);
-                daysMap.putIfAbsent(dayKey, new EmployeeAttendanceSummary.DayAttendanceMeta("Weekly Off"));
-            }
+//            if (weeklyOffs.contains(dayOfWeek)) {
+//                String dayKey = String.valueOf(day);
+//                daysMap.putIfAbsent(dayKey, new EmployeeAttendanceSummary.DayAttendanceMeta("Weekly Off"));
+//            }
         }
 
         summaryRepo.save(summary);
@@ -591,7 +592,7 @@ public class AttendanceService {
     }
 
     private void recordDailyAttendance(String employeeId, String name, String checkinImgUrl, long checkinEpoch, long todayEpoch) {
-        // ✅ Mark backdated absents on first-time check-in
+        // Mark backdated absents on first-time check-in
         markPastDaysAbsentIfFirstCheckin(employeeId);
 
         DailyAttendance daily = dailyRepo.findByEmployeeIdAndDateEpoch(employeeId, todayEpoch)
@@ -610,7 +611,6 @@ public class AttendanceService {
 
         updateSummaryOnCheckIn(employeeId, todayDate);
     }
-
 
     public List<RegisteredUser> getRegisteredUsers() {
         return registeredUserRepository.findAll();
@@ -689,18 +689,18 @@ public class AttendanceService {
             throw new CustomException("Manager not found", HttpStatus.NOT_FOUND);
         }
         List<String> teamMembers = manager.get().getAssignTo();
-        
+
         // Get all registered users
         List<RegisteredUser> allRegisteredUsers = registeredUserRepository.findAll();
         Set<String> registeredEmpIds = allRegisteredUsers.stream()
                 .map(RegisteredUser::getEmpId)
                 .collect(Collectors.toSet());
-        
+
         // Filter team members who are registered for attendance
         List<String> registeredTeamMembers = teamMembers.stream()
                 .filter(registeredEmpIds::contains)
                 .collect(Collectors.toList());
-        
+
         return Map.of(
                 "managerId", managerId,
                 "totalTeamMembers", teamMembers.size(),
@@ -709,9 +709,6 @@ public class AttendanceService {
         );
     }
 
+
+
 }
-
-
-
-
-

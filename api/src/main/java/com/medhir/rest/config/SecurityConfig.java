@@ -2,6 +2,7 @@ package com.medhir.rest.config;
 
 import com.medhir.rest.exception.CustomAccessDeniedHandler;
 import com.medhir.rest.exception.CustomAuthenticationEntryPoint;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -26,6 +27,11 @@ import java.util.List;
 @EnableWebSecurity
 public class SecurityConfig {
 
+
+    @Value("${frontend.testUrl}")
+    private String backendTesUrl;
+
+
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) {
@@ -43,13 +49,11 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/auth/**",
                                 "/api/auth/**",
-                                "/employee/id/*",
-                                "/employee/update-request",
-                                "/payslip/generate/**",
+                                "/actuator/**",
                                 "/leads/**",
-                                "/api/attendance/upload",
-                                "/employee/**"
+                                "/pipeline-stages/**"
                         ).permitAll()
+                        .requestMatchers("/**").hasAnyAuthority("COMPANY_HEAD", "SUPERADMIN","EMPLOYEE","ADMIN","MANAGER")
 
                         // Only HR Admin can access /hradmin/**
                         .requestMatchers("/hradmin/**").hasAnyAuthority("HRADMIN", "SUPERADMIN")
@@ -77,7 +81,7 @@ public class SecurityConfig {
 
                         // Leave endpoints can be accessed by EMPLOYEE, MANAGER, or HRADMIN
                         .requestMatchers("/leave/employee/**").hasAnyAuthority("EMPLOYEE", "MANAGER", "HRADMIN")
-                        .requestMatchers(("employee/**")).hasAuthority("EMPLOYEE")
+                        .requestMatchers(("/employee/**")).hasAuthority("EMPLOYEE")
                         // Expense endpoints can be accessed by EMPLOYEE, MANAGER, or HRADMIN
                         .requestMatchers("/expenses/employee/**").hasAuthority("EMPLOYEE")
                         .requestMatchers("/expenses/manager/**").hasAuthority("MANAGER")
@@ -103,13 +107,12 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(
-                List.of("http://localhost:3000", "http://192.168.0.200:3000", "https://manage.medhir.in")); // Allow frontend
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        config.setAllowedOriginPatterns(
+                List.of("http://localhost:3000", "http://192.168.0.200:3000", "*.medhir.in",backendTesUrl));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS","PATCH"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true); // Allow cookies
         config.setExposedHeaders(Arrays.asList("Authorization", "Content-Type"));
-
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
         return source;

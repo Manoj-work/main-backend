@@ -1,34 +1,30 @@
 package com.medhir.rest.service.leave;
 
-import com.medhir.rest.service.EmployeeService;
 import com.medhir.rest.dto.EmployeeWithLeaveDetailsDTO;
 import com.medhir.rest.dto.ManagerEmployeeDTO;
-import com.medhir.rest.exception.ResourceNotFoundException;
 import com.medhir.rest.dto.leave.LeaveWithEmployeeDetails;
 import com.medhir.rest.dto.leave.UpdateLeaveStatusRequest;
+import com.medhir.rest.exception.ResourceNotFoundException;
 import com.medhir.rest.model.leave.LeaveBalance;
 import com.medhir.rest.model.leave.LeaveModel;
 import com.medhir.rest.repository.leave.LeaveBalanceRepository;
 import com.medhir.rest.repository.leave.LeaveRepository;
-import com.medhir.rest.service.CompanyService;
+import com.medhir.rest.service.attendance.AttendanceService;
+import com.medhir.rest.service.employee.EmployeeService;
+import com.medhir.rest.service.company.CompanyService;
 import com.medhir.rest.service.settings.DepartmentService;
-import com.medhir.rest.service.settings.LeaveTypeService;
 import com.medhir.rest.service.settings.LeavePolicyService;
-//import com.medhir.rest.utils.GeneratedId;
+import com.medhir.rest.service.settings.LeaveTypeService;
 import com.medhir.rest.utils.SnowflakeIdGenerator;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -40,9 +36,6 @@ public class LeaveApplicationService {
 
     @Autowired
     private EmployeeService employeeService;
-
-//    @Autowired
-//    private GeneratedId generatedId;
 
     @Autowired
     private SnowflakeIdGenerator snowflakeIdGenerator;
@@ -65,7 +58,9 @@ public class LeaveApplicationService {
     @Autowired
     private LeaveBalanceRepository leaveBalanceRepository;
 
-    private final RestTemplate restTemplate = new RestTemplate();
+    @Autowired
+    AttendanceService attendanceService;
+
 
     public LeaveModel applyLeave(LeaveModel request) {
         // Validate employee exists
@@ -88,9 +83,6 @@ public class LeaveApplicationService {
 
         // Copy all properties except leaveId and status
         BeanUtils.copyProperties(request, leave, "leaveId", "status");
-
-        // Set system-generated values
-//        leave.setLeaveId(generatedId.generateId("LID", LeaveModel.class, "leaveId"));
 
         leave.setLeaveId("LID" + snowflakeIdGenerator.nextId());
         leave.setStatus("Pending");
@@ -131,7 +123,7 @@ public class LeaveApplicationService {
         return leaveRepository.save(leave);
     }
 
-    private void handleRegularLeaveApproval(LeaveModel leave) {
+   private void handleRegularLeaveApproval(LeaveModel leave) {
         // Calculate the number of days for this leave
         double leaveDays = calculateLeaveDays(leave);
         
@@ -144,6 +136,26 @@ public class LeaveApplicationService {
         
         // Save the updated balance
         leaveBalanceRepository.save(currentBalance);
+
+       // Prepare dateStatusMap for attendance summary update
+       Map<String, String> dateStatusMap = new HashMap<>();
+       String statusCode;
+
+       String shiftType = leave.getShiftType();
+       if ("FULL_DAY".equalsIgnoreCase(shiftType)) {
+           statusCode = "L"; // Approved Leave
+       } else if ("FIRST_HALF".equalsIgnoreCase(shiftType) || "SECOND_HALF".equalsIgnoreCase(shiftType)) {
+           statusCode = "P/L"; // Half Day
+       } else {
+           throw new IllegalArgumentException("Unknown shift type: " + shiftType);
+       }
+
+       for (LocalDate dateStr : leave.getLeaveDates()) {
+           dateStatusMap.put(String.valueOf(dateStr), statusCode);
+       }
+
+       // Update the attendance summary with approved leave days
+       attendanceService.updateAttendanceSummary(leave.getEmployeeId(), dateStatusMap, leave.getLeaveId());
     }
 
     private void handleCompOffApproval(LeaveModel leave) {
@@ -161,6 +173,26 @@ public class LeaveApplicationService {
         
         // Save the updated balance
         leaveBalanceRepository.save(currentBalance);
+
+        // Prepare dateStatusMap for attendance summary update
+        Map<String, String> dateStatusMap = new HashMap<>();
+        String statusCode;
+
+        String shiftType = leave.getShiftType();
+        if ("FULL_DAY".equalsIgnoreCase(shiftType)) {
+            statusCode = "PH"; // Approved Leave
+        } else {
+            throw new IllegalArgumentException("Unknown shift type: " + shiftType);
+        }
+
+        for (LocalDate dateStr : leave.getLeaveDates()) {
+            dateStatusMap.put(String.valueOf(dateStr), statusCode);
+        }
+
+        // Update the attendance summary with approved leave days
+        attendanceService.updateAttendanceSummary(leave.getEmployeeId(), dateStatusMap, leave.getLeaveId());
+
+
     }
 
     private double calculateLeaveDays(LeaveModel leave) {
@@ -181,115 +213,52 @@ public class LeaveApplicationService {
                 .orElseThrow(() -> new ResourceNotFoundException("Leave not found with ID: " + leaveId));
     }
 
-    public List<LeaveWithEmployeeDetails> getLeavesByStatus(String companyId, String status) {
-        // Validate company exists
+    public List<LeaveWithEmployeeDetails> getLeavesByStatus(String companyId, String status, String excludeEmployeeId, List<String> roles) {
         companyService.getCompanyById(companyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Company not found with id: " + companyId));
 
-        if (!"Pending".equals(status) && !"Approved".equals(status) && !"Rejected".equals(status)) {
+        if (!List.of("Pending", "Approved", "Rejected").contains(status)) {
             throw new IllegalArgumentException("Status must be either 'Pending', 'Approved', or 'Rejected'");
         }
 
         List<LeaveModel> leaves = leaveRepository.findByCompanyIdAndStatus(companyId, status);
 
-        return leaves.stream().map(leave -> {
-            LeaveWithEmployeeDetails leaveWithDetails = new LeaveWithEmployeeDetails();
 
-            // Copy all fields from LeaveModel to LeaveWithEmployeeDetails
-            leaveWithDetails.setId(leave.getId());
-            leaveWithDetails.setLeaveDates(leave.getLeaveDates());
-            leaveWithDetails.setLeaveId(leave.getLeaveId());
-            leaveWithDetails.setEmployeeId(leave.getEmployeeId());
-            leaveWithDetails.setCompanyId(leave.getCompanyId());
-            leaveWithDetails.setLeaveName(leave.getLeaveName());
-//            leaveWithDetails.setLeaveType(leave.getLeaveType());
-            leaveWithDetails.setShiftType(leave.getShiftType());
-            leaveWithDetails.setReason(leave.getReason());
-            leaveWithDetails.setStatus(leave.getStatus());
-            leaveWithDetails.setRemarks(leave.getRemarks());
-            leaveWithDetails.setCreatedAt(leave.getCreatedAt());
+        // Exclude self only if NOT COMPANY_HEAD
+        boolean isCompanyHead = roles.contains("COMPANY_HEAD");
 
-            // Get employee details
-            Optional<EmployeeWithLeaveDetailsDTO> employeeOpt = employeeService.getEmployeeById(leave.getEmployeeId());
-            if (employeeOpt.isPresent()) {
-                EmployeeWithLeaveDetailsDTO employee = employeeOpt.get();
-                leaveWithDetails.setEmployeeName(employee.getName());
+        return leaves.stream()
+                .filter(leave -> isCompanyHead || !leave.getEmployeeId().equals(excludeEmployeeId))
+                .map(leave -> {
+                    LeaveWithEmployeeDetails dto = new LeaveWithEmployeeDetails();
 
-                // Get department name
-                try {
-                    if (employee.getDepartment() != null && !employee.getDepartment().isEmpty()) {
-                        leaveWithDetails.setDepartment(departmentService.getDepartmentById(employee.getDepartment()).getName());
-                    }
-                } catch (Exception e) {
-                    leaveWithDetails.setDepartment(employee.getDepartment());
-                }
-            }
+                    dto.setId(leave.getId());
+                    dto.setLeaveDates(leave.getLeaveDates());
+                    dto.setLeaveId(leave.getLeaveId());
+                    dto.setEmployeeId(leave.getEmployeeId());
+                    dto.setCompanyId(leave.getCompanyId());
+                    dto.setLeaveName(leave.getLeaveName());
+                    dto.setShiftType(leave.getShiftType());
+                    dto.setReason(leave.getReason());
+                    dto.setStatus(leave.getStatus());
+                    dto.setRemarks(leave.getRemarks());
+                    dto.setCreatedAt(leave.getCreatedAt());
 
-            return leaveWithDetails;
-        }).collect(Collectors.toList());
+                    employeeService.getEmployeeById(leave.getEmployeeId()).ifPresent(employee -> {
+                        dto.setEmployeeName(employee.getName());
+                        try {
+                            if (employee.getDepartment() != null && !employee.getDepartment().isEmpty()) {
+                                dto.setDepartment(departmentService.getDepartmentById(employee.getDepartment()).getName());
+                            }
+                        } catch (Exception e) {
+                            dto.setDepartment(employee.getDepartment()); // fallback
+                        }
+                    });
+
+                    return dto;
+                })
+                .collect(Collectors.toList());
     }
-
-//    private String markPresentWithApprovedLeaveInAttendance(String employeeId, LocalDate leaveDate, LocalDate endDate, String reason, String leaveId) {
-//        try {
-//            // Create list of dates between start and end date
-//            List<LocalDate> dates = leaveDate.datesUntil(endDate.plusDays(1)).collect(Collectors.toList());
-//
-//            // Convert dates to string array
-//            String datesJson = dates.stream()
-//                    .map(date -> "\"" + date + "\"")
-//                    .collect(Collectors.joining(",", "[", "]"));
-//
-//            String url = ATTENDANCE_SERVICE_URL + "/mark-bulk";
-//
-//            // Create request body
-//            String requestBody = String.format(
-//                    "{\"employeeId\":\"%s\",\"status\":\"Leave\",\"dates\":%s,\"leaveId\":\"%s\"}",
-//                    employeeId,
-//                    datesJson,
-//                    leaveId
-//            );
-//
-//            HttpHeaders headers = new HttpHeaders();
-//            headers.setContentType(MediaType.APPLICATION_JSON);
-//            HttpEntity<String> request = new HttpEntity<>(requestBody, headers);
-//
-//            ResponseEntity<String> response = restTemplate.postForEntity(url, request, String.class);
-//            return response.getBody();
-//        } catch (Exception e) {
-//            return "Error while applying leave: " + e.getMessage();
-//        }
-//    }
-//
-//    private String markApprovedLOPInAttendance(String employeeId, LocalDate leaveDate, LocalDate endDate, String reason, String leaveId) {
-//        try {
-//            // Create list of dates between start and end date
-//            List<LocalDate> dates = leaveDate.datesUntil(endDate.plusDays(1)).collect(Collectors.toList());
-//
-//            // Convert dates to string array
-//            String datesJson = dates.stream()
-//                    .map(date -> "\"" + date + "\"")
-//                    .collect(Collectors.joining(",", "[", "]"));
-//
-//            String url = ATTENDANCE_SERVICE_URL + "/mark-bulk";
-//
-//            // Create request body
-//            String requestBody = String.format(
-//                    "{\"employeeId\":\"%s\",\"status\":\"LOP\",\"dates\":%s,\"leaveId\":\"%s\"}",
-//                    employeeId,
-//                    datesJson,
-//                    leaveId
-//            );
-//
-//            HttpHeaders headers = new HttpHeaders();
-//            headers.setContentType(MediaType.APPLICATION_JSON);
-//            HttpEntity<String> request = new HttpEntity<>(requestBody, headers);
-//
-//            ResponseEntity<String> response = restTemplate.postForEntity(url, request, String.class);
-//            return response.getBody();
-//        } catch (Exception e) {
-//            return "Error while applying leave: " + e.getMessage();
-//        }
-//    }
 
     public List<LeaveModel> getLeavesByEmployeeId(String employeeId) {
         List<LeaveModel> leaves = leaveRepository.findByEmployeeId(employeeId);

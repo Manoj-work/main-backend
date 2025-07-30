@@ -2,10 +2,12 @@ package com.medhir.rest.controller.employeeUpdateRequest;
 
 import com.medhir.rest.dto.employeeUpdateRequest.EmployeeUpdateRequest;
 import com.medhir.rest.dto.employeeUpdateRequest.UpdateFieldComparison;
+import com.medhir.rest.service.auth.JwtService;
 import com.medhir.rest.service.employeeUpdateRequest.EmployeeUpdateService;
-import com.medhir.rest.model.EmployeeModel;
-import com.medhir.rest.repository.EmployeeRepository;
+import com.medhir.rest.model.employee.EmployeeModel;
+import com.medhir.rest.repository.employee.EmployeeRepository;
 import com.medhir.rest.exception.ResourceNotFoundException;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -25,6 +27,9 @@ public class ManagerUpdateController {
 
     @Autowired
     private EmployeeRepository employeeRepository;
+
+    @Autowired
+    private JwtService jwtService;
 
     @GetMapping("/{managerId}/members/update-requests")
     public ResponseEntity<List<Map<String, Object>>> getTeamMembersUpdateRequests(
@@ -49,7 +54,12 @@ public class ManagerUpdateController {
     public ResponseEntity<Map<String, Object>> approveOrRejectTeamMemberUpdate(
             @PathVariable @NotBlank(message = "Manager ID is required") String managerId,
             @PathVariable @NotBlank(message = "Employee ID is required") String employeeId,
-            @RequestParam String status) {
+            @RequestParam String status,
+            HttpServletRequest request) {
+
+        // Extract logged-in employee ID from JWT
+        String token = request.getHeader("Authorization").substring(7);
+        String loggedInEmployeeId = jwtService.extractEmployeeId(token);
 
         // Verify that the employee is under this manager
         EmployeeModel employee = employeeRepository.findByEmployeeId(employeeId)
@@ -64,7 +74,7 @@ public class ManagerUpdateController {
             return ResponseEntity.badRequest().body(Map.of("error", "Invalid status"));
         }
 
-        boolean result = employeeUpdateService.processUpdateRequest(employeeId, status);
+        boolean result = employeeUpdateService.processUpdateRequest(loggedInEmployeeId,employeeId, status,token);
 
         if (!result) {
             return ResponseEntity.badRequest().body(Map.of("error", "Request not found or already processed"));
@@ -144,10 +154,10 @@ public class ManagerUpdateController {
                         employee.getBankDetails().getUpiId(), updateRequest.getUpiId()));
             }
 
-            if (updateRequest.getUpiPhoneNumber() != null &&
-                    !updateRequest.getUpiPhoneNumber().equals(employee.getBankDetails().getUpiPhoneNumber())) {
-                changes.add(new UpdateFieldComparison("UPI Phone Number",
-                        employee.getBankDetails().getUpiPhoneNumber(), updateRequest.getUpiPhoneNumber()));
+            if (updateRequest.getUpiContactName() != null &&
+                    !updateRequest.getUpiContactName().equals(employee.getBankDetails().getUpiContactName())) {
+                changes.add(new UpdateFieldComparison("UPI Contact Name",
+                        employee.getBankDetails().getUpiContactName(), updateRequest.getUpiContactName()));
             }
         }
 
@@ -194,6 +204,39 @@ public class ManagerUpdateController {
                             : "No previous image",
                     updateRequest.getPassbookImgUrl()));
         }
+        // Compare textual ID numbers inside IdProofs
+        if (employee.getIdProofs() != null) {
+            if (updateRequest.getAadharNo() != null &&
+                    !updateRequest.getAadharNo().equals(employee.getIdProofs().getAadharNo())) {
+                changes.add(new UpdateFieldComparison("Aadhar Number",
+                        employee.getIdProofs().getAadharNo(), updateRequest.getAadharNo()));
+            }
+
+            if (updateRequest.getPanNo() != null &&
+                    !updateRequest.getPanNo().equals(employee.getIdProofs().getPanNo())) {
+                changes.add(new UpdateFieldComparison("PAN Number",
+                        employee.getIdProofs().getPanNo(), updateRequest.getPanNo()));
+            }
+
+            if (updateRequest.getPassport() != null &&
+                    !updateRequest.getPassport().equals(employee.getIdProofs().getPassport())) {
+                changes.add(new UpdateFieldComparison("Passport Number",
+                        employee.getIdProofs().getPassport(), updateRequest.getPassport()));
+            }
+
+            if (updateRequest.getDrivingLicense() != null &&
+                    !updateRequest.getDrivingLicense().equals(employee.getIdProofs().getDrivingLicense())) {
+                changes.add(new UpdateFieldComparison("Driving License Number",
+                        employee.getIdProofs().getDrivingLicense(), updateRequest.getDrivingLicense()));
+            }
+
+            if (updateRequest.getVoterId() != null &&
+                    !updateRequest.getVoterId().equals(employee.getIdProofs().getVoterId())) {
+                changes.add(new UpdateFieldComparison("Voter ID Number",
+                        employee.getIdProofs().getVoterId(), updateRequest.getVoterId()));
+            }
+        }
+
         return changes;
     }
 } 

@@ -1,6 +1,6 @@
 package com.medhir.rest.dto;
 
-import com.medhir.rest.model.EmployeeModel;
+import com.medhir.rest.model.employee.EmployeeModel;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -22,6 +22,9 @@ public class CompanyEmployeeDTO extends EmployeeModel {
         // Copy all fields from EmployeeModel
         this.setEmployeeId(employee.getEmployeeId());
         this.setName(employee.getName());
+        this.setFirstName(employee.getFirstName());
+        this.setMiddleName(employee.getMiddleName());
+        this.setLastName(employee.getLastName());
         this.setCompanyId(employee.getCompanyId());
         this.setDepartment(employee.getDepartment());
         this.setDesignation(employee.getDesignation());

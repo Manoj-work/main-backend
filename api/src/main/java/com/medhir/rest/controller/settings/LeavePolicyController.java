@@ -1,7 +1,7 @@
 package com.medhir.rest.controller.settings;
 
-import com.medhir.rest.service.settings.LeavePolicyService;
 import com.medhir.rest.model.settings.LeavePolicyModel;
+import com.medhir.rest.service.settings.LeavePolicyService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;

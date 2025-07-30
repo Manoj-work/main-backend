@@ -29,7 +29,6 @@ repositories {
         isAllowInsecureProtocol = true
     }
     mavenCentral()
-
 }
 
 dependencies {
@@ -45,6 +44,8 @@ dependencies {
     implementation(libs.springboot.starter.outh.server)
     implementation(libs.springboot.starter.outh.client)
 
+    testAnnotationProcessor(libs.lombok) // for tests using Lombok
+
     // JWT Dependencies
     implementation(libs.jwt.api)
     implementation(libs.jwt.impl)
@@ -54,11 +55,17 @@ dependencies {
     compileOnly(libs.lombok)
     annotationProcessor(libs.lombok)
 
+    //mapstruct for mapping
+    implementation("org.mapstruct:mapstruct:1.5.5.Final")
+    annotationProcessor("org.mapstruct:mapstruct-processor:1.5.5.Final")
+
     // Development Tools
     developmentOnly("org.springframework.boot:spring-boot-devtools")
 
     // Testing
     testImplementation("org.springframework.boot:spring-boot-starter-test")
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
+
 }
 
 tasks.named<Test>("test") {

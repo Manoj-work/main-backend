@@ -9,8 +9,8 @@ import com.medhir.rest.utils.GeneratedId;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.util.StringUtils;
-import com.medhir.rest.model.EmployeeModel;
-import com.medhir.rest.repository.EmployeeRepository;
+import com.medhir.rest.model.employee.EmployeeModel;
+import com.medhir.rest.repository.employee.EmployeeRepository;
 
 import java.util.List;
 import java.util.Optional;
@@ -38,7 +38,7 @@ public class IncomeService {
             }
 
             income.setGeneratedId(generatedId);
-//             income.setIncomeId("INC" + snowflakeIdGenerator.nextId());
+            income.setIncomeId("INC" + snowflakeIdGenerator.nextId());
 
             income.generateIncomeId();
             return incomeRepository.save(income);
@@ -70,7 +70,7 @@ public class IncomeService {
 
         // Find all employees who have this manager as their reporting manager
         List<EmployeeModel> employees = employeeRepository.findByReportingManager(managerId);
-        
+
         // If no employees found, return empty list instead of throwing error
         if (employees.isEmpty()) {
             return new ArrayList<>();
@@ -78,8 +78,8 @@ public class IncomeService {
 
         // Get all employee IDs
         List<String> employeeIds = employees.stream()
-            .map(EmployeeModel::getEmployeeId)
-            .collect(Collectors.toList());
+                .map(EmployeeModel::getEmployeeId)
+                .collect(Collectors.toList());
 
         return incomeRepository.findBySubmittedByInAndStatusOrderBySubmittedBy(employeeIds, status);
     }
@@ -107,15 +107,15 @@ public class IncomeService {
 
             // Check if the expense status is Pending
             if (!"Pending".equals(currentIncome.getStatus())) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, 
-                    "Cannot update income. Only incomes with 'Pending' status can be updated.");
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Cannot update income. Only incomes with 'Pending' status can be updated.");
             }
-            
+
             // Create a new income object with existing values
             IncomeModel updatedIncome = new IncomeModel();
             updatedIncome.setId(currentIncome.getId());
             updatedIncome.setIncomeId(currentIncome.getIncomeId());
-            
+
             // Copy all existing values
             updatedIncome.setProject(currentIncome.getProject());
             updatedIncome.setClient(currentIncome.getClient());
@@ -126,7 +126,7 @@ public class IncomeService {
             updatedIncome.setComments(currentIncome.getComments());
             updatedIncome.setSubmittedBy(currentIncome.getSubmittedBy());
             updatedIncome.setCompanyId(currentIncome.getCompanyId());
-            
+
             // Update only the fields that are present in the request
             if (income.getProject() != null) updatedIncome.setProject(income.getProject());
             if (income.getClient() != null) updatedIncome.setClient(income.getClient());
@@ -158,18 +158,18 @@ public class IncomeService {
         Optional<IncomeModel> existingIncome = incomeRepository.findByIncomeId(incomeId);
         if (existingIncome.isPresent()) {
             IncomeModel income = existingIncome.get();
-            
+
             // Validate status
             if (!StringUtils.hasText(status)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Status is required");
             }
-            
+
             // Update status and status remarks
             income.setStatus(status);
             if (remarks != null) {
                 income.setStatusRemarks(remarks);
             }
-            
+
             return incomeRepository.save(income);
         } else {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Income with ID '" + incomeId + "' not found");
@@ -180,7 +180,7 @@ public class IncomeService {
         Optional<IncomeModel> existingIncome = incomeRepository.findByIncomeId(incomeId);
         if (existingIncome.isPresent()) {
             IncomeModel income = existingIncome.get();
-            
+
             // Validate status
             if (!StringUtils.hasText(status)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Status is required");
@@ -188,16 +188,16 @@ public class IncomeService {
 
             // Check if manager can update this expense
             if (!canManagerUpdateIncome(managerId, income)) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, 
-                    "You don't have permission to update this income. You can only update incomes of your team members.");
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "You don't have permission to update this income. You can only update incomes of your team members.");
             }
-            
+
             // Update status and status remarks
             income.setStatus(status);
             if (remarks != null) {
                 income.setStatusRemarks(remarks);
             }
-            
+
             return incomeRepository.save(income);
         } else {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Income with ID '" + incomeId + "' not found");
@@ -231,5 +231,5 @@ public class IncomeService {
         // Check if the manager is the reporting manager of the employee
         return managerId.equals(employeeOpt.get().getReportingManager());
     }
-    
+
 } 

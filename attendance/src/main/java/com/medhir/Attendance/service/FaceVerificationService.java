@@ -50,7 +50,7 @@ public class FaceVerificationService {
 
         try {
             ResponseEntity<Map> response = restTemplate.exchange(
-                    PYTHON_FACE_RECOGNITION + "register",
+                    PYTHON_FACE_RECOGNITION + "/register",
                     HttpMethod.POST,
                     requestEntity,
                     Map.class
@@ -81,7 +81,7 @@ public class FaceVerificationService {
 
         try {
             ResponseEntity<Map> response = restTemplate.exchange(
-                    PYTHON_FACE_RECOGNITION + "verify/by-empid", // ✅ Updated endpoint
+                    PYTHON_FACE_RECOGNITION + "/verify/by-empid", // ✅ Updated endpoint
                     HttpMethod.POST,
                     requestEntity,
                     Map.class
@@ -113,7 +113,7 @@ public class FaceVerificationService {
 
         try {
             ResponseEntity<Map> response = restTemplate.exchange(
-                    PYTHON_FACE_RECOGNITION + "verify/by-empid-list",
+                    PYTHON_FACE_RECOGNITION + "/verify/by-empid-list",
                     HttpMethod.POST,
                     requestEntity,
                     Map.class
@@ -142,7 +142,7 @@ public class FaceVerificationService {
 
         try {
             ResponseEntity<Map> response = restTemplate.exchange(
-                    PYTHON_FACE_RECOGNITION + "verify/all",
+                    PYTHON_FACE_RECOGNITION + "/verify/all",
                     HttpMethod.POST,
                     requestEntity,
                     Map.class

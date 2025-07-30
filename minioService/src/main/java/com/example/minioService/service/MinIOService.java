@@ -1,16 +1,20 @@
 package com.example.minioService.service;
 
 import com.example.minioService.util.SnowflakeIDGenerator;
-import io.minio.MinioClient;
-import io.minio.PutObjectArgs;
-import io.minio.MakeBucketArgs;
-import io.minio.BucketExistsArgs;
+import io.minio.*;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StreamUtils;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.UUID;
+import java.io.InputStream;
+
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class MinIOService {
@@ -21,31 +25,52 @@ public class MinIOService {
     @Value("${minio.url}")
     private String minioUrl;
 
-    // ✅ Generate UUID / Snowflake ID
     public String generateUniqueID() {
         return String.valueOf(snowflakeIDGenerator.nextId());
     }
 
     public String uploadFile(String bucketName, String filePath, MultipartFile file) {
         try {
-            boolean found = minioClient.bucketExists(BucketExistsArgs.builder().bucket(bucketName).build());
-            if (!found) {
+            if (!minioClient.bucketExists(BucketExistsArgs.builder().bucket(bucketName).build())) {
                 minioClient.makeBucket(MakeBucketArgs.builder().bucket(bucketName).build());
+            }
+
+            String contentType = file.getContentType();
+            if (contentType == null) {
+                contentType = "application/octet-stream"; // fallback for unknown types
             }
 
             minioClient.putObject(
                     PutObjectArgs.builder()
                             .bucket(bucketName)
-                            .object(filePath) // 🔥 Using the pre-generated file path
+                            .object(filePath)
                             .stream(file.getInputStream(), file.getSize(), -1)
-                            .contentType(file.getContentType())
+                            .contentType(contentType)
                             .build()
             );
 
-            return minioUrl + "/" + bucketName + "/" + filePath;
+            String fileUrl = minioUrl + "/" + bucketName + "/" + filePath;
+            log.info("File uploaded: {}", fileUrl);
+            return fileUrl;
+
         } catch (Exception e) {
+            log.error("Upload failed: {}", e.getMessage());
             throw new RuntimeException("File upload failed", e);
         }
     }
-}
+    public InputStream getObject(String bucket, String objectName) {
+        try {
+            return minioClient.getObject(
+                    GetObjectArgs.builder()
+                            .bucket(bucket)
+                            .object(objectName)
+                            .build()
+            );
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to get object", e);
+        }
+    }
 
+
+
+}

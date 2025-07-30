@@ -40,7 +40,7 @@ public class EmployeeUpdateRequest {
     private String ifscCode;
 
     private String upiId;
-    private String upiPhoneNumber;
+    private String upiContactName;
 
     private String passbookImgUrl;
     private String aadharImgUrl;
@@ -49,4 +49,9 @@ public class EmployeeUpdateRequest {
     private String voterIdImgUrl;
     private String passportImgUrl;
 
+    private String aadharNo;
+    private String panNo ;
+    private String passport;
+    private String drivingLicense ;
+    private String voterId ;
 }

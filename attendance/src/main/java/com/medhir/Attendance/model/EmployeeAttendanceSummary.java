@@ -44,11 +44,40 @@ public class EmployeeAttendanceSummary {
     @AllArgsConstructor
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public static class DayAttendanceMeta {
-        private String status; // Present, Absent, Leave, LOP, Weekly Off
+        private String statusCode; // e.g. "PR", "AB", etc.
         private String leaveId; // ID of the leave if status is "Leave"
 
-        public DayAttendanceMeta(String status) {
-            this.status=status;
+        public DayAttendanceMeta(String statusCode) {
+            this.statusCode = statusCode;
+        }
+    }
+
+    public enum AttendanceStatus {
+        PRESENT("P", "Present"),
+        LEAVE("L", "Approved full day Leave"),
+        ABSENT("A", "Absent"),
+        HALF_DAY("P/A", "Half Day"),
+        HOLIDAY("H", "Holiday"),
+        PRESENT_ON_HOLIDAY("PH", "Present on Holiday"),
+        HALF_DAY_LEAVE("P/L","Approved half day Leave"),
+        NOT_APPLICABLE("NA","Not Applicable");
+
+        private final String code;
+        private final String label;
+
+        AttendanceStatus(String code, String label) {
+            this.code = code;
+            this.label = label;
+        }
+
+        public String getCode() { return code; }
+        public String getLabel() { return label; }
+
+        public static AttendanceStatus fromCode(String code) {
+            for (AttendanceStatus s : values()) {
+                if (s.code.equalsIgnoreCase(code)) return s;
+            }
+            throw new IllegalArgumentException("Invalid attendance status code: " + code);
         }
     }
 }

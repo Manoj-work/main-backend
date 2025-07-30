@@ -1,10 +1,9 @@
 package com.medhir.rest.service.settings;
 
 import com.medhir.rest.exception.ResourceNotFoundException;
-import com.medhir.rest.repository.settings.PublicHolidayRepository;
-import com.medhir.rest.service.CompanyService;
 import com.medhir.rest.model.settings.PublicHolidayModel;
-import com.medhir.rest.utils.GeneratedId;
+import com.medhir.rest.repository.settings.PublicHolidayRepository;
+import com.medhir.rest.service.company.CompanyService;
 import com.medhir.rest.utils.SnowflakeIdGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -34,13 +33,12 @@ public class PublicHolidayService {
         companyService.getCompanyById(holiday.getCompanyId())
             .orElseThrow(() -> new ResourceNotFoundException("Company not found with id: " + holiday.getCompanyId()));
 
-        if (publicHolidayRepository.existsByHolidayName(holiday.getHolidayName())) {
-            throw new IllegalArgumentException("Holiday with this name already exists");
+        if (publicHolidayRepository.existsByCompanyIdAndHolidayName(holiday.getCompanyId(), holiday.getHolidayName())) {
+            throw new IllegalArgumentException("Holiday with this name already exists for the company");
         }
-        if (publicHolidayRepository.existsByDate(holiday.getDate())) {
-            throw new IllegalArgumentException("A holiday already exists on this date");
+        if (publicHolidayRepository.existsByCompanyIdAndDate(holiday.getCompanyId(), holiday.getDate())) {
+            throw new IllegalArgumentException("A holiday already exists on this date for the company");
         }
-
 
         String newHolidayId = "PH" + snowflakeIdGenerator.nextId();
 
@@ -81,12 +79,12 @@ public class PublicHolidayService {
         }
         
         if (!existingHoliday.getHolidayName().equals(holiday.getHolidayName()) && 
-            publicHolidayRepository.existsByHolidayName(holiday.getHolidayName())) {
+            publicHolidayRepository.existsByCompanyIdAndHolidayName(holiday.getCompanyId(), holiday.getHolidayName())) {
             throw new IllegalArgumentException("Holiday with name " + holiday.getHolidayName() + " already exists");
         }
 
         if (!existingHoliday.getDate().equals(holiday.getDate()) && 
-            publicHolidayRepository.existsByDate(holiday.getDate())) {
+            publicHolidayRepository.existsByCompanyIdAndDate(holiday.getCompanyId(),holiday.getDate())) {
             throw new IllegalArgumentException("A holiday already exists on date: " + holiday.getDate());
         }
 

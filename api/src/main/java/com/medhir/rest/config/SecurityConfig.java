@@ -2,6 +2,7 @@ package com.medhir.rest.config;
 
 import com.medhir.rest.exception.CustomAccessDeniedHandler;
 import com.medhir.rest.exception.CustomAuthenticationEntryPoint;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -26,6 +27,11 @@ import java.util.List;
 @EnableWebSecurity
 public class SecurityConfig {
 
+
+    @Value("${frontend.testUrl}")
+    private String backendTesUrl;
+
+
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) {
@@ -43,7 +49,9 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/auth/**",
                                 "/api/auth/**",
-                                "/actuator/**"
+                                "/actuator/**",
+                                "/leads/**",
+                                "/pipeline-stages/**"
                         ).permitAll()
                         .requestMatchers("/**").hasAnyAuthority("COMPANY_HEAD", "SUPERADMIN","EMPLOYEE","ADMIN","MANAGER")
 
@@ -100,7 +108,7 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOriginPatterns(
-                List.of("http://localhost:3000", "http://192.168.0.200:3000", "*.medhir.in"));
+                List.of("http://localhost:3000", "http://192.168.0.200:3000", "*.medhir.in",backendTesUrl));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS","PATCH"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true); // Allow cookies

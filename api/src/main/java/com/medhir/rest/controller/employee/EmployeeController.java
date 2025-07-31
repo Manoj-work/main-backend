@@ -14,8 +14,10 @@ import com.medhir.rest.dto.EmployeeDTO;
 import com.medhir.rest.exception.ResourceNotFoundException;
 import com.medhir.rest.model.employee.EmployeeModel;
 import com.medhir.rest.repository.ModuleRepository;
+import com.medhir.rest.service.auth.JwtService;
 import com.medhir.rest.service.employee.EmployeeService;
 import com.medhir.rest.utils.GeneratedId;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -45,7 +47,8 @@ public class EmployeeController {
     @Autowired
     private ModuleRepository moduleRepository;
 
-
+    @Autowired
+    private JwtService jwtService;
 
     // Get all companies associated with admins
     @GetMapping("/hradmin/companies/{employeeId}")
@@ -53,6 +56,7 @@ public class EmployeeController {
         List<UserCompanyDTO> companies = employeeService.getEmployeeCompanies(employeeId);
         return ResponseEntity.ok(companies);
     }
+
     // Get all companies associated with admins
     @GetMapping("/employee/companies/{employeeId}")
     public ResponseEntity<List<UserCompanyDTO>> getUserCompanies(@PathVariable String employeeId) {
@@ -122,12 +126,16 @@ public class EmployeeController {
         return ResponseEntity.ok(employeeService.getAllEmployeesMinimal());
     }
 
-
-
     // Get All Employees by Company ID with additional details
     @GetMapping("/hradmin/companies/{companyId}/employees")
-    public ResponseEntity<List<CompanyEmployeeDTO>> getAllEmployeesByCompanyIdWithDetails(@PathVariable String companyId) {
-        return ResponseEntity.ok(employeeService.getAllEmployeesByCompanyIdWithDetails(companyId));
+    public ResponseEntity<List<CompanyEmployeeDTO>> getAllEmployeesByCompanyIdWithDetails(@PathVariable String companyId, HttpServletRequest request) {
+        String token = request.getHeader("Authorization");
+        if (token != null && token.startsWith("Bearer ")) {
+            token = token.substring(7);
+        }
+        String employeeId = jwtService.extractEmployeeId(token);
+        List<String> roles = jwtService.extractRoles(token);
+        return ResponseEntity.ok(employeeService.getAllEmployeesByCompanyIdWithDetails(companyId, employeeId, roles));
     }
 
     // Get Employee by Employee ID
@@ -146,7 +154,13 @@ public class EmployeeController {
             @RequestParam(value = "passportImage", required = false) MultipartFile passportImage,
             @RequestParam(value = "drivingLicenseImage", required = false) MultipartFile drivingLicenseImage,
             @RequestParam(value = "voterIdImage", required = false) MultipartFile voterIdImage,
-            @RequestParam(value = "passbookImage", required = false) MultipartFile passbookImage) throws Exception {
+            @RequestParam(value = "passbookImage", required = false) MultipartFile passbookImage,
+            HttpServletRequest request
+    ) throws Exception {
+
+        // Extract logged-in employee ID from JWT
+        String token = request.getHeader("Authorization").substring(7);
+        String loggedInEmployeeId = jwtService.extractEmployeeId(token);
 
         // Convert JSON string to EmployeeDTO object
         ObjectMapper objectMapper = new ObjectMapper();
@@ -171,10 +185,9 @@ public class EmployeeController {
         }
 
 
-
         // Pass the DTO directly to the service layer
-        EmployeeWithLeaveDetailsDTO updatedEmployee = employeeService.updateEmployee(
-                employeeId, employeeDTO, profileImage, aadharImage, panImage, passportImage, drivingLicenseImage, voterIdImage, passbookImage);
+        EmployeeWithLeaveDetailsDTO updatedEmployee = employeeService.updateEmployee(loggedInEmployeeId,
+                employeeId, employeeDTO, profileImage, aadharImage, panImage, passportImage, drivingLicenseImage, voterIdImage, passbookImage,token);
 
         Map<String, Object> response = new HashMap<>();
         response.put("message", "Employee updated successfully");

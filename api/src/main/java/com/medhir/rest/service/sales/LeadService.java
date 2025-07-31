@@ -1080,7 +1080,8 @@ public class LeadService {
                         lead.getLeadId(),
                         lead.getProjectName(),
                         lead.getCustomerId(),
-                        lead.getName()
+                        lead.getName(),
+                        lead.getAddress()
                 ))
                 .collect(Collectors.toList());
     }

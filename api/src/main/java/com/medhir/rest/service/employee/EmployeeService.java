@@ -2,6 +2,7 @@ package com.medhir.rest.service.employee;
 
 import com.medhir.rest.dto.*;
 import com.medhir.rest.exception.BadRequestException;
+import com.medhir.rest.exception.PermissionDeniedException;
 import com.medhir.rest.service.auth.EmployeeAuthService;
 import com.medhir.rest.model.employee.EmployeeModel;
 import com.medhir.rest.exception.DuplicateResourceException;
@@ -11,6 +12,7 @@ import com.medhir.rest.model.ModuleModel;
 import com.medhir.rest.repository.employee.EmployeeRepository;
 import com.medhir.rest.repository.ModuleRepository;
 import com.medhir.rest.model.settings.DepartmentModel;
+import com.medhir.rest.service.auth.JwtService;
 import com.medhir.rest.service.company.CompanyService;
 import com.medhir.rest.service.settings.DepartmentService;
 import com.medhir.rest.model.settings.DesignationModel;
@@ -21,10 +23,12 @@ import com.medhir.rest.model.settings.LeavePolicyModel;
 import com.medhir.rest.service.settings.LeavePolicyService;
 import com.medhir.rest.utils.GeneratedId;
 import com.medhir.rest.utils.MinioService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.file.AccessDeniedException;
 import java.util.*;
 import java.util.stream.Collectors;
 import com.medhir.rest.dto.EmployeeDTO;
@@ -33,6 +37,7 @@ import com.medhir.rest.repository.settings.DesignationRepository;
 
 
 @Service
+@Slf4j
 public class EmployeeService {
 
 //    @Value("${auth.service.url}")
@@ -63,6 +68,8 @@ public class EmployeeService {
     private LeavePolicyService leavePolicyService;
     @Autowired
     private LeaveTypeService leaveTypeService;
+    @Autowired
+    private JwtService jwtService;
 
     // Create Employee
     public EmployeeWithLeaveDetailsDTO createEmployee(EmployeeDTO employeeDTO,
@@ -516,20 +523,29 @@ public class EmployeeService {
     }
 
     // Update Employee
-    public EmployeeWithLeaveDetailsDTO updateEmployee(String employeeId, EmployeeDTO updatedEmployeeDTO,
+    public EmployeeWithLeaveDetailsDTO updateEmployee(String loggedInEmployeeId,String employeeId, EmployeeDTO updatedEmployeeDTO,
                                                       MultipartFile profileImage,
                                                       MultipartFile aadharImage,
                                                       MultipartFile panImage,
                                                       MultipartFile passportImage,
                                                       MultipartFile drivingLicenseImage,
                                                       MultipartFile voterIdImage,
-                                                      MultipartFile passbookImage) {
+                                                      MultipartFile passbookImage,
+                                                      String token) {
         return employeeRepository.findByEmployeeId(employeeId).map(existingEmployee -> {
 
             Optional<EmployeeModel> employeeIDExists = employeeRepository
                     .findByEmployeeId(updatedEmployeeDTO.getEmployeeId());
             if (employeeIDExists.isPresent() && !employeeIDExists.get().getEmployeeId().equals(employeeId)) {
                 throw new DuplicateResourceException("Employee ID already exists: " + updatedEmployeeDTO.getEmployeeId());
+            }
+
+            // Allow COMPANY_HEAD to approve their own request
+            boolean isSelfUpdate = employeeId.equals(loggedInEmployeeId);
+            List<String> roles = jwtService.extractRoles(token);
+
+            if (isSelfUpdate && !roles.contains("COMPANY_HEAD")) {
+                throw new PermissionDeniedException("You are not allowed to update your own details");
             }
 
             if (updatedEmployeeDTO.getEmailPersonal() != null) {
@@ -852,11 +868,62 @@ public class EmployeeService {
         }).collect(Collectors.toList());
     }
 
-
     // Get All Employees by Company ID with additional details
-    public List<CompanyEmployeeDTO> getAllEmployeesByCompanyIdWithDetails(String companyId) {
-        List<EmployeeModel> employees = employeeRepository.findByCompanyId(companyId);
+    public List<CompanyEmployeeDTO> getAllEmployeesByCompanyIdWithDetails(String companyId, String requesterEmployeeId, List<String> requesterRoles) {
+        // If requester is company head, keep logic unchanged
+        if (requesterRoles != null && requesterRoles.contains("COMPANY_HEAD")) {
+            return getAllEmployeesByCompanyIdWithDetailsInternal(companyId);
+        }
 
+        // Fetch requester employee
+        EmployeeModel requester = employeeRepository.findByEmployeeId(requesterEmployeeId).orElse(null);
+       log.info("requester {}",requester);
+        if (requester == null) {
+            return new ArrayList<>();
+        }
+        String requesterDept = requester.getDepartment();
+        List<String> assignToList = requester.getAssignTo();
+
+        // Fetch all employees in the company
+        List<EmployeeModel> allEmployees = employeeRepository.findByCompanyId(companyId);
+
+        log.info("company employees : {}",allEmployees);
+        
+        // Get all departments with HR module
+        List<DepartmentModel> allDepartments = departmentService.getDepartmentsByCompanyId(companyId);
+        Set<String> hrDepartmentIds = allDepartments.stream()
+                .filter(dept -> dept.getAssignedModules() != null)
+                .filter(dept -> dept.getAssignedModules().stream()
+                        .anyMatch(module -> "MOD_HR".equals(module.getModuleId())))
+                .map(DepartmentModel::getDepartmentId)
+                .collect(Collectors.toSet());
+        
+        log.info("HR department IDs: {}", hrDepartmentIds);
+        
+        // Filter: exclude COMPANY_HEAD role and HR department employees not reporting to requester
+        List<EmployeeModel> filtered = allEmployees.stream()
+                .filter(e -> e.getRoles() == null || !e.getRoles().contains("COMPANY_HEAD"))
+                .filter(e -> {
+                    // If employee is in HR department, check if they report to requester
+                    if (hrDepartmentIds.contains(e.getDepartment())) {
+                        return requesterEmployeeId.equals(e.getReportingManager());
+                    }
+                    // If not in HR department, include them
+                    return true;
+                })
+                .collect(Collectors.toList());
+
+        return getAllEmployeesByCompanyIdWithDetailsInternal(companyId, filtered);
+    }
+
+    // Private method with original logic
+    private List<CompanyEmployeeDTO> getAllEmployeesByCompanyIdWithDetailsInternal(String companyId) {
+        List<EmployeeModel> employees = employeeRepository.findByCompanyId(companyId);
+        return getAllEmployeesByCompanyIdWithDetailsInternal(companyId, employees);
+    }
+
+    // Private method with original logic for filtered employees
+    private List<CompanyEmployeeDTO> getAllEmployeesByCompanyIdWithDetailsInternal(String companyId, List<EmployeeModel> employees) {
         // Batch fetch: Departments, Designations, Leave Policies, Reporting Managers, Leave Types
         Set<String> departmentIds = employees.stream()
                 .map(EmployeeModel::getDepartment)

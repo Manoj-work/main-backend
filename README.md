@@ -76,7 +76,7 @@ cd ..
 #### c. Start the Face Recognition Service
 
 From the project root:
-#### On Mac/Linux:
+#### On Mac/Linux/Windows:
 ```sh
 ./gradlew facerecog
 ```

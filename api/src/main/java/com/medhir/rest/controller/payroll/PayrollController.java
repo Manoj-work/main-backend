@@ -20,18 +20,17 @@ public class PayrollController {
     @PostMapping("/generate")
     public ResponseEntity<String> generatePayroll(@Valid @RequestBody PayrollRequestDTO requestDTO) {
         payrollService.generatePayroll(requestDTO);
-        return ResponseEntity.ok("Payroll generated successfully.");
+        return ResponseEntity.ok("Payroll generated successfully for all employees.");
     }
 
     @GetMapping("/view")
     public ResponseEntity<List<PayrollResponseDTO>> getPayrolls(
         @RequestParam String companyId,
         @RequestParam int year,
-        @RequestParam int month,
-        @RequestParam List<String> employeeIds) {
+        @RequestParam int month) {
 
         return ResponseEntity.ok(
-            payrollService.getPayrolls(companyId, year, month, employeeIds)
+            payrollService.getPayrolls(companyId, year, month)
         );
     }
 }

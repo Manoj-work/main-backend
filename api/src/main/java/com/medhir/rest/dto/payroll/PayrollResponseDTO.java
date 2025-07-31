@@ -9,14 +9,24 @@ public class PayrollResponseDTO {
     private String employeeId;
     private int year;
     private int month;
-    private int paidDays;
+    private double paidDays;
     private double monthlyCTC;
-    private double basic;
-    private double hra;
-    private double employerPF;
-    private double employeePF;
-    private double otherAllowances;
+    
+    // Per month amounts
+    private double basicPerMonth;
+    private double hraPerMonth;
+    private double employerPFPerMonth;
+    private double employeePFPerMonth;
+    private double otherAllowancesPerMonth;
+    
+    // This month amounts (pro-rated)
+    private double basicThisMonth;
+    private double hraThisMonth;
+    private double employerPFThisMonth;
+    private double employeePFThisMonth;
+    private double otherAllowancesThisMonth;
     private double thisMonthSalary;
+    
     private double phoneReimbursement;
     private double fuelReimbursement;
     private double arrears;

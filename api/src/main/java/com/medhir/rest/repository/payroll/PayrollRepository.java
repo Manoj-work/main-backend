@@ -12,4 +12,6 @@ public interface PayrollRepository extends MongoRepository<PayrollModel, String>
     Optional<PayrollModel> findByCompanyIdAndEmployeeIdAndYearAndMonth(String companyId, String employeeId, int year, int month);
 
     List<PayrollModel> findByCompanyIdAndYearAndMonthAndEmployeeIdIn(String companyId, int year, int month, List<String> employeeIds);
+    
+    List<PayrollModel> findByCompanyIdAndYearAndMonth(String companyId, int year, int month);
 }

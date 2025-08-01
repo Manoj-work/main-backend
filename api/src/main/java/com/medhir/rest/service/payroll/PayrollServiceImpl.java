@@ -6,20 +6,30 @@ import com.medhir.rest.mapper.payroll.PayrollMapper;
 import com.medhir.rest.model.attendance.AttendanceSummaryModel;
 import com.medhir.rest.model.employee.EmployeeModel;
 import com.medhir.rest.model.leave.LeaveBalance;
-import com.medhir.rest.model.leave.LeaveModel;
 import com.medhir.rest.model.payroll.PayrollModel;
+import com.medhir.rest.model.settings.CompanyPayrollSettingsModel;
+import com.medhir.rest.model.settings.DepartmentModel;
+import com.medhir.rest.model.settings.ProfessionalTaxSettingsModel;
+import com.medhir.rest.model.settings.PublicHolidayModel;
 import com.medhir.rest.repository.attendance.AttendanceRepository;
 import com.medhir.rest.repository.employee.EmployeeRepository;
 import com.medhir.rest.repository.leave.LeaveBalanceRepository;
 import com.medhir.rest.repository.leave.LeaveRepository;
 import com.medhir.rest.repository.payroll.PayrollRepository;
+import com.medhir.rest.repository.settings.CompanyPayrollSettingsRepository;
+import com.medhir.rest.repository.settings.DepartmentRepository;
+import com.medhir.rest.repository.settings.ProfessionalTaxSettingsRepository;
+import com.medhir.rest.repository.settings.PublicHolidayRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -33,6 +43,10 @@ public class PayrollServiceImpl implements PayrollService {
     private final AttendanceRepository attendanceRepository;
     private final LeaveBalanceRepository leaveBalanceRepository;
     private final LeaveRepository leaveRepository;
+    private final DepartmentRepository departmentRepository;
+    private final PublicHolidayRepository publicHolidayRepository;
+    private final ProfessionalTaxSettingsRepository professionalTaxSettingsRepository;
+    private final CompanyPayrollSettingsRepository companyPayrollSettingsRepository;
 
     @Override
     public void generatePayroll(PayrollRequestDTO requestDTO) {
@@ -51,8 +65,12 @@ public class PayrollServiceImpl implements PayrollService {
         for (EmployeeModel employee : employees) {
             try {
                 PayrollModel payrollModel = calculateEmployeePayroll(employee, requestDTO.getYear(), requestDTO.getMonth());
-                payrollRepository.save(payrollModel);
-                log.info("Generated payroll for employee: {}", employee.getEmployeeId());
+                if (payrollModel != null) {
+                    payrollRepository.save(payrollModel);
+                    log.info("Generated payroll for employee: {}", employee.getEmployeeId());
+                } else {
+                    log.warn("Skipped payroll generation for employee: {} due to calculation validation failure", employee.getEmployeeId());
+                }
             } catch (Exception e) {
                 log.error("Error generating payroll for employee: {}", employee.getEmployeeId(), e);
             }
@@ -97,13 +115,20 @@ public class PayrollServiceImpl implements PayrollService {
         int daysInMonth = yearMonth.lengthOfMonth();
         
         // 2. Calculate paid days from attendance and leaves
-        double paidDays = calculatePaidDays(employeeId, year, month);
+        PaidDaysResult paidDaysResult = calculatePaidDays(employee, year, month, daysInMonth);
+        
+        if (!paidDaysResult.isValid()) {
+            log.error("Employee: {}, Invalid paid days calculation. Paid: {}, Absent: {}, Total: {}, Days in month: {}", 
+                    employeeId, paidDaysResult.getPaidDays(), paidDaysResult.getAbsentDays(), 
+                    paidDaysResult.getPaidDays() + paidDaysResult.getAbsentDays(), daysInMonth);
+            return null; // Stop payroll generation for this employee
+        }
         
         // 3. Get salary details from employee
         double monthlyCTC = employee.getSalaryDetails().getMonthlyCtc();
         
         // 4. Calculate salary components
-        PayrollCalculationResult calculation = calculateSalaryComponents(monthlyCTC, paidDays, daysInMonth);
+        PayrollCalculationResult calculation = calculateSalaryComponents(monthlyCTC, paidDaysResult.getPaidDays(), daysInMonth, employee.getCompanyId());
         
         // 5. Build and return payroll model
         return PayrollModel.builder()
@@ -112,7 +137,7 @@ public class PayrollServiceImpl implements PayrollService {
                 .employeeId(employeeId)
                 .year(year)
                 .month(month)
-                .paidDays(paidDays)
+                .paidDays(paidDaysResult.getPaidDays())
                 .monthlyCTC(monthlyCTC)
                 .basicPerMonth(calculation.getBasicPerMonth())
                 .basicThisMonth(calculation.getBasicThisMonth())
@@ -128,7 +153,7 @@ public class PayrollServiceImpl implements PayrollService {
                 .phoneReimbursement(0.0) // TODO: Fetch from employee details or settings
                 .fuelReimbursement(0.0) // TODO: Fetch from employee details or settings
                 .arrears(0.0) // TODO: Calculate from previous months
-                .professionalTax(0.0) // TODO: Fetch from settings based on salary slab
+                .professionalTax(calculation.getProfessionalTax())
                 .employerPFDeduction(calculation.getEmployerPFThisMonth())
                 .employeePFDeduction(calculation.getEmployeePFThisMonth())
                 .advanceAdjusted(0.0) // TODO: Fetch from advance records
@@ -138,10 +163,35 @@ public class PayrollServiceImpl implements PayrollService {
     }
 
     /**
-     * Calculate paid days from attendance and approved leaves
+     * Calculate paid days from attendance, holidays, and approved leaves
      */
-    private double calculatePaidDays(String employeeId, int year, int month) {
-        double paidDays = 0.0;
+    private PaidDaysResult calculatePaidDays(EmployeeModel employee, int year, int month, int daysInMonth) {
+        String employeeId = employee.getEmployeeId();
+        LocalDate joiningDate = employee.getJoiningDate();
+        
+        log.info("Employee: {}, Joining Date: {}, Year: {}, Month: {}, Days in Month: {}", 
+                employeeId, joiningDate, year, month, daysInMonth);
+        
+        double presentDays = 0.0;
+        double halfDays = 0.0;
+        double absentDays = 0.0;
+        double holidayDays = 0.0;
+        double naDays = 0.0;
+        
+        // Calculate NA days before joining date
+        if (joiningDate != null) {
+            YearMonth yearMonth = YearMonth.of(year, month);
+            LocalDate monthStart = yearMonth.atDay(1);
+            LocalDate monthEnd = yearMonth.atEndOfMonth();
+            
+            // Count days from month start to joining date (exclusive)
+            for (LocalDate date = monthStart; date.isBefore(joiningDate) && !date.isAfter(monthEnd); date = date.plusDays(1)) {
+                naDays += 1.0;
+            }
+            
+            log.info("Employee: {}, NA Days calculated: {} (from {} to {})", 
+                    employeeId, naDays, monthStart, joiningDate.minusDays(1));
+        }
         
         // Get attendance summary for the employee
         AttendanceSummaryModel attendanceSummary = attendanceRepository.findByEmployeeId(employeeId)
@@ -155,27 +205,108 @@ public class PayrollServiceImpl implements PayrollService {
             if (yearAttendance != null && yearAttendance.getMonths() != null) {
                 AttendanceSummaryModel.MonthAttendance monthAttendance = yearAttendance.getMonths().get(monthKey);
                 if (monthAttendance != null && monthAttendance.getDays() != null) {
-                    // Count paid days from attendance
-                    for (AttendanceSummaryModel.DayAttendanceMeta dayMeta : monthAttendance.getDays().values()) {
+                    // Count days from attendance
+                    for (Map.Entry<String, AttendanceSummaryModel.DayAttendanceMeta> entry : monthAttendance.getDays().entrySet()) {
+                        String dayKey = entry.getKey();
+                        AttendanceSummaryModel.DayAttendanceMeta dayMeta = entry.getValue();
                         String statusCode = dayMeta.getStatusCode();
-                        if ("P".equals(statusCode) || "H".equals(statusCode)) {
-                            paidDays += 1.0; // Full day
-                        } else if ("P/A".equals(statusCode)) {
-                            paidDays += 0.5; // Half day
+                        LocalDate attendanceDate = LocalDate.of(year, month, Integer.parseInt(dayKey));
+
+                        // Check if date is before joining date
+                        if (joiningDate != null && attendanceDate.isBefore(joiningDate)) {
+                            // This should not happen as we already calculated NA days above
+                            // But if there's attendance data before joining date, we'll count it as NA
+                            // Don't add to naDays again as it's already calculated above
+                        } else {
+                            switch (statusCode) {
+                                case "P":
+                                    presentDays += 1.0;
+                                    break;
+                                case "P/A":
+                                    halfDays += 0.5;
+                                    break;
+                                case "A":
+                                    absentDays += 1.0;
+                                    break;
+                                case "H":
+                                    // Don't count H from attendance, we'll calculate holidays separately
+                                    break;
+                                default:
+                                    // Unknown status, count as absent
+                                    absentDays += 1.0;
+                                    break;
+                            }
                         }
                     }
                 }
             }
         }
         
+        // Calculate holidays from department weekly holidays and public holidays
+        holidayDays = calculateHolidays(employee, year, month, joiningDate);
+        
         // Add approved leaves for the month from LeaveBalance
         double approvedLeaveDays = getApprovedLeaveDaysFromBalance(employeeId, year, month);
-        paidDays += approvedLeaveDays;
         
-        log.info("Employee: {}, Paid days: {} (attendance: {}, leaves: {})", 
-                employeeId, paidDays, paidDays - approvedLeaveDays, approvedLeaveDays);
+        double totalPaidDays = presentDays + halfDays + holidayDays + approvedLeaveDays;
+        double totalAbsentDays = absentDays + naDays + halfDays; // P/A counts as both paid and absent
         
-        return paidDays;
+        // Validate calculation
+        boolean isValid = Math.abs((totalPaidDays + totalAbsentDays) - daysInMonth) < 0.01;
+        
+        log.info("Employee: {}, Days calculation - Present: {}, Half: {}, Holiday: {}, Leaves: {}, Absent: {}, NA: {}, Total Paid: {}, Total Absent: {}, Days in Month: {}, Valid: {}", 
+                employeeId, presentDays, halfDays, holidayDays, approvedLeaveDays, absentDays, naDays, totalPaidDays, totalAbsentDays, daysInMonth, isValid);
+        
+        return new PaidDaysResult(totalPaidDays, totalAbsentDays, isValid);
+    }
+
+    /**
+     * Calculate holidays from department weekly holidays and public holidays
+     */
+    private double calculateHolidays(EmployeeModel employee, int year, int month, LocalDate joiningDate) {
+        double holidayDays = 0.0;
+        YearMonth yearMonth = YearMonth.of(year, month);
+        LocalDate monthStart = yearMonth.atDay(1);
+        LocalDate monthEnd = yearMonth.atEndOfMonth();
+        
+        // Get department weekly holidays using departmentId
+        DepartmentModel department = departmentRepository.findByDepartmentId(employee.getDepartment())
+                .orElse(null);
+        
+        List<String> weeklyHolidays = department != null ? department.getWeeklyHolidays() : List.of();
+        
+        // Get public holidays for the company
+        List<PublicHolidayModel> publicHolidays = publicHolidayRepository.findByCompanyId(employee.getCompanyId());
+        
+        log.info("Employee: {}, Joining Date: {}, Month Start: {}, Month End: {}", 
+                employee.getEmployeeId(), joiningDate, monthStart, monthEnd);
+        
+        // Calculate holidays for each day of the month
+        for (LocalDate date = monthStart; !date.isAfter(monthEnd); date = date.plusDays(1)) {
+            // Skip if date is before joining date
+            if (joiningDate != null && date.isBefore(joiningDate)) {
+                continue;
+            }
+            
+            // Check if it's a weekly holiday - convert to proper case
+            DayOfWeek dayOfWeek = date.getDayOfWeek();
+            String dayName = dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH);
+            boolean isWeeklyHoliday = weeklyHolidays.contains(dayName);
+            
+            // Check if it's a public holiday
+            final LocalDate currentDate = date;
+            boolean isPublicHoliday = publicHolidays.stream()
+                    .anyMatch(holiday -> holiday.getDate().equals(currentDate));
+            
+            if (isWeeklyHoliday || isPublicHoliday) {
+                holidayDays += 1.0;
+            }
+        }
+        
+        log.info("Employee: {}, Department: {}, Weekly Holidays: {}, Total Holiday Days: {}", 
+                employee.getEmployeeId(), employee.getDepartment(), weeklyHolidays, holidayDays);
+        
+        return holidayDays;
     }
 
     /**
@@ -223,35 +354,46 @@ public class PayrollServiceImpl implements PayrollService {
     /**
      * Calculate salary components based on monthly CTC and paid days
      */
-    private PayrollCalculationResult calculateSalaryComponents(double monthlyCTC, double paidDays, int daysInMonth) {
+    private PayrollCalculationResult calculateSalaryComponents(double monthlyCTC, double paidDays, int daysInMonth, String companyId) {
+        // Fetch company payroll settings
+        CompanyPayrollSettingsModel companySettings = companyPayrollSettingsRepository.findByCompanyIdAndIsActiveTrue(companyId)
+                .orElseGet(() -> {
+                    log.warn("No active payroll settings found for company: {}. Using default values.", companyId);
+                    return getDefaultPayrollSettings(companyId);
+                });
+        
+        log.info("Using payroll settings for company: {} - Basic: {}%, HRA: {}%, PF: {}%, PF Cap: {}", 
+                companyId, companySettings.getBasicPercentage(), companySettings.getHraPercentage(), 
+                companySettings.getEmployeePfPercentage(), companySettings.getPfCap());
+        
         // Calculate this month's salary based on paid days
         double thisMonthSalary = (monthlyCTC / daysInMonth) * paidDays;
         
-        // Calculate basic salary (40% of monthly CTC)
-        double basicPerMonth = monthlyCTC * 0.4;
+        // Calculate basic salary using company settings
+        double basicPerMonth = monthlyCTC * (companySettings.getBasicPercentage() / 100.0);
         double basicThisMonth = (basicPerMonth / daysInMonth) * paidDays;
         
-        // Calculate HRA (40% of basic)
-        double hraPerMonth = basicPerMonth * 0.4;
-        double hraThisMonth = basicThisMonth * 0.4;
+        // Calculate HRA using company settings
+        double hraPerMonth = basicPerMonth * (companySettings.getHraPercentage() / 100.0);
+        double hraThisMonth = basicThisMonth * (companySettings.getHraPercentage() / 100.0);
         
-        // Calculate PF contributions (12% of basic each, but capped)
-        double employeePFPerMonth = basicPerMonth * 0.12;
-        double employerPFPerMonth = basicPerMonth * 0.12;
+        // Calculate PF contributions using company settings
+        double employeePFPerMonth = basicPerMonth * (companySettings.getEmployeePfPercentage() / 100.0);
+        double employerPFPerMonth = basicPerMonth * (companySettings.getEmployerPfPercentage() / 100.0);
         
-        // Apply PF capping (₹1,800 per month)
-        double pfCap = 1800.0;
+        // Apply PF capping from company settings
+        double pfCap = companySettings.getPfCap();
         if (employeePFPerMonth > pfCap) {
             employeePFPerMonth = pfCap;
         }
         if (employerPFPerMonth > pfCap) {
             employerPFPerMonth = pfCap;
         }
+        
+        double employeePFThisMonth = basicThisMonth * (companySettings.getEmployeePfPercentage() / 100.0);
+        double employerPFThisMonth = basicThisMonth * (companySettings.getEmployerPfPercentage() / 100.0);
 
-        double employeePFThisMonth = basicThisMonth * 0.12;
-        double employerPFThisMonth = basicThisMonth * 0.12;
-
-        // Apply PF capping (₹1,800 per month)
+        // Apply PF capping from company settings
         if (employeePFThisMonth > pfCap) {
             employeePFThisMonth = pfCap;
         }
@@ -263,13 +405,15 @@ public class PayrollServiceImpl implements PayrollService {
         double otherAllowancesPerMonth = monthlyCTC - (basicPerMonth + employeePFPerMonth + employerPFPerMonth);
         double otherAllowancesThisMonth = thisMonthSalary -(basicThisMonth + hraThisMonth+ employeePFThisMonth + employerPFThisMonth);
         
+        // Calculate professional tax using company settings
+        double professionalTax = calculateProfessionalTaxFromCompanySettings(monthlyCTC, companySettings);
+        
         // Calculate net pay
-        double professionalTax = 0.0; // TODO: Make this configurable
         double advanceAdjusted = 0.0; // TODO: Fetch from advance records
         double otherDeductions = 0.0; // TODO: Fetch from other deduction records
         
-        // Net pay = This month salary - Employee PF - Professional Tax - Advance - Other deductions
-        double netPay = thisMonthSalary - employeePFThisMonth - professionalTax - advanceAdjusted - otherDeductions;
+        // Net pay = This month salary - Employee PF - Employer PF - Professional Tax - Advance - Other deductions
+        double netPay = thisMonthSalary - employeePFThisMonth -employerPFThisMonth- professionalTax - advanceAdjusted - otherDeductions;
         
         return new PayrollCalculationResult(
                 basicPerMonth, basicThisMonth,
@@ -277,8 +421,51 @@ public class PayrollServiceImpl implements PayrollService {
                 employeePFPerMonth, employeePFThisMonth,
                 employerPFPerMonth, employerPFThisMonth,
                 otherAllowancesPerMonth, otherAllowancesThisMonth,
-                thisMonthSalary, netPay
+                thisMonthSalary, netPay, professionalTax
         );
+    }
+
+    /**
+     * Get default payroll settings when no company settings are found
+     */
+    private CompanyPayrollSettingsModel getDefaultPayrollSettings(String companyId) {
+        CompanyPayrollSettingsModel defaultSettings = new CompanyPayrollSettingsModel();
+        defaultSettings.setCompanyId(companyId);
+        defaultSettings.setBasicPercentage(40.0);
+        defaultSettings.setHraPercentage(40.0);
+        defaultSettings.setEmployerPfPercentage(12.0);
+        defaultSettings.setEmployeePfPercentage(12.0);
+        defaultSettings.setPfCap(1800.0);
+        defaultSettings.setProfessionalTaxThreshold(25000.0);
+        defaultSettings.setProfessionalTaxAmountAboveThreshold(200.0);
+        defaultSettings.setProfessionalTaxAmountBelowThreshold(0.0);
+        return defaultSettings;
+    }
+
+    /**
+     * Calculate professional tax using company settings
+     */
+    private double calculateProfessionalTaxFromCompanySettings(double monthlyCTC, CompanyPayrollSettingsModel settings) {
+        return settings.getProfessionalTaxAmount(monthlyCTC);
+    }
+
+    /**
+     * Helper class to hold paid days calculation results
+     */
+    private static class PaidDaysResult {
+        private final double paidDays;
+        private final double absentDays;
+        private final boolean isValid;
+
+        public PaidDaysResult(double paidDays, double absentDays, boolean isValid) {
+            this.paidDays = paidDays;
+            this.absentDays = absentDays;
+            this.isValid = isValid;
+        }
+
+        public double getPaidDays() { return paidDays; }
+        public double getAbsentDays() { return absentDays; }
+        public boolean isValid() { return isValid; }
     }
 
     /**
@@ -297,13 +484,14 @@ public class PayrollServiceImpl implements PayrollService {
         private final double otherAllowancesThisMonth;
         private final double thisMonthSalary;
         private final double netPay;
+        private final double professionalTax;
 
         public PayrollCalculationResult(double basicPerMonth, double basicThisMonth,
                                      double hraPerMonth, double hraThisMonth,
                                      double employeePFPerMonth, double employeePFThisMonth,
                                      double employerPFPerMonth, double employerPFThisMonth,
                                      double otherAllowancesPerMonth, double otherAllowancesThisMonth,
-                                     double thisMonthSalary, double netPay) {
+                                     double thisMonthSalary, double netPay, double professionalTax) {
             this.basicPerMonth = basicPerMonth;
             this.basicThisMonth = basicThisMonth;
             this.hraPerMonth = hraPerMonth;
@@ -316,6 +504,7 @@ public class PayrollServiceImpl implements PayrollService {
             this.otherAllowancesThisMonth = otherAllowancesThisMonth;
             this.thisMonthSalary = thisMonthSalary;
             this.netPay = netPay;
+            this.professionalTax = professionalTax;
         }
 
         public double getBasicPerMonth() { return basicPerMonth; }
@@ -330,5 +519,6 @@ public class PayrollServiceImpl implements PayrollService {
         public double getOtherAllowancesThisMonth() { return otherAllowancesThisMonth; }
         public double getThisMonthSalary() { return thisMonthSalary; }
         public double getNetPay() { return netPay; }
+        public double getProfessionalTax() { return professionalTax; }
     }
 }

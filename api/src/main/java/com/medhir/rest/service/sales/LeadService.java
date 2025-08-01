@@ -153,14 +153,17 @@ public class LeadService {
         }
         lead.setProjectName(generatedId.generateId("PROJ-", LeadModel.class, "projectName"));
 
-        Customer customer = Customer.builder()
-                .customerId(lead.getCustomerId())
-                .customerName(lead.getName())
-                .email(lead.getEmail())
-                .contactNumber(lead.getContactNumber())
-                .build();
-
-        customerRepository.save(customer);
+// Check if customer already exists
+        boolean customerExists = customerRepository.existsByCustomerId(lead.getCustomerId());
+        if (!customerExists) {
+            Customer customer = Customer.builder()
+                    .customerId(lead.getCustomerId())
+                    .customerName(lead.getName())
+                    .email(lead.getEmail())
+                    .contactNumber(lead.getContactNumber())
+                    .build();
+            customerRepository.save(customer);
+        }
 
         setDefaultStageIdIfMissing(lead);
         validateStageId(lead.getStageId());
@@ -375,18 +378,7 @@ public class LeadService {
         // Change stageId to CONVERTED
         lead.setStageId(convertedStageId);
         
-        // Add conversion note
-        if (lead.getNotesList() == null) {
-            lead.setNotesList(new ArrayList<>());
-        }
-        
-        String conversionNoteId = "NOTE-" + snowflakeIdGenerator.nextId();
-        Note conversionNote = new Note();
-        conversionNote.setId(conversionNoteId);
-        conversionNote.setContent(" LEAD CONVERTED: " + conversionData.getConversionNotes());
-        conversionNote.setUser(user);
-        conversionNote.setTimestamp(LocalDateTime.now().toString());
-        lead.getNotesList().add(conversionNote);
+        // Note: Conversion note creation removed as per user request
         
         return leadRepository.save(lead);
     }
@@ -457,69 +449,131 @@ public class LeadService {
         return leadRepository.save(lead);
     }
 
-    public LeadModel updateActivity(String leadId, String activityId, ActivityDTO activityDTO, String user) {
-        LeadModel lead = getLeadByLeadId(leadId);
-        
-        if (lead.getActivities() == null) {
-            throw new RuntimeException(" No activities found for this lead");
-        }
-        
-        Activity activityToUpdate = lead.getActivities().stream()
-                .filter(activity -> activity.getId().equals(activityId))
-                .findFirst()
-                .orElseThrow(() -> new RuntimeException(" Activity not found with id: " + activityId));
-        
-        // Update activity fields
-        if (activityDTO.getType() != null) {
-            activityToUpdate.setType(activityDTO.getType());
-        }
-        if (activityDTO.getTitle() != null) {
-            activityToUpdate.setTitle(activityDTO.getTitle());
-        }
-        if (activityDTO.getNotes() != null) {
-            activityToUpdate.setNotes(activityDTO.getNotes());
-        }
-        if (activityDTO.getDueDate() != null) {
-            activityToUpdate.setDueDate(activityDTO.getDueDate());
-        }
-        if (activityDTO.getDueTime() != null) {
-            activityToUpdate.setDueTime(activityDTO.getDueTime());
-        }
-        if (activityDTO.getStatus() != null) {
-            activityToUpdate.setStatus(activityDTO.getStatus());
-        }
-        if (activityDTO.getMeetingLink() != null) {
-            activityToUpdate.setMeetingLink(activityDTO.getMeetingLink());
-        }
-        if (activityDTO.getAttendees() != null) {
-            activityToUpdate.setAttendees(activityDTO.getAttendees());
-        }
-        if (activityDTO.getCallPurpose() != null) {
-            activityToUpdate.setCallPurpose(activityDTO.getCallPurpose());
-        }
-        if (activityDTO.getCallOutcome() != null) {
-            activityToUpdate.setCallOutcome(activityDTO.getCallOutcome());
-        }
-        if (activityDTO.getNextFollowUpDate() != null) {
-            activityToUpdate.setNextFollowUpDate(activityDTO.getNextFollowUpDate());
-        }
-        if (activityDTO.getNextFollowUpTime() != null) {
-            activityToUpdate.setNextFollowUpTime(activityDTO.getNextFollowUpTime());
-        }
-        if (activityDTO.getMeetingVenue() != null) {
-            activityToUpdate.setMeetingVenue(activityDTO.getMeetingVenue());
-        }
-        if (activityDTO.getNote() != null) {
-            activityToUpdate.setNote(activityDTO.getNote());
-        }
-        if (activityDTO.getAttachment() != null) {
-            activityToUpdate.setAttachment(activityDTO.getAttachment());
-        }
-        
-        logActivityCompletion(lead, activityToUpdate, user);
-        
-        return leadRepository.save(lead);
+//    public LeadModel updateActivity(String leadId, String activityId, ActivityDTO activityDTO, String user) {
+//        LeadModel lead = getLeadByLeadId(leadId);
+//
+//        if (lead.getActivities() == null) {
+//            throw new RuntimeException(" No activities found for this lead");
+//        }
+//
+//        Activity activityToUpdate = lead.getActivities().stream()
+//                .filter(activity -> activity.getId().equals(activityId))
+//                .findFirst()
+//                .orElseThrow(() -> new RuntimeException(" Activity not found with id: " + activityId));
+//
+//        // Update activity fields
+//        if (activityDTO.getType() != null) {
+//            activityToUpdate.setType(activityDTO.getType());
+//        }
+//        if (activityDTO.getTitle() != null) {
+//            activityToUpdate.setTitle(activityDTO.getTitle());
+//        }
+//        if (activityDTO.getNotes() != null) {
+//            activityToUpdate.setNotes(activityDTO.getNotes());
+//        }
+//        if (activityDTO.getDueDate() != null) {
+//            activityToUpdate.setDueDate(activityDTO.getDueDate());
+//        }
+//        if (activityDTO.getDueTime() != null) {
+//            activityToUpdate.setDueTime(activityDTO.getDueTime());
+//        }
+//        if (activityDTO.getStatus() != null) {
+//            activityToUpdate.setStatus(activityDTO.getStatus());
+//        }
+//        if (activityDTO.getMeetingLink() != null) {
+//            activityToUpdate.setMeetingLink(activityDTO.getMeetingLink());
+//        }
+//        if (activityDTO.getAttendees() != null) {
+//            activityToUpdate.setAttendees(activityDTO.getAttendees());
+//        }
+//        if (activityDTO.getCallPurpose() != null) {
+//            activityToUpdate.setCallPurpose(activityDTO.getCallPurpose());
+//        }
+//        if (activityDTO.getCallOutcome() != null) {
+//            activityToUpdate.setCallOutcome(activityDTO.getCallOutcome());
+//        }
+//        if (activityDTO.getNextFollowUpDate() != null) {
+//            activityToUpdate.setNextFollowUpDate(activityDTO.getNextFollowUpDate());
+//        }
+//        if (activityDTO.getNextFollowUpTime() != null) {
+//            activityToUpdate.setNextFollowUpTime(activityDTO.getNextFollowUpTime());
+//        }
+//        if (activityDTO.getMeetingVenue() != null) {
+//            activityToUpdate.setMeetingVenue(activityDTO.getMeetingVenue());
+//        }
+//        if (activityDTO.getNote() != null) {
+//            activityToUpdate.setNote(activityDTO.getNote());
+//        }
+//        if (activityDTO.getAttachment() != null) {
+//            activityToUpdate.setAttachment(activityDTO.getAttachment());
+//        }
+//
+//        logActivityCompletion(lead, activityToUpdate, user);
+//
+//        return leadRepository.save(lead);
+//    }
+public LeadModel updateActivityWithFile(String leadId, String activityId, ActivityDTO activityDTO, MultipartFile file, String user) {
+    LeadModel lead = getLeadByLeadId(leadId);
+
+    List<Activity> activities = lead.getActivities();
+    if (activities == null) {
+        throw new RuntimeException("No activities found for this lead.");
     }
+
+    Activity activity = activities.stream()
+            .filter(a -> a.getId().equals(activityId))
+            .findFirst()
+            .orElseThrow(() -> new RuntimeException("Activity not found."));
+
+    if (activityDTO.getType() != null) activity.setType(activityDTO.getType());
+    if (activityDTO.getTitle() != null) activity.setTitle(activityDTO.getTitle());
+    if (activityDTO.getNotes() != null) activity.setNotes(activityDTO.getNotes());
+    if (activityDTO.getDueDate() != null) activity.setDueDate(activityDTO.getDueDate());
+    if (activityDTO.getDueTime() != null) activity.setDueTime(activityDTO.getDueTime());
+    if (activityDTO.getStatus() != null) activity.setStatus(activityDTO.getStatus());
+    if (activityDTO.getMeetingLink() != null) activity.setMeetingLink(activityDTO.getMeetingLink());
+    if (activityDTO.getAttendees() != null) activity.setAttendees(activityDTO.getAttendees());
+    if (activityDTO.getCallPurpose() != null) activity.setCallPurpose(activityDTO.getCallPurpose());
+    if (activityDTO.getCallOutcome() != null) activity.setCallOutcome(activityDTO.getCallOutcome());
+    if (activityDTO.getNextFollowUpDate() != null) activity.setNextFollowUpDate(activityDTO.getNextFollowUpDate());
+    if (activityDTO.getNextFollowUpTime() != null) activity.setNextFollowUpTime(activityDTO.getNextFollowUpTime());
+    if (activityDTO.getMeetingVenue() != null) activity.setMeetingVenue(activityDTO.getMeetingVenue());
+    if (activityDTO.getNote() != null) activity.setNote(activityDTO.getNote());
+
+
+    if (file != null && !file.isEmpty()) {
+        String fileUrl = minioService.uploadDocumentsImg(file, leadId);
+        activity.setAttachment(fileUrl);
+    } else if (activityDTO.getAttachment() != null && activityDTO.getAttachment().isBlank()) {
+        // If frontend sent blank string, user wants to remove the file
+        activity.setAttachment("");
+    }
+// else: keep existing attachment as-is
+
+
+
+    // Log the update
+    if (lead.getActivityLogs() == null) {
+        lead.setActivityLogs(new ArrayList<>());
+    }
+    ActivityLog log = new ActivityLog();
+    log.setId("LOG-" + snowflakeIdGenerator.nextId());
+    log.setAction("Activity updated");
+    log.setDetails(activity.getTitle());
+    log.setUser(user);
+    log.setTimestamp(LocalDateTime.now().toString());
+    log.setActivityType(activity.getType());
+    Map<String, Object> metadata = new HashMap<>();
+    metadata.put("activityId", activity.getId());
+    metadata.put("activityTitle", activity.getTitle());
+    metadata.put("activityNotes", activity.getNotes());
+    metadata.put("activityType", activity.getType());
+    log.setMetadata(metadata);
+    lead.getActivityLogs().add(log);
+
+    leadRepository.save(lead); // Save updated lead
+    return lead;
+}
 
     public LeadModel deleteActivity(String leadId, String activityId) {
         LeadModel lead = getLeadByLeadId(leadId);
@@ -898,7 +952,7 @@ public class LeadService {
             log.setMetadata(metadata);
             lead.getActivityLogs().add(log);
         }
-        createLead(lead); // Save updated lead
+        leadRepository.save(lead); // Save updated lead
         return lead;
     }
 
@@ -953,7 +1007,7 @@ public class LeadService {
             log.setMetadata(metadata);
             lead.getActivityLogs().add(log);
         }
-        createLead(lead); // Save updated lead
+        leadRepository.save(lead); // Save updated lead
         return lead;
     }
 

@@ -122,4 +122,10 @@ public class JwtService {
                 .signWith(getSigningKey(), SignatureAlgorithm.HS256)
                 .compact();
     }
+    public String extractEmployeeId(String token) {
+        Claims claims = extractAllClaims(token);
+        return claims.get("employeeId", String.class);
+    }
+
+
 } 

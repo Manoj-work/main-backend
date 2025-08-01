@@ -2,6 +2,7 @@ package com.medhir.rest.service.employee;
 
 import com.medhir.rest.dto.*;
 import com.medhir.rest.exception.BadRequestException;
+import com.medhir.rest.repository.settings.DepartmentRepository;
 import com.medhir.rest.service.auth.EmployeeAuthService;
 import com.medhir.rest.model.employee.EmployeeModel;
 import com.medhir.rest.exception.DuplicateResourceException;
@@ -11,6 +12,7 @@ import com.medhir.rest.model.ModuleModel;
 import com.medhir.rest.repository.employee.EmployeeRepository;
 import com.medhir.rest.repository.ModuleRepository;
 import com.medhir.rest.model.settings.DepartmentModel;
+import com.medhir.rest.service.auth.JwtService;
 import com.medhir.rest.service.company.CompanyService;
 import com.medhir.rest.service.settings.DepartmentService;
 import com.medhir.rest.model.settings.DesignationModel;
@@ -63,6 +65,12 @@ public class EmployeeService {
     private LeavePolicyService leavePolicyService;
     @Autowired
     private LeaveTypeService leaveTypeService;
+    @Autowired
+    private  JwtService jwtService;
+    @Autowired
+    private DepartmentRepository departmentRepository;
+
+
 
     // Create Employee
     public EmployeeWithLeaveDetailsDTO createEmployee(EmployeeDTO employeeDTO,
@@ -1205,4 +1213,32 @@ public class EmployeeService {
         if(emailPersonal != null) result.put("emailPersonal",employeeRepository.existsByEmailPersonal(emailPersonal));
         return result;
     }
+    public boolean isModHrAndManagerMatch(String employeeIdParam, String token) {
+        String loggedInEmployeeId = jwtService.extractEmployeeId(token);
+
+        EmployeeModel employee = employeeRepository.findById(employeeIdParam)
+                .orElseThrow(() -> new RuntimeException("Employee not found"));
+
+        DesignationModel designation = designationRepository.findById(employee.getDesignation())
+                .orElseThrow(() -> new RuntimeException("Designation not found"));
+
+        boolean isModHrDesignation = designation.getName().toLowerCase().contains("hr");
+
+        if (!isModHrDesignation) return false;
+
+        DepartmentModel department = departmentRepository.findById(employee.getDepartment())
+                .orElseThrow(() -> new RuntimeException("Department not found"));
+
+        boolean hasModHrModule = department.getAssignedModules().stream()
+                .anyMatch(module -> "MOD_HR".equalsIgnoreCase(module.getModuleId()));
+
+        if (!hasModHrModule) return false;
+
+        //  If reportingManager is null, return true
+        if (employee.getReportingManager() == null) return true;
+
+        //  Safe comparison
+        return employee.getReportingManager().equals(loggedInEmployeeId);
+    }
+
 }

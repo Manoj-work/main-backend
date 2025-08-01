@@ -14,13 +14,5 @@ public interface CompanyPayrollSettingsService {
     
     Optional<CompanyPayrollSettingsModel> getSettingsByCompanyId(String companyId);
     
-    Optional<CompanyPayrollSettingsModel> getSettingsBySettingsId(String settingsId);
-    
     List<CompanyPayrollSettingsModel> getAllSettingsByCompanyId(String companyId);
-    
-    boolean deleteSettings(String settingsId);
-    
-    boolean deactivateSettings(String settingsId);
-    
-    CompanyPayrollSettingsModel getActiveSettingsForCompany(String companyId);
 } 

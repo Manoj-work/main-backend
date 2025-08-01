@@ -65,7 +65,6 @@ public class CompanyPayrollSettingsModel {
 
     // Additional settings
     private String description;
-    private Boolean isActive = true;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 

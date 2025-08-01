@@ -43,5 +43,4 @@ public class CompanyPayrollSettingsDTO {
     private Double professionalTaxAmountBelowThreshold = 0.0;
 
     private String description;
-    private Boolean isActive = true;
 } 

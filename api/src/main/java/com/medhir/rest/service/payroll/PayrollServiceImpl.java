@@ -356,9 +356,9 @@ public class PayrollServiceImpl implements PayrollService {
      */
     private PayrollCalculationResult calculateSalaryComponents(double monthlyCTC, double paidDays, int daysInMonth, String companyId) {
         // Fetch company payroll settings
-        CompanyPayrollSettingsModel companySettings = companyPayrollSettingsRepository.findByCompanyIdAndIsActiveTrue(companyId)
+        CompanyPayrollSettingsModel companySettings = companyPayrollSettingsRepository.findByCompanyId(companyId)
                 .orElseGet(() -> {
-                    log.warn("No active payroll settings found for company: {}. Using default values.", companyId);
+                    log.warn("No payroll settings found for company: {}. Using default values.", companyId);
                     return getDefaultPayrollSettings(companyId);
                 });
         
@@ -371,6 +371,8 @@ public class PayrollServiceImpl implements PayrollService {
         
         // Calculate basic salary using company settings
         double basicPerMonth = monthlyCTC * (companySettings.getBasicPercentage() / 100.0);
+        // Round basic salary to nearest 1000
+        basicPerMonth = Math.round(basicPerMonth / 1000.0) * 1000.0;
         double basicThisMonth = (basicPerMonth / daysInMonth) * paidDays;
         
         // Calculate HRA using company settings

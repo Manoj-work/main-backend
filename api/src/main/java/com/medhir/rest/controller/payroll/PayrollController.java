@@ -1,5 +1,6 @@
 package com.medhir.rest.controller.payroll;
 
+import com.medhir.rest.dto.payroll.PayrollGenerationResponseDTO;
 import com.medhir.rest.dto.payroll.PayrollRequestDTO;
 import com.medhir.rest.dto.payroll.PayrollResponseDTO;
 import com.medhir.rest.service.payroll.PayrollService;
@@ -18,9 +19,9 @@ public class PayrollController {
     private final PayrollService payrollService;
 
     @PostMapping("/generate")
-    public ResponseEntity<String> generatePayroll(@Valid @RequestBody PayrollRequestDTO requestDTO) {
-        payrollService.generatePayroll(requestDTO);
-        return ResponseEntity.ok("Payroll generated successfully for all employees.");
+    public ResponseEntity<PayrollGenerationResponseDTO> generatePayroll(@Valid @RequestBody PayrollRequestDTO requestDTO) {
+        PayrollGenerationResponseDTO response = payrollService.generatePayroll(requestDTO);
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping("/view")

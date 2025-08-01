@@ -2,6 +2,8 @@ package com.medhir.rest.service.payroll;
 
 import com.medhir.rest.dto.payroll.PayrollRequestDTO;
 import com.medhir.rest.dto.payroll.PayrollResponseDTO;
+import com.medhir.rest.dto.payroll.PayrollGenerationResponseDTO;
+import com.medhir.rest.exception.PayrollGenerationException;
 import com.medhir.rest.mapper.payroll.PayrollMapper;
 import com.medhir.rest.model.attendance.AttendanceSummaryModel;
 import com.medhir.rest.model.employee.EmployeeModel;
@@ -20,17 +22,22 @@ import com.medhir.rest.repository.settings.CompanyPayrollSettingsRepository;
 import com.medhir.rest.repository.settings.DepartmentRepository;
 import com.medhir.rest.repository.settings.ProfessionalTaxSettingsRepository;
 import com.medhir.rest.repository.settings.PublicHolidayRepository;
+import com.medhir.rest.repository.payroll.PayrollGenerationStatusRepository;
+import com.medhir.rest.model.payroll.PayrollGenerationStatusModel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.ArrayList;
+import com.medhir.rest.exception.IncompletePayrollException;
 
 @Service
 @RequiredArgsConstructor
@@ -47,11 +54,30 @@ public class PayrollServiceImpl implements PayrollService {
     private final PublicHolidayRepository publicHolidayRepository;
     private final ProfessionalTaxSettingsRepository professionalTaxSettingsRepository;
     private final CompanyPayrollSettingsRepository companyPayrollSettingsRepository;
+    private final PayrollGenerationStatusRepository payrollGenerationStatusRepository;
 
     @Override
-    public void generatePayroll(PayrollRequestDTO requestDTO) {
+    public PayrollGenerationResponseDTO generatePayroll(PayrollRequestDTO requestDTO) {
         log.info("Starting payroll generation for company: {}, year: {}, month: {}", 
                 requestDTO.getCompanyId(), requestDTO.getYear(), requestDTO.getMonth());
+
+        // Validate payroll generation dates
+        validatePayrollGenerationDates(requestDTO.getCompanyId(), requestDTO.getYear(), requestDTO.getMonth());
+
+        // Check if payroll generation is already in progress
+        String statusId = PayrollGenerationStatusModel.generateId(
+                requestDTO.getCompanyId(), requestDTO.getYear(), requestDTO.getMonth());
+        
+        PayrollGenerationStatusModel status = PayrollGenerationStatusModel.builder()
+                .id(statusId)
+                .companyId(requestDTO.getCompanyId())
+                .year(requestDTO.getYear())
+                .month(requestDTO.getMonth())
+                .status("IN_PROGRESS")
+                .startedAt(LocalDateTime.now())
+                .build();
+        
+        payrollGenerationStatusRepository.save(status);
 
         // 1. Fetch all employees of that company who were active in that month
         List<EmployeeModel> employees = getActiveEmployeesForMonth(
@@ -62,29 +88,139 @@ public class PayrollServiceImpl implements PayrollService {
 
         log.info("Found {} active employees for payroll generation", employees.size());
 
+        List<String> failedEmployeeIds = new ArrayList<>();
+        List<String> failureReasons = new ArrayList<>();
+        int successfulGenerations = 0;
+
         for (EmployeeModel employee : employees) {
             try {
                 PayrollModel payrollModel = calculateEmployeePayroll(employee, requestDTO.getYear(), requestDTO.getMonth());
                 if (payrollModel != null) {
                     payrollRepository.save(payrollModel);
+                    successfulGenerations++;
                     log.info("Generated payroll for employee: {}", employee.getEmployeeId());
                 } else {
+                    failedEmployeeIds.add(employee.getEmployeeId());
+                    failureReasons.add("Invalid attendance calculation - paid days validation failed");
                     log.warn("Skipped payroll generation for employee: {} due to calculation validation failure", employee.getEmployeeId());
                 }
             } catch (Exception e) {
+                failedEmployeeIds.add(employee.getEmployeeId());
+                failureReasons.add("Error: " + e.getMessage());
                 log.error("Error generating payroll for employee: {}", employee.getEmployeeId(), e);
             }
         }
+
+        // Update status based on results
+        status.setTotalEmployees(employees.size());
+        status.setSuccessfulGenerations(successfulGenerations);
+        status.setFailedGenerations(failedEmployeeIds.size());
+        status.setCompletedAt(LocalDateTime.now());
+
+        if (failedEmployeeIds.isEmpty()) {
+            // All employees processed successfully
+            status.setStatus("COMPLETED");
+            log.info("Payroll generation completed successfully for all {} employees", employees.size());
+        } else {
+            // Some employees failed
+            status.setStatus("FAILED");
+            status.setErrorMessage(String.format("Failed to generate payroll for %d employees", failedEmployeeIds.size()));
+            status.setFailedEmployeeIds(failedEmployeeIds);
+            status.setFailureReasons(failureReasons);
+            log.warn("Payroll generation failed for {} employees", failedEmployeeIds.size());
+        }
+
+        payrollGenerationStatusRepository.save(status);
+
+        String message = String.format("Payroll generation completed. Success: %d, Failed: %d", 
+                successfulGenerations, failedEmployeeIds.size());
+
+        return PayrollGenerationResponseDTO.builder()
+                .message(message)
+                .totalEmployees(employees.size())
+                .successfulGenerations(successfulGenerations)
+                .failedGenerations(failedEmployeeIds.size())
+                .failedEmployeeIds(failedEmployeeIds)
+                .failureReasons(failureReasons)
+                .build();
     }
 
     @Override
     public List<PayrollResponseDTO> getPayrolls(String companyId, int year, int month) {
-        List<PayrollModel> models = payrollRepository
-            .findByCompanyIdAndYearAndMonth(companyId, year, month);
+        // Check if payroll generation is complete for this company, year, and month
+        PayrollGenerationStatusModel status = payrollGenerationStatusRepository
+                .findByCompanyIdAndYearAndMonth(companyId, year, month)
+                .orElseThrow(() -> new IncompletePayrollException(
+                    String.format("Payroll generation has not been initiated for company: %s, year: %d, month: %d", 
+                        companyId, year, month)
+                ));
+
+        if (!"COMPLETED".equals(status.getStatus())) {
+            if ("IN_PROGRESS".equals(status.getStatus())) {
+                throw new IncompletePayrollException(
+                    String.format("Payroll generation is still in progress for company: %s, year: %d, month: %d. " +
+                        "Please wait until all employees are processed.", companyId, year, month)
+                );
+            } else if ("FAILED".equals(status.getStatus())) {
+                // Use the stored failed employee information from the status
+                List<String> failedEmployeeIds = status.getFailedEmployeeIds() != null ? 
+                    status.getFailedEmployeeIds() : new ArrayList<>();
+                List<String> failureReasons = status.getFailureReasons() != null ? 
+                    status.getFailureReasons() : new ArrayList<>();
+                
+                throw new IncompletePayrollException(
+                    String.format("Payroll generation failed for company: %s, year: %d, month: %d. " +
+                        "Error: %s. Please regenerate payroll after fixing the issues.", 
+                        companyId, year, month, status.getErrorMessage()),
+                    failedEmployeeIds,
+                    failureReasons
+                );
+            }
+        }
+
+        log.info("Payroll generation is complete. Fetching payroll data for company: {}, year: {}, month: {}", 
+                companyId, year, month);
+
+        List<PayrollModel> models = payrollRepository.findByCompanyIdAndYearAndMonth(companyId, year, month);
 
         return models.stream()
-            .map(payrollMapper::toDTO)
-            .collect(Collectors.toList());
+                .map(payrollMapper::toDTO)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Validate if payroll generation is allowed based on company settings
+     */
+    private void validatePayrollGenerationDates(String companyId, int year, int month) {
+        CompanyPayrollSettingsModel settings = companyPayrollSettingsRepository.findByCompanyId(companyId)
+                .orElseThrow(() -> new PayrollGenerationException("No payroll settings found for company: " + companyId));
+
+        // Check if payroll generation is enabled for this month
+        if (!settings.isPayrollGenerationAllowed(year, month)) {
+            LocalDate currentDate = LocalDate.now();
+            LocalDate enablementDate = LocalDate.of(currentDate.getYear(), currentDate.getMonth(), settings.getPayrollEnablementDate());
+            LocalDate previousMonth = currentDate.minusMonths(1);
+            
+            throw new PayrollGenerationException(
+                String.format("Payroll generation is not allowed. Enablement date: %d of current month, Current date: %s, Target month: %d-%d, Previous month: %d-%d", 
+                    settings.getPayrollEnablementDate(), currentDate, year, month, 
+                    previousMonth.getYear(), previousMonth.getMonthValue())
+            );
+        }
+
+        // Check if payroll generation is frozen
+        if (settings.isPayrollGenerationFrozen(year, month)) {
+            LocalDate currentDate = LocalDate.now();
+            LocalDate enablementDate = LocalDate.of(currentDate.getYear(), currentDate.getMonth(), settings.getPayrollEnablementDate());
+            LocalDate freezeDate = enablementDate.plusDays(settings.getFreezeAfterDays());
+            
+            throw new PayrollGenerationException(
+                String.format("Payroll generation is frozen. Enablement date: %s, Freeze date: %s, Current date: %s", 
+                    enablementDate, freezeDate, currentDate)
+            );
+        }
+
+        log.info("Payroll generation validation passed for company: {}, year: {}, month: {}", companyId, year, month);
     }
 
     /**
@@ -109,28 +245,48 @@ public class PayrollServiceImpl implements PayrollService {
      */
     private PayrollModel calculateEmployeePayroll(EmployeeModel employee, int year, int month) {
         String employeeId = employee.getEmployeeId();
-        
-        // Get actual days in the month
-        YearMonth yearMonth = YearMonth.of(year, month);
-        int daysInMonth = yearMonth.lengthOfMonth();
-        
-        // 2. Calculate paid days from attendance and leaves
+        int daysInMonth = YearMonth.of(year, month).lengthOfMonth();
+
+        log.info("Calculating payroll for employee: {}, year: {}, month: {}, days in month: {}", 
+                employeeId, year, month, daysInMonth);
+
+        // Calculate paid days
         PaidDaysResult paidDaysResult = calculatePaidDays(employee, year, month, daysInMonth);
         
         if (!paidDaysResult.isValid()) {
             log.error("Employee: {}, Invalid paid days calculation. Paid: {}, Absent: {}, Total: {}, Days in month: {}", 
                     employeeId, paidDaysResult.getPaidDays(), paidDaysResult.getAbsentDays(), 
                     paidDaysResult.getPaidDays() + paidDaysResult.getAbsentDays(), daysInMonth);
-            return null; // Stop payroll generation for this employee
+            return null;
         }
-        
-        // 3. Get salary details from employee
-        double monthlyCTC = employee.getSalaryDetails().getMonthlyCtc();
-        
-        // 4. Calculate salary components
-        PayrollCalculationResult calculation = calculateSalaryComponents(monthlyCTC, paidDaysResult.getPaidDays(), daysInMonth, employee.getCompanyId());
-        
-        // 5. Build and return payroll model
+
+        // Get monthly CTC from employee salary details
+        double monthlyCTC = 0.0;
+        if (employee.getSalaryDetails() != null) {
+            monthlyCTC = employee.getSalaryDetails().getMonthlyCtc() != null ? 
+                employee.getSalaryDetails().getMonthlyCtc() : 0.0;
+        }
+
+        // Get reimbursements from employee salary details
+        double fuelReimbursements = 0.0;
+        double phoneReimbursements = 0.0;
+        if (employee.getSalaryDetails() != null) {
+            fuelReimbursements = employee.getSalaryDetails().getFuelReimbursements() != null ? 
+                employee.getSalaryDetails().getFuelReimbursements() : 0.0;
+            phoneReimbursements = employee.getSalaryDetails().getPhoneReimbursements() != null ? 
+                employee.getSalaryDetails().getPhoneReimbursements() : 0.0;
+        }
+
+        // Calculate salary components
+        PayrollCalculationResult calculationResult = calculateSalaryComponents(monthlyCTC, paidDaysResult.getPaidDays(), daysInMonth, employee.getCompanyId());
+
+        // Calculate pro-rated reimbursements
+        double fuelReimbursementThisMonth = (fuelReimbursements / daysInMonth) * paidDaysResult.getPaidDays();
+        double phoneReimbursementThisMonth = (phoneReimbursements / daysInMonth) * paidDaysResult.getPaidDays();
+
+        // Calculate net pay including reimbursements
+        double netPay = calculationResult.getNetPay() + fuelReimbursementThisMonth + phoneReimbursementThisMonth;
+
         return PayrollModel.builder()
                 .id("payroll_" + employeeId + "_" + month + "_" + year)
                 .companyId(employee.getCompanyId())
@@ -139,26 +295,35 @@ public class PayrollServiceImpl implements PayrollService {
                 .month(month)
                 .paidDays(paidDaysResult.getPaidDays())
                 .monthlyCTC(monthlyCTC)
-                .basicPerMonth(calculation.getBasicPerMonth())
-                .basicThisMonth(calculation.getBasicThisMonth())
-                .hraPerMonth(calculation.getHraPerMonth())
-                .hraThisMonth(calculation.getHraThisMonth())
-                .employerPFPerMonth(calculation.getEmployerPFPerMonth())
-                .employerPFThisMonth(calculation.getEmployerPFThisMonth())
-                .employeePFPerMonth(calculation.getEmployeePFPerMonth())
-                .employeePFThisMonth(calculation.getEmployeePFThisMonth())
-                .otherAllowancesPerMonth(calculation.getOtherAllowancesPerMonth())
-                .otherAllowancesThisMonth(calculation.getOtherAllowancesThisMonth())
-                .thisMonthSalary(calculation.getThisMonthSalary())
-                .phoneReimbursement(0.0) // TODO: Fetch from employee details or settings
-                .fuelReimbursement(0.0) // TODO: Fetch from employee details or settings
-                .arrears(0.0) // TODO: Calculate from previous months
-                .professionalTax(calculation.getProfessionalTax())
-                .employerPFDeduction(calculation.getEmployerPFThisMonth())
-                .employeePFDeduction(calculation.getEmployeePFThisMonth())
+                
+                // Per month amounts
+                .basicPerMonth(calculationResult.getBasicPerMonth())
+                .hraPerMonth(calculationResult.getHraPerMonth())
+                .employerPFPerMonth(calculationResult.getEmployerPFPerMonth())
+                .employeePFPerMonth(calculationResult.getEmployeePFPerMonth())
+                .otherAllowancesPerMonth(calculationResult.getOtherAllowancesPerMonth())
+                
+                // This month amounts (pro-rated)
+                .basicThisMonth(calculationResult.getBasicThisMonth())
+                .hraThisMonth(calculationResult.getHraThisMonth())
+                .employerPFThisMonth(calculationResult.getEmployerPFThisMonth())
+                .employeePFThisMonth(calculationResult.getEmployeePFThisMonth())
+                .otherAllowancesThisMonth(calculationResult.getOtherAllowancesThisMonth())
+                .thisMonthSalary(calculationResult.getThisMonthSalary())
+                
+                // Reimbursements (pro-rated)
+                .phoneReimbursement(phoneReimbursementThisMonth)
+                .fuelReimbursement(fuelReimbursementThisMonth)
+                .arrears(0.0) // TODO: Fetch from arrears records
+                
+                // Deductions
+                .professionalTax(calculationResult.getProfessionalTax())
+                .employerPFDeduction(calculationResult.getEmployerPFThisMonth())
+                .employeePFDeduction(calculationResult.getEmployeePFThisMonth())
                 .advanceAdjusted(0.0) // TODO: Fetch from advance records
                 .otherDeductions(0.0) // TODO: Fetch from other deduction records
-                .netPay(calculation.getNetPay())
+                
+                .netPay(netPay)
                 .build();
     }
 

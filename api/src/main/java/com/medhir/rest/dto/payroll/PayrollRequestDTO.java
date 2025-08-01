@@ -10,6 +10,6 @@ public class PayrollRequestDTO {
     private String companyId;
     @NotNull
     private Integer year;
-    @NotNull 
+    @NotNull
     private Integer month;
 }

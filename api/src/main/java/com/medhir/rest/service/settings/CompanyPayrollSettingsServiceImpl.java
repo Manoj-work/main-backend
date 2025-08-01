@@ -45,6 +45,8 @@ public class CompanyPayrollSettingsServiceImpl implements CompanyPayrollSettings
         settings.setProfessionalTaxThreshold(settingsDTO.getProfessionalTaxThreshold());
         settings.setProfessionalTaxAmountAboveThreshold(settingsDTO.getProfessionalTaxAmountAboveThreshold());
         settings.setProfessionalTaxAmountBelowThreshold(settingsDTO.getProfessionalTaxAmountBelowThreshold());
+        settings.setPayrollEnablementDate(settingsDTO.getPayrollEnablementDate());
+        settings.setFreezeAfterDays(settingsDTO.getFreezeAfterDays());
         settings.setDescription(settingsDTO.getDescription());
         settings.setCreatedAt(LocalDateTime.now());
         settings.setUpdatedAt(LocalDateTime.now());
@@ -71,6 +73,8 @@ public class CompanyPayrollSettingsServiceImpl implements CompanyPayrollSettings
         existingSettings.setProfessionalTaxThreshold(settingsDTO.getProfessionalTaxThreshold());
         existingSettings.setProfessionalTaxAmountAboveThreshold(settingsDTO.getProfessionalTaxAmountAboveThreshold());
         existingSettings.setProfessionalTaxAmountBelowThreshold(settingsDTO.getProfessionalTaxAmountBelowThreshold());
+        existingSettings.setPayrollEnablementDate(settingsDTO.getPayrollEnablementDate());
+        existingSettings.setFreezeAfterDays(settingsDTO.getFreezeAfterDays());
         existingSettings.setDescription(settingsDTO.getDescription());
         existingSettings.setUpdatedAt(LocalDateTime.now());
         

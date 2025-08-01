@@ -6,6 +6,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
+import java.time.LocalDate;
+
 @Data
 public class CompanyPayrollSettingsDTO {
 
@@ -41,6 +43,15 @@ public class CompanyPayrollSettingsDTO {
     private Double professionalTaxThreshold = 25000.0;
     private Double professionalTaxAmountAboveThreshold = 200.0;
     private Double professionalTaxAmountBelowThreshold = 0.0;
+
+    @NotNull(message = "Payroll enablement date is required")
+    @DecimalMin(value = "1", message = "Payroll enablement date must be at least 1")
+    @DecimalMax(value = "31", message = "Payroll enablement date cannot exceed 31")
+    private Integer payrollEnablementDate; // Day of month (e.g., 1 for 1st of month)
+
+    @NotNull(message = "Freeze after days is required")
+    @DecimalMin(value = "1", message = "Freeze after days must be at least 1")
+    private Integer freezeAfterDays = 15;
 
     private String description;
 } 

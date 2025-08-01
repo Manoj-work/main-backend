@@ -24,28 +24,6 @@ public class ReceiptController {
 
     private final ReceiptService receiptService;
 
-//    @PostMapping
-//    public ResponseEntity<?> createReceipt(@Valid @RequestBody ReceiptCreateDTO request) {
-//        Receipt savedReceipt = receiptService.createReceipt(request);
-//
-//        return ResponseEntity.ok(Map.of(
-//                "message", "Receipt created successfully!",
-//                "receiptId", savedReceipt.getId(),
-//                "allocatedAmount", savedReceipt.getAllocatedAmount(),
-//                "unallocatedAmount", savedReceipt.getUnallocatedAmount()
-//        ));
-//    }
-
-//    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-//    public ResponseEntity<?> createReceipt(
-//            @RequestPart("receipt") ReceiptCreateDTO request,
-//            @RequestPart(value = "file", required = false) MultipartFile file){
-//        Receipt savedReceipt = receiptService.createReceipt(request,file);
-//
-//        return ResponseEntity.ok(Map.of(
-//                "message", "Receipt created successfully!"
-//        ));
-//    }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> createReceipt(

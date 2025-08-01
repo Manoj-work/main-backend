@@ -78,28 +78,28 @@ public class JwtService {
         return Keys.hmacShaKeyFor(secretKey.getBytes());
     }
 
-    public String generateToken(EmployeeAuth employeeAuth) {
-        EmployeeModel employee = employeeRepository.findByEmployeeId(employeeAuth.getEmployeeId())
-                .orElseThrow(() -> new RuntimeException("Employee not found"));
-
-        String companyName = companyService.getCompanyById(employee.getCompanyId())
-                .map(company -> company.getName())
-                .orElse("Unknown Company");
-
-        // Get roles from EmployeeModel
-        Set<String> roles = employee.getRoles();
-
-        return Jwts.builder()
-                .claim("companyId", employee.getCompanyId())
-                .claim("companyName", companyName)
-                .claim("name", employee.getName())
-                .claim("employeeId", employeeAuth.getEmployeeId())
-                .claim("roles", roles)  // Add roles to the token
-                .setIssuedAt(new Date())
-                .setExpiration(new Date(System.currentTimeMillis() + expirationTime))
-                .signWith(getSigningKey(), SignatureAlgorithm.HS256)
-                .compact();
-    }
+//    public String generateToken(EmployeeAuth employeeAuth) {
+//        EmployeeModel employee = employeeRepository.findByEmployeeId(employeeAuth.getEmployeeId())
+//                .orElseThrow(() -> new RuntimeException("Employee not found"));
+//
+//        String companyName = companyService.getCompanyById(employee.getCompanyId())
+//                .map(company -> company.getName())
+//                .orElse("Unknown Company");
+//
+//        // Get roles from EmployeeModel
+//        Set<String> roles = employee.getRoles();
+//
+//        return Jwts.builder()
+//                .claim("companyId", employee.getCompanyId())
+//                .claim("companyName", companyName)
+//                .claim("name", employee.getName())
+//                .claim("employeeId", employeeAuth.getEmployeeId())
+//                .claim("roles", roles)  // Add roles to the token
+//                .setIssuedAt(new Date())
+//                .setExpiration(new Date(System.currentTimeMillis() + expirationTime))
+//                .signWith(getSigningKey(), SignatureAlgorithm.HS256)
+//                .compact();
+//    }
 
     public String generateToken(String name,String email,String employeeId,String companyId, List<String> moduleIds, List<String> roles,boolean isFirsttime) {
 
@@ -125,6 +125,10 @@ public class JwtService {
     public String extractEmployeeId(String token) {
         Claims claims = extractAllClaims(token);
         return claims.get("employeeId", String.class);
+    }
+    public List<String> extractRoles(String token) {
+        Claims claims = extractAllClaims(token);
+        return claims.get("roles", List.class);
     }
 
 

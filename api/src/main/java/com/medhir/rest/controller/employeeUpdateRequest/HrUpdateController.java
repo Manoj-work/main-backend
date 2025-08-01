@@ -2,8 +2,10 @@ package com.medhir.rest.controller.employeeUpdateRequest;
 
 import com.medhir.rest.dto.employeeUpdateRequest.EmployeeUpdateRequest;
 import com.medhir.rest.dto.employeeUpdateRequest.UpdateFieldComparison;
+import com.medhir.rest.service.auth.JwtService;
 import com.medhir.rest.service.employeeUpdateRequest.EmployeeUpdateService;
 import com.medhir.rest.model.employee.EmployeeModel;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -20,11 +22,27 @@ public class HrUpdateController {
 
     @Autowired
     private EmployeeUpdateService employeeUpdateService;
+    @Autowired
+    private JwtService jwtService;
 
     @GetMapping("/company/{companyId}/update-requests")
     public ResponseEntity<List<Map<String, Object>>> getUpdateRequestsByCompanyId(
-            @PathVariable @NotBlank(message = "Company ID is required") String companyId) {
-        List<EmployeeModel> pendingRequests = employeeUpdateService.getPendingRequestsByCompanyId(companyId);
+            @PathVariable @NotBlank(message = "Company ID is required") String companyId,
+            HttpServletRequest request
+    ) {
+        String token = request.getHeader("Authorization").substring(7);
+        String currentEmployeeId = jwtService.extractEmployeeId(token);
+        List<String> roles = jwtService.extractRoles(token);
+
+        // Only exclude the current employee if they are NOT a company head
+        boolean isCompanyHead = roles.contains("COMPANY_HEAD");
+
+        List<EmployeeModel> pendingRequests;
+        if (isCompanyHead) {
+            pendingRequests = employeeUpdateService.getPendingRequestsByCompanyId(companyId);
+        } else {
+            pendingRequests = employeeUpdateService.getPendingRequestsByCompanyId(companyId, currentEmployeeId);
+        }
 
         List<Map<String, Object>> detailedRequests = pendingRequests.stream()
                 .map(employee -> {
@@ -33,12 +51,15 @@ public class HrUpdateController {
                             "employeeId", employee.getEmployeeId(),
                             "employeeName", employee.getName(),
                             "status", employee.getUpdateStatus(),
-                            "changes", changes);
+                            "changes", changes
+                    );
                 })
                 .collect(Collectors.toList());
 
         return ResponseEntity.ok(detailedRequests);
     }
+
+
 
     private List<UpdateFieldComparison> compareFields(EmployeeModel employee, EmployeeUpdateRequest updateRequest) {
         List<UpdateFieldComparison> changes = new ArrayList<>();
@@ -201,19 +222,23 @@ public class HrUpdateController {
     @PutMapping("/update-requests/{employeeId}")
     public ResponseEntity<Map<String, Object>> approveOrRejectUpdate(
             @PathVariable String employeeId,
-            @RequestParam String status) {
+            @RequestParam String status,
+            HttpServletRequest request) {
+
+        String token = request.getHeader("Authorization").substring(7);
+        String loggedInEmployeeId = jwtService.extractEmployeeId(token);
 
         if (!status.equals("Approved") && !status.equals("Rejected")) {
             return ResponseEntity.badRequest().body(Map.of("error", "Invalid status"));
         }
 
-        boolean result = employeeUpdateService.processUpdateRequest(employeeId, status);
+        boolean result = employeeUpdateService.processUpdateRequest(loggedInEmployeeId, employeeId, status, token);
 
         if (!result) {
             return ResponseEntity.badRequest().body(Map.of("error", "Request not found or already processed"));
         }
 
-        return ResponseEntity.ok(Map.of(
-                "message", "Update request processed successfully"));
+        return ResponseEntity.ok(Map.of("message", "Update request processed successfully"));
     }
+
 }

@@ -4,10 +4,12 @@ import com.medhir.Attendance.model.DepartmentModel;
 import com.medhir.Attendance.model.Employee;
 import com.medhir.Attendance.model.EmployeeAttendanceSummary;
 import com.medhir.Attendance.model.LeaveBalance;
+import com.medhir.Attendance.model.PublicHolidayModel;
 import com.medhir.Attendance.repository.DepartmentRepository;
 import com.medhir.Attendance.repository.EmployeeAttendanceSummaryRepository;
 import com.medhir.Attendance.repository.EmployeeRepository;
 import com.medhir.Attendance.repository.LeaveBalanceRepository;
+import com.medhir.Attendance.repository.PublicHolidayRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -29,7 +31,8 @@ public class EmployeeAttendanceSummaryService {
     private DepartmentRepository departmentRepository;
     @Autowired
     private EmployeeRepository employeeRepository;
-
+    @Autowired
+    private PublicHolidayRepository publicHolidayRepository;
 
 
     public void updateAttendanceSummary(String employeeId, Map<String, String> dateStatusMap) {
@@ -89,22 +92,6 @@ public class EmployeeAttendanceSummaryService {
                 }
             }
         }
-        // Add LOP from negative leave balance for the month
-        if (summary != null && summary.getEmployeeId() != null && year != null && month != null) {
-            LeaveBalance leaveBalance = leaveBalanceRepository.findByEmployeeIdAndMonthAndYear(summary.getEmployeeId(), month, Integer.parseInt(year)).orElse(null);
-            if (leaveBalance != null) {
-                double totalAvailable = leaveBalance.getTotalAvailableBalance();
-                log.info("Leave balance for empId={}, month={}, year={}: {}", summary.getEmployeeId(), month, year, totalAvailable);
-                if (totalAvailable < 0) {
-                    int negativeDays = (int)Math.ceil(Math.abs(totalAvailable));
-                    log.info("Adding {} to LOP count due to negative leave balance", negativeDays);
-                    counts.put("LOP", counts.getOrDefault("LOP", 0) + negativeDays);
-                }
-            } else {
-                log.info("No leave balance found for empId={}, month={}, year={}", summary.getEmployeeId(), month, year);
-            }
-        }
-        log.info("Final LOP count for empId={}, month={}, year={}: {}", summary != null ? summary.getEmployeeId() : null, month, year, counts.getOrDefault("LOP", 0));
         return counts;
     }
 
@@ -130,7 +117,9 @@ public class EmployeeAttendanceSummaryService {
         }
 
         addWeeklyOffsToDays(employee, year, month, days);
-        log.info("Days after adding weekly offs: {}", days.size());
+        addPublicHolidaysToDays(employee, year, month, days);
+        setDaysBeforeJoiningAsNA(employee, year, month, days);
+        log.info("Days after adding weekly offs and public holidays: {}", days.size());
 
         Map<String, Double> statusCounts = new HashMap<>();
         for (EmployeeAttendanceSummary.DayAttendanceMeta meta : days.values()) {
@@ -138,7 +127,6 @@ public class EmployeeAttendanceSummaryService {
                 statusCounts.put(meta.getStatusCode(), statusCounts.getOrDefault(meta.getStatusCode(), 0.0) + 1.0);
             }
         }
-        log.info("Status counts before leave balance adjustment: {}", statusCounts);
 
         int numericMonth = Integer.parseInt(month);
         LeaveBalance leaveBalance = leaveBalanceRepository.findByEmployeeIdAndNumericMonthAndYear(
@@ -148,26 +136,27 @@ public class EmployeeAttendanceSummaryService {
             double totalAvailable = leaveBalance.getTotalAvailableBalance();
             log.info("Leave balance found for employeeId={}, month={}, year={}: totalAvailable={}",
                     employeeId, month, year, totalAvailable);
-
-            if (totalAvailable < 0) {
-                double negativeDays = Math.abs(totalAvailable);
-                double currentLOP = statusCounts.getOrDefault("LOP", 0.0);
-                double newLOP = currentLOP + negativeDays;
-                statusCounts.put("LOP", newLOP);
-                log.info("Adding negative leave balance: currentLOP={}, negativeDays={}, newLOP={}",
-                        currentLOP, negativeDays, newLOP);
-            } else {
-                log.info("Leave balance is not negative: {}", totalAvailable);
-            }
         } else {
             log.info("No leave balance found for employeeId={}, numericMonth={}, year={}",
                     employeeId, numericMonth, year);
+        }
+
+        // Get public holidays for the month
+        List<PublicHolidayModel> publicHolidays = new ArrayList<>();
+        if (employee != null && employee.getCompanyId() != null) {
+            int y = Integer.parseInt(year);
+            int m = Integer.parseInt(month);
+            LocalDate firstDay = LocalDate.of(y, m, 1);
+            LocalDate lastDay = firstDay.withDayOfMonth(firstDay.lengthOfMonth());
+            publicHolidays = publicHolidayRepository.findByCompanyIdAndDateBetween(
+                    employee.getCompanyId(), firstDay, lastDay);
         }
 
         Map<String, Object> response = new HashMap<>();
         response.put("days", days);
         response.put("statusCounts", statusCounts);
         response.put("weeklyOffDays", weeklyOffDays);
+//        response.put("publicHolidays", publicHolidays);
 
         return response;
     }
@@ -194,20 +183,31 @@ public class EmployeeAttendanceSummaryService {
             }
 
             addWeeklyOffsToDays(emp, year, month, days);
+            addPublicHolidaysToDays(emp, year, month, days);
+            setDaysBeforeJoiningAsNA(emp, year, month, days);
 
+            Map<String, Object> empAttendance = new HashMap<>();
+            empAttendance.put("employeeId", emp.getEmployeeId());
+            empAttendance.put("paidDays",0);
+            empAttendance.put("days", days);
+            empAttendance.put("weeklyOffDays", weeklyOffDays);
+            allMonthly.add(empAttendance);
+        }
 
-                Map<String, Object> empAttendance = new HashMap<>();
-                empAttendance.put("employeeId", emp.getEmployeeId());
-                empAttendance.put("paidDays",0);
-                empAttendance.put("days", days);
-                empAttendance.put("weeklyOffDays", weeklyOffDays);
-                allMonthly.add(empAttendance);
-
-
+        // Get public holidays for the company
+        List<PublicHolidayModel> publicHolidays = new ArrayList<>();
+        if (!employees.isEmpty() && employees.get(0).getCompanyId() != null) {
+            int y = Integer.parseInt(year);
+            int m = Integer.parseInt(month);
+            LocalDate firstDay = LocalDate.of(y, m, 1);
+            LocalDate lastDay = firstDay.withDayOfMonth(firstDay.lengthOfMonth());
+            publicHolidays = publicHolidayRepository.findByCompanyIdAndDateBetween(
+                    employees.get(0).getCompanyId(), firstDay, lastDay);
         }
 
         Map<String, Object> response = new HashMap<>();
         response.put("monthlyAttendance", allMonthly);
+//        response.put("publicHolidays", publicHolidays);
         return response;
     }
 
@@ -240,9 +240,10 @@ public class EmployeeAttendanceSummaryService {
             }
 
             addWeeklyOffsToDays(emp, year, month, days);
+            addPublicHolidaysToDays(emp, year, month, days);
+            setDaysBeforeJoiningAsNA(emp, year, month, days);
 
-
-                Map<String, Object> empAttendance = new HashMap<>();
+            Map<String, Object> empAttendance = new HashMap<>();
                 empAttendance.put("employeeId", empId);
                 empAttendance.put("days", days);
                 empAttendance.put("weeklyOffDays", weeklyOffDays);
@@ -250,8 +251,20 @@ public class EmployeeAttendanceSummaryService {
 
         }
 
+        // Get public holidays for the manager's company
+        List<PublicHolidayModel> publicHolidays = new ArrayList<>();
+        if (manager != null && manager.getCompanyId() != null) {
+            int y = Integer.parseInt(year);
+            int m = Integer.parseInt(month);
+            LocalDate firstDay = LocalDate.of(y, m, 1);
+            LocalDate lastDay = firstDay.withDayOfMonth(firstDay.lengthOfMonth());
+            publicHolidays = publicHolidayRepository.findByCompanyIdAndDateBetween(
+                    manager.getCompanyId(), firstDay, lastDay);
+        }
+
         Map<String, Object> response = new HashMap<>();
         response.put("monthlyAttendance", allMonthly);
+//        response.put("publicHolidays", publicHolidays);
         return response;
     }
 
@@ -282,4 +295,42 @@ public class EmployeeAttendanceSummaryService {
         }
     }
 
+    private void addPublicHolidaysToDays(Employee employee, String year, String month, Map<String, EmployeeAttendanceSummary.DayAttendanceMeta> days) {
+        if (employee == null || employee.getCompanyId() == null) return;
+        
+        int y = Integer.parseInt(year);
+        int m = Integer.parseInt(month);
+        LocalDate firstDay = LocalDate.of(y, m, 1);
+        LocalDate lastDay = firstDay.withDayOfMonth(firstDay.lengthOfMonth());
+        
+        List<PublicHolidayModel> publicHolidays = publicHolidayRepository.findByCompanyIdAndDateBetween(
+                employee.getCompanyId(), firstDay, lastDay);
+        
+        for (PublicHolidayModel holiday : publicHolidays) {
+            LocalDate holidayDate = holiday.getDate();
+            if (holidayDate.getYear() == y && holidayDate.getMonthValue() == m) {
+                String dayStr = String.valueOf(holidayDate.getDayOfMonth());
+                if (!days.containsKey(dayStr) || days.get(dayStr) == null || days.get(dayStr).getStatusCode() == null) {
+                    days.put(dayStr, new EmployeeAttendanceSummary.DayAttendanceMeta("H"));
+                    log.info("Added public holiday '{}' on day {} for employee {}", 
+                            holiday.getHolidayName(), dayStr, employee.getEmployeeId());
+                }
+            }
+        }
+    }
+
+    private void setDaysBeforeJoiningAsNA(Employee employee, String year, String month, Map<String, EmployeeAttendanceSummary.DayAttendanceMeta> days) {
+        if (employee == null || employee.getJoiningDate() == null) return;
+        int y = Integer.parseInt(year);
+        int m = Integer.parseInt(month);
+        LocalDate firstDay = LocalDate.of(y, m, 1);
+        int lengthOfMonth = firstDay.lengthOfMonth();
+        for (int d = 1; d <= lengthOfMonth; d++) {
+            LocalDate date = LocalDate.of(y, m, d);
+            if (date.isBefore(employee.getJoiningDate())) {
+                String dayStr = String.valueOf(d);
+                days.put(dayStr, new EmployeeAttendanceSummary.DayAttendanceMeta("NA"));
+            }
+        }
+    }
 } 

@@ -4,7 +4,9 @@ import com.medhir.rest.exception.ResourceNotFoundException;
 import com.medhir.rest.dto.leave.LeaveWithEmployeeDetails;
 import com.medhir.rest.dto.leave.UpdateLeaveStatusRequest;
 import com.medhir.rest.model.leave.LeaveModel;
+import com.medhir.rest.service.auth.JwtService;
 import com.medhir.rest.service.leave.LeaveApplicationService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +21,8 @@ public class LeaveApplicationController {
 
     @Autowired
     private LeaveApplicationService leaveApplicationService;
+    @Autowired
+    private JwtService jwtService;
 
     @PostMapping("/apply")
     public ResponseEntity<?> applyLeave(@Valid @RequestBody LeaveModel request) {
@@ -64,12 +68,22 @@ public class LeaveApplicationController {
     }
 
     @GetMapping("/status/{companyId}/{status}")
-    public ResponseEntity<?> getLeavesByStatus(@PathVariable String companyId, @PathVariable String status) {
+    public ResponseEntity<?> getLeavesByStatus(
+            @PathVariable String companyId,
+            @PathVariable String status,
+            HttpServletRequest request
+    ) {
         try {
-            List<LeaveWithEmployeeDetails> leaves = leaveApplicationService.getLeavesByStatus(companyId, status);
+            String token = request.getHeader("Authorization").substring(7); // remove "Bearer "
+            String employeeId = jwtService.extractEmployeeId(token);
+            List<String> roles = jwtService.extractRoles(token);
+
+            List<LeaveWithEmployeeDetails> leaves = leaveApplicationService.getLeavesByStatus(companyId, status, employeeId, roles);
+
             return ResponseEntity.ok(Map.of(
                     "count", leaves.size(),
-                    "leaves", leaves));
+                    "leaves", leaves
+            ));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }

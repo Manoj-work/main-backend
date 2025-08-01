@@ -14,4 +14,5 @@ public class LeadProjectCustomerResponseDTO {
     private String projectName;
     private String customerId;
     private String customerName;
+    private String address;
 }

@@ -69,6 +69,7 @@ public class CompanyOrchestratorService {
                 department = new DepartmentModel();
                 department.setCompanyId(company.getCompanyId());
                 department.setName("Company");
+                department.setWeeklyHolidays(List.of("Sunday"));
 
                 List<SimpleModule> allModules = masterModulesLoader.getConfig().getModules().stream()
                         .map(m -> new SimpleModule(m.getModuleId(), m.getModuleName()))

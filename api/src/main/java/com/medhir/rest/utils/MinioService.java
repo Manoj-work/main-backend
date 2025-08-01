@@ -55,8 +55,6 @@ public class MinioService {
         String cleanedFileName = file.getOriginalFilename().trim().replaceAll("\\s+", "_");
         String filePath = employeeId + "/" + uniqueId + "_" + cleanedFileName;
 
-
-
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
 
@@ -103,8 +101,6 @@ public class MinioService {
     public String uploadAssetInvoice(MultipartFile file, String vendorId) {
         return uploadFile(assetBucketName, file, vendorId);
     }
-
-
 
     public void streamImageFromMinio(String bucket, String objectName, HttpServletResponse response) throws IOException {
         String minioUrl = minioserviceUrl + "/minio/" + bucket + "/" + objectName;

@@ -95,7 +95,7 @@ public class AttendanceService {
         EmployeeAttendanceSummary.MonthAttendance monthData = months.computeIfAbsent(month, m -> new EmployeeAttendanceSummary.MonthAttendance(new HashMap<>()));
 
         Map<String, EmployeeAttendanceSummary.DayAttendanceMeta> days = monthData.getDays();
-        days.put(day, new EmployeeAttendanceSummary.DayAttendanceMeta("Present"));
+        days.put(day, new EmployeeAttendanceSummary.DayAttendanceMeta("P"));
 
         summaryRepo.save(summary);
     }
@@ -592,7 +592,7 @@ public class AttendanceService {
     }
 
     private void recordDailyAttendance(String employeeId, String name, String checkinImgUrl, long checkinEpoch, long todayEpoch) {
-        // ✅ Mark backdated absents on first-time check-in
+        // Mark backdated absents on first-time check-in
         markPastDaysAbsentIfFirstCheckin(employeeId);
 
         DailyAttendance daily = dailyRepo.findByEmployeeIdAndDateEpoch(employeeId, todayEpoch)
@@ -611,7 +611,6 @@ public class AttendanceService {
 
         updateSummaryOnCheckIn(employeeId, todayDate);
     }
-
 
     public List<RegisteredUser> getRegisteredUsers() {
         return registeredUserRepository.findAll();

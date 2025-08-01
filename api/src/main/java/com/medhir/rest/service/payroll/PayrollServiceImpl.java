@@ -287,44 +287,125 @@ public class PayrollServiceImpl implements PayrollService {
         // Calculate net pay including reimbursements
         double netPay = calculationResult.getNetPay() + fuelReimbursementThisMonth + phoneReimbursementThisMonth;
 
+        // Round off all values to integers
+        int roundedPaidDays = (int) Math.round(paidDaysResult.getPaidDays());
+        int roundedMonthlyCTC = (int) Math.round(monthlyCTC);
+        int roundedBasicPerMonth = (int) Math.round(calculationResult.getBasicPerMonth());
+        int roundedHraPerMonth = (int) Math.round(calculationResult.getHraPerMonth());
+        int roundedEmployerPFPerMonth = (int) Math.round(calculationResult.getEmployerPFPerMonth());
+        int roundedEmployeePFPerMonth = (int) Math.round(calculationResult.getEmployeePFPerMonth());
+        int roundedOtherAllowancesPerMonth = (int) Math.round(calculationResult.getOtherAllowancesPerMonth());
+        int roundedBasicThisMonth = (int) Math.round(calculationResult.getBasicThisMonth());
+        int roundedHraThisMonth = (int) Math.round(calculationResult.getHraThisMonth());
+        int roundedEmployerPFThisMonth = (int) Math.round(calculationResult.getEmployerPFThisMonth());
+        int roundedEmployeePFThisMonth = (int) Math.round(calculationResult.getEmployeePFThisMonth());
+        int roundedOtherAllowancesThisMonth = (int) Math.round(calculationResult.getOtherAllowancesThisMonth());
+        int roundedThisMonthSalary = (int) Math.round(calculationResult.getThisMonthSalary());
+        int roundedPhoneReimbursement = (int) Math.round(phoneReimbursementThisMonth);
+        int roundedFuelReimbursement = (int) Math.round(fuelReimbursementThisMonth);
+        int roundedProfessionalTax = (int) Math.round(calculationResult.getProfessionalTax());
+        int roundedNetPay = (int) Math.round(netPay);
+
+//        // Validate payroll calculation
+//        boolean isValidCalculation = validatePayrollCalculation(
+//            roundedMonthlyCTC, roundedBasicPerMonth, roundedHraPerMonth,
+//            roundedEmployerPFPerMonth, roundedEmployeePFPerMonth, roundedOtherAllowancesPerMonth,
+//            roundedThisMonthSalary, roundedPhoneReimbursement, roundedFuelReimbursement,
+//            roundedProfessionalTax, roundedNetPay, roundedPaidDays, daysInMonth
+//        );
+//
+//        if (!isValidCalculation) {
+//            log.error("Employee: {}, Payroll calculation validation failed", employeeId);
+//            return null;
+//        }
+
+        log.info("Employee: {}, Payroll calculation completed successfully. Net Pay: {}", employeeId, roundedNetPay);
+
         return PayrollModel.builder()
                 .id("payroll_" + employeeId + "_" + month + "_" + year)
                 .companyId(employee.getCompanyId())
                 .employeeId(employeeId)
                 .year(year)
                 .month(month)
-                .paidDays(paidDaysResult.getPaidDays())
-                .monthlyCTC(monthlyCTC)
+                .paidDays(roundedPaidDays)
+                .monthlyCTC(roundedMonthlyCTC)
                 
                 // Per month amounts
-                .basicPerMonth(calculationResult.getBasicPerMonth())
-                .hraPerMonth(calculationResult.getHraPerMonth())
-                .employerPFPerMonth(calculationResult.getEmployerPFPerMonth())
-                .employeePFPerMonth(calculationResult.getEmployeePFPerMonth())
-                .otherAllowancesPerMonth(calculationResult.getOtherAllowancesPerMonth())
+                .basicPerMonth(roundedBasicPerMonth)
+                .hraPerMonth(roundedHraPerMonth)
+                .employerPFPerMonth(roundedEmployerPFPerMonth)
+                .employeePFPerMonth(roundedEmployeePFPerMonth)
+                .otherAllowancesPerMonth(roundedOtherAllowancesPerMonth)
                 
                 // This month amounts (pro-rated)
-                .basicThisMonth(calculationResult.getBasicThisMonth())
-                .hraThisMonth(calculationResult.getHraThisMonth())
-                .employerPFThisMonth(calculationResult.getEmployerPFThisMonth())
-                .employeePFThisMonth(calculationResult.getEmployeePFThisMonth())
-                .otherAllowancesThisMonth(calculationResult.getOtherAllowancesThisMonth())
-                .thisMonthSalary(calculationResult.getThisMonthSalary())
+                .basicThisMonth(roundedBasicThisMonth)
+                .hraThisMonth(roundedHraThisMonth)
+                .employerPFThisMonth(roundedEmployerPFThisMonth)
+                .employeePFThisMonth(roundedEmployeePFThisMonth)
+                .otherAllowancesThisMonth(roundedOtherAllowancesThisMonth)
+                .thisMonthSalary(roundedThisMonthSalary)
                 
                 // Reimbursements (pro-rated)
-                .phoneReimbursement(phoneReimbursementThisMonth)
-                .fuelReimbursement(fuelReimbursementThisMonth)
-                .arrears(0.0) // TODO: Fetch from arrears records
+                .phoneReimbursement(roundedPhoneReimbursement)
+                .fuelReimbursement(roundedFuelReimbursement)
+                .arrears(0) // TODO: Fetch from arrears records
                 
                 // Deductions
-                .professionalTax(calculationResult.getProfessionalTax())
-                .employerPFDeduction(calculationResult.getEmployerPFThisMonth())
-                .employeePFDeduction(calculationResult.getEmployeePFThisMonth())
-                .advanceAdjusted(0.0) // TODO: Fetch from advance records
-                .otherDeductions(0.0) // TODO: Fetch from other deduction records
+                .professionalTax(roundedProfessionalTax)
+                .employerPFDeduction(roundedEmployerPFThisMonth)
+                .employeePFDeduction(roundedEmployeePFThisMonth)
+                .advanceAdjusted(0) // TODO: Fetch from advance records
+                .otherDeductions(0) // TODO: Fetch from other deduction records
                 
-                .netPay(netPay)
+                .netPay(roundedNetPay)
                 .build();
+    }
+
+    /**
+     * Validate payroll calculation to ensure all components add up correctly
+     */
+    private boolean validatePayrollCalculation(
+            int monthlyCTC, int basicPerMonth, int hraPerMonth, 
+            int employerPFPerMonth, int employeePFPerMonth, int otherAllowancesPerMonth,
+            int thisMonthSalary, int phoneReimbursement, int fuelReimbursement,
+            int professionalTax, int netPay, int paidDays, int daysInMonth) {
+        
+        // Validate monthly components add up to monthly CTC
+        int calculatedMonthlyCTC = basicPerMonth + hraPerMonth + employerPFPerMonth + employeePFPerMonth + otherAllowancesPerMonth;
+        boolean monthlyComponentsValid = Math.abs(calculatedMonthlyCTC - monthlyCTC) <= 1; // Allow 1 rupee difference due to rounding
+        
+        // Validate this month salary calculation
+        int expectedThisMonthSalary = (monthlyCTC * paidDays) / daysInMonth;
+        boolean thisMonthSalaryValid = Math.abs(expectedThisMonthSalary - thisMonthSalary) <= 1;
+        
+        // Calculate pro-rated basic for PF calculations
+        int basicThisMonth = (basicPerMonth * paidDays) / daysInMonth;
+        
+        // Calculate PF using the same logic as calculateSalaryComponents (percentage-based with capping)
+        int employeePFThisMonth = (basicThisMonth * 12) / 100; // 12% of basic
+        int employerPFThisMonth = (basicThisMonth * 12) / 100; // 12% of basic
+        
+        // Apply PF capping (1800)
+        if (employeePFThisMonth > 1800) {
+            employeePFThisMonth = 1800;
+        }
+        if (employerPFThisMonth > 1800) {
+            employerPFThisMonth = 1800;
+        }
+        
+        // Validate net pay calculation
+        int expectedNetPay = thisMonthSalary - employeePFThisMonth - employerPFThisMonth - professionalTax + phoneReimbursement + fuelReimbursement;
+        boolean netPayValid = Math.abs(expectedNetPay - netPay) <= 1;
+        
+        // Log validation results
+        log.info("Payroll validation - Monthly CTC: expected={}, calculated={}, valid={}", 
+                monthlyCTC, calculatedMonthlyCTC, monthlyComponentsValid);
+        log.info("Payroll validation - This Month Salary: expected={}, calculated={}, valid={}", 
+                expectedThisMonthSalary, thisMonthSalary, thisMonthSalaryValid);
+        log.info("Payroll validation - Net Pay: expected={}, calculated={}, valid={}", 
+                expectedNetPay, netPay, netPayValid);
+        
+        return monthlyComponentsValid && thisMonthSalaryValid && netPayValid;
     }
 
     /**
@@ -569,7 +650,7 @@ public class PayrollServiceImpl implements PayrollService {
         }
         
         // Calculate other allowances
-        double otherAllowancesPerMonth = monthlyCTC - (basicPerMonth + employeePFPerMonth + employerPFPerMonth);
+        double otherAllowancesPerMonth = monthlyCTC - (basicPerMonth + hraPerMonth + employeePFPerMonth + employerPFPerMonth);
         double otherAllowancesThisMonth = thisMonthSalary -(basicThisMonth + hraThisMonth+ employeePFThisMonth + employerPFThisMonth);
         
         // Calculate professional tax using company settings

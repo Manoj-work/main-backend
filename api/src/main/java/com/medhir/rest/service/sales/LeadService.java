@@ -153,14 +153,17 @@ public class LeadService {
         }
         lead.setProjectName(generatedId.generateId("PROJ-", LeadModel.class, "projectName"));
 
-        Customer customer = Customer.builder()
-                .customerId(lead.getCustomerId())
-                .customerName(lead.getName())
-                .email(lead.getEmail())
-                .contactNumber(lead.getContactNumber())
-                .build();
-
-        customerRepository.save(customer);
+// Check if customer already exists
+        boolean customerExists = customerRepository.existsByCustomerId(lead.getCustomerId());
+        if (!customerExists) {
+            Customer customer = Customer.builder()
+                    .customerId(lead.getCustomerId())
+                    .customerName(lead.getName())
+                    .email(lead.getEmail())
+                    .contactNumber(lead.getContactNumber())
+                    .build();
+            customerRepository.save(customer);
+        }
 
         setDefaultStageIdIfMissing(lead);
         validateStageId(lead.getStageId());

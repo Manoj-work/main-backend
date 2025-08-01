@@ -27,8 +27,7 @@ import java.util.List;
 @EnableWebSecurity
 public class SecurityConfig {
 
-
-    @Value("${frontend.testUrl}")
+    @Value("${frontend.testUrl:}")
     private String backendTesUrl;
 
 

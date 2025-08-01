@@ -34,7 +34,10 @@ public class ReceiptResponse {
 
     private String paymentTransactionId;
 
+
     private List<LinkedInvoice> linkedInvoices;
+//    private List<String> attachmentUrls;
+    private String receiptFileUrl;
 
     @Data
     @AllArgsConstructor

@@ -14,18 +14,19 @@ import com.medhir.rest.repository.accountantModule.InvoiceRepository;
 import com.medhir.rest.repository.accountantModule.ReceiptRepository;
 import com.medhir.rest.model.sales.LeadModel;
 import com.medhir.rest.repository.sales.LeadRepository;
+import com.medhir.rest.utils.MinioService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ReceiptService {
@@ -38,9 +39,13 @@ public class ReceiptService {
     @Autowired
     private LeadRepository leadRepository;
 
-    @Transactional
-    public Receipt createReceipt(ReceiptCreateDTO dto) {
+    @Autowired
+    private MinioService minioService;
 
+    @Transactional
+    public Receipt createReceipt(ReceiptCreateDTO dto,MultipartFile attachment) {
+
+        log.info("Received create receipt req : {}" ,dto);
         if (receiptRepository.findByReceiptNumber(dto.getReceiptNumber()).isPresent()) {
             throw new DuplicateResourceException("Receipt number already exists: " + dto.getReceiptNumber());
         }
@@ -51,6 +56,16 @@ public class ReceiptService {
 
 
         Receipt receipt = receiptMapper.toReceipt(dto);
+log.info("mapped to dto");
+        if (attachment != null && !attachment.isEmpty()) {
+            String url = minioService.uploadReceiptAttachment(attachment, dto.getReceiptNumber());
+//            dto.setReceiptFileUrl(Collections.singletonList(url));
+            receipt.setReceiptFileUrl(url);
+            dto.setReceiptFileUrl(url);
+        } else {
+//            dto.setAttachmentUrls(null);
+            dto.setReceiptFileUrl(null);
+        }
 
         BigDecimal totalAllocated = BigDecimal.ZERO;
         List<Receipt.LinkedInvoice> linkedInvoices = new ArrayList<>();
@@ -162,7 +177,9 @@ public class ReceiptService {
                 receipt.getAmountReceived().subtract(receipt.getAllocatedAmount()),
                 receipt.getPaymentMethod(),
                 receipt.getPaymentTransactionId(),
-                linkedInvoices
+                linkedInvoices,
+                receipt.getReceiptFileUrl()
+//                receipt.getAttachmentUrls()
         );
     }
 
@@ -230,7 +247,9 @@ public class ReceiptService {
                     receipt.getAmountReceived().subtract(receipt.getAllocatedAmount()),
                     receipt.getPaymentMethod(),
                     receipt.getPaymentTransactionId(),
-                    linkedInvoices
+                    linkedInvoices,
+                    receipt.getReceiptFileUrl()
+//                    receipt.getAttachmentUrls()
             );
 
         }).collect(Collectors.toList());
@@ -295,12 +314,14 @@ public class ReceiptService {
                     receipt.getAmountReceived().subtract(receipt.getAllocatedAmount()),
                     receipt.getPaymentMethod(),
                     receipt.getPaymentTransactionId(),
-                    linkedInvoices
+//
+                    linkedInvoices,
+                    receipt.getReceiptFileUrl()
+//                    receipt.getAttachmentUrls()
             );
 
         }).collect(Collectors.toList());
     }
-
 
 
 
@@ -350,7 +371,9 @@ public class ReceiptService {
                             r.getAmountReceived().subtract(allocated),
                             r.getPaymentMethod(),
                             r.getPaymentTransactionId(),
-                            List.of()
+                            List.of(),
+                            r.getReceiptFileUrl()
+//                            r.getAttachmentUrls()
                     );
                 }).toList();
 

@@ -36,7 +36,8 @@ public class ReceiptCreateDTO {
     private String paymentMethod;
     private String bankAccountId;
     private String paymentTransactionId;
-
+//    private List<String> attachmentUrls;
+    private String receiptFileUrl;
     @Builder.Default
     private List<LinkedInvoiceDTO> linkedInvoices = List.of();  // Optional at creation
 

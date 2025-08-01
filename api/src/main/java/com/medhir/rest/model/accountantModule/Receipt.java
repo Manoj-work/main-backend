@@ -34,11 +34,14 @@ public class Receipt {
     private String receiptDate;    // ISO String or LocalDate
 
     private BigDecimal amountReceived;
+    private String receiptFileUrl;
 
     private String paymentMethod;
     private String bankAccountId;
     private String paymentTransactionId;
     private BigDecimal allocatedAmount;
+
+//    private List<String>attachmentUrls;
 
     @Builder.Default
     private List<LinkedInvoice> linkedInvoices = new ArrayList<>();
@@ -57,4 +60,8 @@ public class Receipt {
         if (allocatedAmount == null) return amountReceived;
         return amountReceived.subtract(allocatedAmount);
     }
+
+//    public List<String> getAttachmentUrls() {
+//        return attachmentUrls;
+//    }
 }

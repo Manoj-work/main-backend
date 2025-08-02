@@ -122,9 +122,9 @@ log.info("mapped to dto");
             }
         }
 
-        if (totalAllocated.compareTo(dto.getAmountReceived()) > 0) {
-            throw new RuntimeException("Allocated amount exceeds total received amount!");
-        }
+//        if (totalAllocated.compareTo(dto.getAmountReceived()) > 0) {
+//            throw new RuntimeException("Allocated amount exceeds total received amount!");
+//        }
 
         receipt.setLinkedInvoices(linkedInvoices);
         receipt.setAllocatedAmount(totalAllocated);

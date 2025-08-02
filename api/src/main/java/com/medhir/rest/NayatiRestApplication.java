@@ -15,8 +15,8 @@ public class NayatiRestApplication {
         SpringApplication app = new SpringApplication(NayatiRestApplication.class);
         app.run(args);
     }
-//    @Bean
-//    MongoTransactionManager transactionManager(MongoDatabaseFactory dbFactory) {
-//        return new MongoTransactionManager(dbFactory);
-//    }
+    @Bean
+    MongoTransactionManager transactionManager(MongoDatabaseFactory dbFactory) {
+        return new MongoTransactionManager(dbFactory);
+    }
 }

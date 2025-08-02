@@ -38,94 +38,77 @@ public class CompanyOrchestratorService {
     private final MasterModulesLoader masterModulesLoader;
     private final CompanyRepository companyRepository;
 
+    @Transactional(rollbackFor = Exception.class)
+    public CompanyModel createCompanyWithHead(CreateCompanyWithHeadRequest request) {
+        var companyDto = request.getCompany();
+        var headsDto = request.getCompanyHeads();
 
-        public CompanyModel createCompanyWithHead(CreateCompanyWithHeadRequest request) {
-            var companyDto = request.getCompany();
-            var headsDto = request.getCompanyHeads();
+        List<ModulePermission> modulePermissions = mapMasterModulesToPermissions(
+                masterModulesLoader.getConfig().getModules()
+        );
 
-            List<ModulePermission> modulePermissions = mapMasterModulesToPermissions(
-                    masterModulesLoader.getConfig().getModules()
-            );
+        // Step 1: Create company
+        CompanyModel company = new CompanyModel();
+        company.setName(companyDto.getName());
+        company.setEmail(companyDto.getEmail());
+        company.setPhone(companyDto.getPhone());
+        company.setGst(companyDto.getGst());
+        company.setRegAdd(companyDto.getRegAdd());
+        company.setPrefixForEmpID(companyDto.getPrefixForEmpID());
+        company.setColorCode(companyDto.getColorCode());
+        company.setAssignedModules(modulePermissions);
+        company = companyService.createCompany(company);
+        log.info("Company created with ID: {}", company.getCompanyId());
 
-            CompanyModel company = null;
-            DepartmentModel department = null;
-            DesignationModel designation = null;
-
-            try {
-                // 1. Create company
-                company = new CompanyModel();
-                company.setName(companyDto.getName());
-                company.setEmail(companyDto.getEmail());
-                company.setPhone(companyDto.getPhone());
-                company.setGst(companyDto.getGst());
-                company.setRegAdd(companyDto.getRegAdd());
-                company.setPrefixForEmpID(companyDto.getPrefixForEmpID());
-                company.setColorCode(companyDto.getColorCode());
-                company.setAssignedModules(modulePermissions);
-                company = companyService.createCompany(company);
-                log.info("Company created with ID: {}", company.getCompanyId());
-
-                // 2. Create department
-                department = new DepartmentModel();
-                department.setCompanyId(company.getCompanyId());
-                department.setName("Company");
-                department.setWeeklyHolidays(List.of("Sunday"));
-
-                List<SimpleModule> allModules = masterModulesLoader.getConfig().getModules().stream()
+        // Step 2: Create department
+        DepartmentModel department = new DepartmentModel();
+        department.setCompanyId(company.getCompanyId());
+        department.setName("Company");
+        department.setWeeklyHolidays(List.of("Sunday"));
+        department.setAssignedModules(
+                masterModulesLoader.getConfig().getModules().stream()
                         .map(m -> new SimpleModule(m.getModuleId(), m.getModuleName()))
-                        .toList();
-                department.setAssignedModules(allModules);
-                department = departmentService.createDepartment(department);
-                log.info("Department created with ID: {}", department.getDepartmentId());
+                        .toList()
+        );
+        department = departmentService.createDepartment(department);
+        log.info("Department created with ID: {}", department.getDepartmentId());
 
-                // 3. Create designation
-                designation = new DesignationModel();
-                designation.setName("Company Head");
-                designation.setDepartment(department.getDepartmentId());
-                designation.setAdmin(true);
-                designation.setManager(true);
-                designation = designationService.createDesignation(designation);
-                log.info("Designation created with ID: {}", designation.getDesignationId());
+        // Step 3: Create designation
+        DesignationModel designation = new DesignationModel();
+        designation.setName("Company Head");
+        designation.setDepartment(department.getDepartmentId());
+        designation.setAdmin(true);
+        designation.setManager(true);
+        designation = designationService.createDesignation(designation);
+        log.info("Designation created with ID: {}", designation.getDesignationId());
 
-                // 4. Create company head employees
-                Set<String> headEmployeeIds = new HashSet<>();
-                for (CompanyHeadDetailsDTO headDto : headsDto) {
-                    try {
-                        log.info("Creating head employee: {}", headDto.getEmail());
-
-                        EmployeeModel headEmployee = employeeService.createCompanyHeadEmployee(
-                                company.getCompanyId(),
-                                department.getDepartmentId(),
-                                designation.getDesignationId(),
-                                headDto.getFirstName(),
-                                headDto.getMiddleName(),
-                                headDto.getLastName(),
-                                headDto.getEmail(),
-                                headDto.getPhone()
-                        );
-
-                        headEmployeeIds.add(headEmployee.getEmployeeId());
-                        log.info("Created employee with ID: {}", headEmployee.getEmployeeId());
-                    } catch (Exception e) {
-                        log.error("Failed to create employee: {}. Starting cleanup.", headDto.getEmail());
-                        throw e;
-                    }
-                }
-
-                // 5. Update company with head IDs
-                company.setCompanyHeadIds(headEmployeeIds);
-                CompanyModel updatedCompany = updateCompany(company.getCompanyId(), company);
-                log.info("Company updated with head IDs. Final state: {}", updatedCompany.getCompanyId());
-                return updatedCompany;
-
-            } catch (Exception e) {
-                log.error("Company creation process failed. Cleaning up. Input: {}", request);
-                rollbackCompanyCreation(company, department, designation);
-                throw e;
-            }
+        // Step 4: Create company head employees
+        Set<String> headEmployeeIds = new HashSet<>();
+        for (CompanyHeadDetailsDTO headDto : headsDto) {
+            log.info("Creating head employee: {}", headDto.getEmail());
+            EmployeeModel headEmployee = employeeService.createCompanyHeadEmployee(
+                    company.getCompanyId(),
+                    department.getDepartmentId(),
+                    designation.getDesignationId(),
+                    headDto.getFirstName(),
+                    headDto.getMiddleName(),
+                    headDto.getLastName(),
+                    headDto.getEmail(),
+                    headDto.getPhone()
+            );
+            headEmployeeIds.add(headEmployee.getEmployeeId());
+            log.info("Created employee with ID: {}", headEmployee.getEmployeeId());
         }
 
-        public CompanyModel updateCompany(String companyId, CompanyModel company) {
+        // Step 5: Update company with head IDs
+        company.setCompanyHeadIds(headEmployeeIds);
+        CompanyModel updatedCompany = updateCompany(company.getCompanyId(), company);
+        log.info("Company updated with head IDs. Final state: {}", updatedCompany.getCompanyId());
+
+        return updatedCompany;
+    }
+
+    public CompanyModel updateCompany(String companyId, CompanyModel company) {
         Optional<CompanyModel> existingCompanyOpt = companyRepository.findByCompanyId(companyId);
         if (existingCompanyOpt.isEmpty()) {
             throw new ResourceNotFoundException("Company not found with ID: " + companyId);
@@ -162,17 +145,14 @@ public class CompanyOrchestratorService {
                 .filter(id -> !oldHeadIds.contains(id))
                 .collect(Collectors.toSet());
 
-        // Remove COMPANY_HEAD role from removed heads
         for (String empId : headsToRemove) {
             employeeService.removeRoleFromEmployee(empId, "COMPANY_HEAD");
         }
 
-        // Add COMPANY_HEAD role to new heads
         for (String empId : headsToAdd) {
             employeeService.addRoleToEmployee(empId, "COMPANY_HEAD");
         }
 
-        // Update company fields
         existingCompany.setName(company.getName());
         existingCompany.setEmail(company.getEmail());
         existingCompany.setPhone(company.getPhone());
@@ -182,7 +162,6 @@ public class CompanyOrchestratorService {
         existingCompany.setColorCode(company.getColorCode());
         existingCompany.setCompanyHeadIds(newHeadIds);
 
-        // Replace assigned modules only if provided (not null)
         if (company.getAssignedModules() != null && !company.getAssignedModules().isEmpty()) {
             existingCompany.setAssignedModules(company.getAssignedModules());
         }
@@ -190,18 +169,12 @@ public class CompanyOrchestratorService {
         return companyRepository.save(existingCompany);
     }
 
-
-
     public static List<ModulePermission> mapMasterModulesToPermissions(List<MasterModulesConfig.Module> masterModules) {
         return masterModules.stream().map(module -> {
             List<FeaturePermission> featurePermissions = module.getFeatures().stream().map(feature -> {
-                List<SubFeaturePermission> subFeaturePermissions = feature.getSubFeatures().stream().map(sub -> {
-                    return new SubFeaturePermission(
-                            sub.getSubFeatureId(),
-                            sub.getSubFeatureName(),
-                            sub.getActions()
-                    );
-                }).toList();
+                List<SubFeaturePermission> subFeaturePermissions = feature.getSubFeatures().stream().map(sub ->
+                        new SubFeaturePermission(sub.getSubFeatureId(), sub.getSubFeatureName(), sub.getActions())
+                ).toList();
 
                 return new FeaturePermission(
                         feature.getFeatureId(),
@@ -217,23 +190,4 @@ public class CompanyOrchestratorService {
             );
         }).toList();
     }
-        private void rollbackCompanyCreation(CompanyModel company, DepartmentModel department, DesignationModel designation) {
-            try {
-                if (designation != null) {
-                    designationService.deleteDesignation(designation.getDesignationId());
-                    log.warn("Rolled back designation: {}", designation.getDesignationId());
-                }
-                if (department != null) {
-                    departmentService.deleteDepartment(department.getDepartmentId());
-                    log.warn("Rolled back department: {}", department.getDepartmentId());
-                }
-                if (company != null) {
-                    companyService.deleteCompany(company.getCompanyId());
-                    log.warn("Rolled back company: {}", company.getCompanyId());
-                }
-            } catch (Exception rollbackEx) {
-                log.error("Rollback failed partially. Manual cleanup may be needed.");
-            }
-        }
-
-    }
+}

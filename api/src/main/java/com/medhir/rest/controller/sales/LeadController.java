@@ -341,9 +341,16 @@ public LeadResponseDTO updateActivityWithFile(
         );
     }
 
-    @GetMapping("/kanban-cards")
-    public List<LeadService.KanbanStageGroupDTO> getKanbanLeads() {
-        return leadService.getKanbanLeadsForBoard();
+//    @GetMapping("/kanban-cards")
+//    public List<LeadService.KanbanStageGroupDTO> getKanbanLeads() {
+//        return leadService.getKanbanLeadsForBoard();
+//    }
+
+    @GetMapping("/kanban-cards/{companyId}")
+    public List<LeadService.KanbanStageGroupDTO> getKanbanLeads(
+            @PathVariable String companyId,
+            @RequestParam(value = "assignedSalesRep", required = false) String assignedSalesRep) {
+        return leadService.getKanbanLeadsForBoard(companyId, assignedSalesRep);
     }
 
 

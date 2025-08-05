@@ -13,6 +13,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class LeadResponseDTO {
+    private String companyId;
     private String leadId;
     private String name;
     private String contactNumber;

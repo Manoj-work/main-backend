@@ -40,6 +40,7 @@ public class LeadModel {
     private String designTimeline;
     private String floorPlan;
     private String project_name;
+    private String companyId;
 
 
     private String email;

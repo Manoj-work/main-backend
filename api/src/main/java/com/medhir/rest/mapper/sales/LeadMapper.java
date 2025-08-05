@@ -14,6 +14,7 @@ public class LeadMapper {
     public static LeadResponseDTO mapToResponseDTO(LeadModel lead, PipelineStageService pipelineStageService, EmployeeService employeeService) {
         LeadResponseDTO response = new LeadResponseDTO();
         response.setLeadId(lead.getLeadId());
+        response.setCompanyId(lead.getCompanyId());
         response.setName(lead.getName());
         response.setContactNumber(lead.getContactNumber());
         response.setEmail(lead.getEmail());

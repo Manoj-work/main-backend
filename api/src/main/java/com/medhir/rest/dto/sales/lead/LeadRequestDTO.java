@@ -13,6 +13,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class LeadRequestDTO {
+    private String companyId;
     private String name;
     
     @Pattern(regexp = "^[0-9]{10}$", message = "Contact number must be 10 digits")

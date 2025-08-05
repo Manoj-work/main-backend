@@ -128,6 +128,8 @@ public class LeadService {
         if (dto.getDesignTimeline() != null) lead.setDesignTimeline(dto.getDesignTimeline());
         if (dto.getFloorPlan() != null) lead.setFloorPlan(dto.getFloorPlan());
         if (dto.getProject_name() != null) lead.setProject_name(dto.getProject_name());
+        if (dto.getCompanyId() != null) lead.setCompanyId(dto.getCompanyId());
+
 
 
 
@@ -1111,6 +1113,7 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
 
     public static class KanbanLeadDTO {
         private String leadId;
+        private String companyId;
         private String name;
         private String salesRep;
         private String designer;
@@ -1120,6 +1123,8 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         // getters and setters
         public String getLeadId() { return leadId; }
         public void setLeadId(String leadId) { this.leadId = leadId; }
+        public String getCompanyId() { return companyId; }
+        public void setCompanyId(String companyId) { this.companyId = companyId; }
         public String getName() { return name; }
         public void setName(String name) { this.name = name; }
         public String getSalesRep() { return salesRep; }
@@ -1147,34 +1152,74 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         public void setLeads(List<KanbanLeadDTO> leads) { this.leads = leads; }
     }
 
-    public List<KanbanStageGroupDTO> getKanbanLeadsForBoard() {
-        List<KanbanLeadProjection> projections = leadRepository.findAllBy(KanbanLeadProjection.class);
-        // Map to DTOs, but do not include stageId in the lead object
-        List<KanbanLeadDTO> dtos = projections.stream().map(p -> {
-            KanbanLeadDTO dto = new KanbanLeadDTO();
-            dto.setLeadId(p.getLeadId());
-            dto.setName(p.getName());
-            dto.setSalesRep(p.getSalesRep());
-            dto.setDesigner(p.getDesigner());
-            dto.setPriority(p.getPriority());
-            dto.setDateOfCreation(p.getDateOfCreation());
-            dto.setBudget(p.getBudget());
-            return dto;
-        }).collect(Collectors.toList());
-        // Group by stageId
-        return projections.stream()
-            .map(KanbanLeadProjection::getStageId)
-            .distinct()
-            .map(stageId -> new KanbanStageGroupDTO(stageId,
-                dtos.stream()
-                    .filter(dto -> projections.stream()
-                        .filter(p -> p.getLeadId().equals(dto.getLeadId()))
-                        .findFirst().map(KanbanLeadProjection::getStageId).orElse(null)
-                        .equals(stageId))
-                    .collect(Collectors.toList())
-            ))
-            .collect(Collectors.toList());
+//    public List<KanbanStageGroupDTO> getKanbanLeadsForBoard() {
+//        List<KanbanLeadProjection> projections = leadRepository.findAllBy(KanbanLeadProjection.class);
+//        // Map to DTOs, but do not include stageId in the lead object
+//        List<KanbanLeadDTO> dtos = projections.stream().map(p -> {
+//            KanbanLeadDTO dto = new KanbanLeadDTO();
+//            dto.setLeadId(p.getLeadId());
+//            dto.setCompanyId(p.getCompanyId());
+//            dto.setName(p.getName());
+//            dto.setSalesRep(p.getSalesRep());
+//            dto.setDesigner(p.getDesigner());
+//            dto.setPriority(p.getPriority());
+//            dto.setDateOfCreation(p.getDateOfCreation());
+//            dto.setBudget(p.getBudget());
+//            return dto;
+//        }).collect(Collectors.toList());
+//        // Group by stageId
+//        return projections.stream()
+//            .map(KanbanLeadProjection::getStageId)
+//            .distinct()
+//            .map(stageId -> new KanbanStageGroupDTO(stageId,
+//                dtos.stream()
+//                    .filter(dto -> projections.stream()
+//                        .filter(p -> p.getLeadId().equals(dto.getLeadId()))
+//                        .findFirst().map(KanbanLeadProjection::getStageId).orElse(null)
+//                        .equals(stageId))
+//                    .collect(Collectors.toList())
+//            ))
+//            .collect(Collectors.toList());
+//    }
+public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String assignedSalesRep) {
+    // 1) Fetch projections filtered by companyId and optional assignedSalesRep
+    List<KanbanLeadProjection> projections;
+    if (assignedSalesRep != null && !assignedSalesRep.trim().isEmpty()) {
+        projections = leadRepository.findByCompanyIdAndSalesRep(companyId, assignedSalesRep, KanbanLeadProjection.class);
+    } else {
+        projections = leadRepository.findByCompanyId(companyId, KanbanLeadProjection.class);
     }
+
+    // 2) Map projections to DTO (same as you had)
+    List<KanbanLeadDTO> dtos = projections.stream().map(p -> {
+        KanbanLeadDTO dto = new KanbanLeadDTO();
+        dto.setLeadId(p.getLeadId());
+        dto.setCompanyId(p.getCompanyId());
+        dto.setName(p.getName());
+        dto.setSalesRep(p.getSalesRep());
+        dto.setDesigner(p.getDesigner());
+        dto.setPriority(p.getPriority());
+        dto.setDateOfCreation(p.getDateOfCreation());
+        dto.setBudget(p.getBudget());
+        return dto;
+    }).collect(Collectors.toList());
+
+    // 3) Build a map leadId -> stageId for quick lookup
+    Map<String, String> leadToStage = projections.stream()
+            .collect(Collectors.toMap(KanbanLeadProjection::getLeadId, KanbanLeadProjection::getStageId, (a, b) -> a));
+
+    // 4) Group DTOs by their stageId using the map
+    Map<String, List<KanbanLeadDTO>> grouped = dtos.stream()
+            .collect(Collectors.groupingBy(dto -> leadToStage.getOrDefault(dto.getLeadId(), "UNKNOWN_STAGE")));
+
+    // 5) Convert to list of KanbanStageGroupDTO (preserve some ordering if needed)
+    List<KanbanStageGroupDTO> groups = grouped.entrySet().stream()
+            .map(e -> new KanbanStageGroupDTO(e.getKey(), e.getValue()))
+            .collect(Collectors.toList());
+
+    return groups;
+}
+
 
 
 

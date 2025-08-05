@@ -2,6 +2,7 @@ package com.medhir.Attendance.service.newmodel;
 
 import com.medhir.Attendance.dto.newmodel.AttendanceStatus;
 import com.medhir.Attendance.dto.newmodel.BulkDateAttendanceRequest;
+import com.medhir.Attendance.dto.newmodel.CompanyMonthlyAttendanceResponse;
 import com.medhir.Attendance.dto.newmodel.EmployeeMonthlyAttendanceResponse;
 import com.medhir.Attendance.exception.DateWiseAttendanceException;
 import com.medhir.Attendance.model.Employee;
@@ -598,6 +599,105 @@ public class DateWiseAttendanceService {
             throw new DateWiseAttendanceException("Failed to get monthly attendance", e);
         }
     }
+
+    /**
+     * Get company monthly attendance for HR
+     */
+    public CompanyMonthlyAttendanceResponse getCompanyMonthlyAttendance(String companyId, int year, int month) {
+        try {
+            // Get all employees for the company
+            List<Employee> companyEmployees = employeeRepository.findByCompanyId(companyId);
+            
+            if (companyEmployees.isEmpty()) {
+                log.info("No employees found for company {}", companyId);
+                return new CompanyMonthlyAttendanceResponse(new ArrayList<>());
+            }
+            
+            // Get all attendance records for the month
+            List<DateWiseAttendance> monthlyAttendance = repository.findByYearAndMonth(year, month);
+            
+            // Get current date to limit the response
+            LocalDate currentDate = LocalDate.now();
+            LocalDate targetMonth = LocalDate.of(year, month, 1);
+            
+            // Only process if the month is current or past
+            if (targetMonth.isAfter(currentDate.withDayOfMonth(1))) {
+                log.info("Requested month {}-{} is in the future, returning empty response", year, month);
+                return new CompanyMonthlyAttendanceResponse(new ArrayList<>());
+            }
+            
+            // Get the last day to process (either end of month or current date)
+            int lastDayToProcess = Math.min(
+                java.time.YearMonth.of(year, month).lengthOfMonth(),
+                currentDate.getMonthValue() == month && currentDate.getYear() == year ? currentDate.getDayOfMonth() : 31
+            );
+            
+            log.info("Processing company attendance for {} employees in {}-{} up to day {}", 
+                     companyEmployees.size(), year, month, lastDayToProcess);
+            
+            List<CompanyMonthlyAttendanceResponse.EmployeeMonthlyAttendance> employeeAttendances = new ArrayList<>();
+            
+            for (Employee employee : companyEmployees) {
+                String employeeId = employee.getEmployeeId();
+                Map<String, CompanyMonthlyAttendanceResponse.DayAttendanceStatus> days = new HashMap<>();
+                int paidDays = 0;
+                
+                // Process only days that have actual attendance records for this employee
+                for (DateWiseAttendance dayAttendance : monthlyAttendance) {
+                    int day = dayAttendance.getDay();
+                    
+                    // Skip if day is beyond current date
+                    if (day > lastDayToProcess) {
+                        continue;
+                    }
+                    
+                    // Check if this employee has attendance for this day
+                    if (dayAttendance.getEmployeeAttendance() != null && 
+                        dayAttendance.getEmployeeAttendance().containsKey(employeeId)) {
+                        
+                        String dayStr = String.valueOf(day);
+                        String statusCode = determineDayStatus(dayAttendance, employeeId, year, month, day);
+                        
+                        // Create day attendance status
+                        CompanyMonthlyAttendanceResponse.DayAttendanceStatus dayStatus = 
+                            new CompanyMonthlyAttendanceResponse.DayAttendanceStatus(statusCode);
+
+                        
+                        // Add to days map only if we have actual data
+                        days.put(dayStr, dayStatus);
+                        
+                        // Count paid days (P, P/A, P/L, L)
+                        if ("P".equals(statusCode) || "P/A".equals(statusCode) || 
+                            "P/L".equals(statusCode) || "L".equals(statusCode)) {
+                            paidDays++;
+                        }
+                        
+                        log.debug("Added attendance for employee {} day {} with status {}", employeeId, day, statusCode);
+                    }
+                }
+                
+                // Create employee monthly attendance
+                CompanyMonthlyAttendanceResponse.EmployeeMonthlyAttendance employeeAttendance = 
+                    new CompanyMonthlyAttendanceResponse.EmployeeMonthlyAttendance(employeeId, paidDays, days);
+                
+                employeeAttendances.add(employeeAttendance);
+                
+                log.info("Processed employee {} with {} attendance days and {} paid days", 
+                         employeeId, days.size(), paidDays);
+            }
+            
+            log.info("Returning company attendance for {} employees in {}-{}", 
+                     employeeAttendances.size(), year, month);
+            
+            return new CompanyMonthlyAttendanceResponse(employeeAttendances);
+            
+        } catch (Exception e) {
+            log.error("Error getting company monthly attendance for company {} in {}-{}: {}", 
+                     companyId, year, month, e.getMessage());
+            throw new DateWiseAttendanceException("Failed to get company monthly attendance", e);
+        }
+    }
+
 
     /**
      * Determine the status code for a specific day

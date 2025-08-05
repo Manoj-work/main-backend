@@ -107,6 +107,25 @@ public class DateWiseAttendanceController {
     }
 
     /**
+     * Get company monthly attendance for HR
+     */
+    @GetMapping("/hr/{companyId}/{year}/{month}")
+    public ResponseEntity<?> getCompanyMonthlyAttendance(
+            @PathVariable String companyId,
+            @PathVariable int year,
+            @PathVariable int month) {
+        try {
+            CompanyMonthlyAttendanceResponse response = 
+                attendanceService.getCompanyMonthlyAttendance(companyId, year, month);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            log.error("Error fetching company monthly attendance for company {} in {}-{}: {}", 
+                     companyId, year, month, e.getMessage());
+            return ResponseEntity.internalServerError().body("Error fetching company monthly attendance data");
+        }
+    }
+
+    /**
      * Update employee check-in
      */
     @PostMapping("/checkin")
@@ -248,6 +267,5 @@ public class DateWiseAttendanceController {
             return ResponseEntity.internalServerError().body("Error updating bulk employee attendance");
         }
     }
-
 
 } 

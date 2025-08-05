@@ -6,7 +6,6 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 @Data
@@ -34,13 +33,13 @@ public class InvoiceCreateDTO {
     private List<InvoiceItemDTO> items;
 
     @NotNull(message = "Subtotal is required")
-    private BigDecimal subtotal;
+    private Float subtotal;
 
     @NotNull(message = "Total GST is required")
-    private BigDecimal totalGst;
+    private Float totalGst;
 
     @NotNull(message = "Total amount is required")
-    private BigDecimal totalAmount;
+    private Float totalAmount;
 
     @Data
     @Builder
@@ -61,12 +60,12 @@ public class InvoiceCreateDTO {
         private String uom;
 
         @DecimalMin(value = "0.0", inclusive = false, message = "Rate must be greater than 0")
-        private BigDecimal rate;
+        private Float rate;
 
         @DecimalMin(value = "0.0", message = "GST % cannot be negative")
-        private BigDecimal gstPercentage;
+        private Float gstPercentage;
 
-        private BigDecimal total; // line total provided by frontend
+        private Float total; // line total provided by frontend
     }
 
     private List<LinkedReceiptDTO> linkedReceipts;
@@ -77,7 +76,7 @@ public class InvoiceCreateDTO {
     @NoArgsConstructor
     public static class LinkedReceiptDTO {
         private String receiptNumber;
-        private BigDecimal amountAllocated;
+        private Float amountAllocated;
     }
 
 }

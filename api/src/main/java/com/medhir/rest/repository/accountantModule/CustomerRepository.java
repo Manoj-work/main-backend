@@ -11,5 +11,10 @@ public interface CustomerRepository extends MongoRepository<Customer, String> {
     Optional<Customer> findByCustomerId(String customerId);
     List<Customer> findAllByCustomerIdIn(Set<String> customerIds);
     Boolean existsByCustomerId(String customerId);
+    Boolean existsByEmail(String email);
+    List<Customer> findByLeadId(String leadId);
+    Optional<Customer> findByEmail(String email);
+    List<Customer> findByCustomerNameContainingIgnoreCase(String customerName);
+    List<Customer> findByEmailContainingIgnoreCase(String email);
 
 }

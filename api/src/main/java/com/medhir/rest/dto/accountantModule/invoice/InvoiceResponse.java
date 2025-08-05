@@ -4,7 +4,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 @Data
@@ -23,11 +22,11 @@ public class InvoiceResponse {
     private String invoiceDate;
     private String dueDate;
 
-    private BigDecimal subtotal;
-    private BigDecimal totalGst;
-    private BigDecimal totalAmount;
-    private BigDecimal amountReceived;
-    private BigDecimal amountRemaining;
+    private Float subtotal;
+    private Float totalGst;
+    private Float totalAmount;
+    private Float amountReceived;
+    private Float amountRemaining;
 
     private List<InvoiceItem> items;
 
@@ -59,9 +58,9 @@ public class InvoiceResponse {
         private String hsnOrSac;
         private int quantity;
         private String uom;
-        private BigDecimal rate;
-        private BigDecimal gstPercentage;
-        private BigDecimal total;
+        private Float rate;
+        private Float gstPercentage;
+        private Float total;
     }
     private List<LinkedReceiptInfo> linkedReceipts;
     @Data
@@ -69,6 +68,6 @@ public class InvoiceResponse {
     @NoArgsConstructor
     public static class LinkedReceiptInfo {
         private String receiptNumber;
-        private BigDecimal amountAllocated;
+        private Float amountAllocated;
     }
 }

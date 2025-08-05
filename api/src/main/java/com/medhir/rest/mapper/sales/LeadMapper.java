@@ -74,6 +74,14 @@ public class LeadMapper {
         response.setInitialQuote(lead.getInitialQuote());
         response.setProjectTimeline(lead.getProjectTimeline());
         response.setDateOfCreation(lead.getDateOfCreation());
+        response.setReferralName(lead.getReferralName());
+        response.setAlternateContactNumber(lead.getAlternateContactNumber());
+        response.setFloorPlan(lead.getFloorPlan());
+        response.setFirstMeetingDate(lead.getFirstMeetingDate());
+        response.setConsultationFee(lead.getConsultationFee());
+        response.setProject_name(lead.getProject_name());
+        response.setDesignTimeline(lead.getDesignTimeline());
+
         // Map activities
         if (lead.getActivities() != null) {
             response.setActivities(

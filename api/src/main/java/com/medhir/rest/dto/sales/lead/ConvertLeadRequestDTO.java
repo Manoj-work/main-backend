@@ -12,10 +12,10 @@ import lombok.NoArgsConstructor;
 public class ConvertLeadRequestDTO {
     
     @NotBlank(message = "Final Quotation is required")
-    private String finalQuotation;
+    private Float finalQuotation;
     
     @NotBlank(message = "Sign-up Amount is required")
-    private String signupAmount;
+    private Float signupAmount;
     
     @NotBlank(message = "Payment Date is required")
     @Pattern(regexp = "^\\d{4}-\\d{2}-\\d{2}$", message = "Payment Date must be in yyyy-MM-dd format")
@@ -28,10 +28,10 @@ public class ConvertLeadRequestDTO {
     @Pattern(regexp = "^[A-Z]{5}[0-9]{4}[A-Z]{1}$", message = "PAN Number must be in valid format (e.g., ABCDE1234F)")
     private String panNumber;
     
-    private String discount;
+    private Float discount;
     
     @NotBlank(message = "Initial Quote is required")
-    private String initialQuote;
+    private Float initialQuote;
     
     @NotBlank(message = "Project Timeline is required")
     private String projectTimeline;

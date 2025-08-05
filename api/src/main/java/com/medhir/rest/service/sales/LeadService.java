@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -120,6 +121,18 @@ public class LeadService {
         if (dto.getAssignedSalesRep() != null) lead.setAssignedSalesRep(dto.getAssignedSalesRep());
         if (dto.getAssignedDesigner() != null) lead.setAssignedDesigner(dto.getAssignedDesigner());
         if (dto.getDateOfCreation() != null) lead.setDateOfCreation(dto.getDateOfCreation());
+        if (dto.getReferralName() != null) lead.setReferralName(dto.getReferralName());
+        if (dto.getAlternateContactNumber() != null) lead.setAlternateContactNumber(dto.getAlternateContactNumber());
+        if (dto.getFirstMeetingDate() != null) lead.setFirstMeetingDate(dto.getFirstMeetingDate());
+        if (dto.getConsultationFee() != null) lead.setConsultationFee(dto.getConsultationFee());
+        if (dto.getDesignTimeline() != null) lead.setDesignTimeline(dto.getDesignTimeline());
+        if (dto.getFloorPlan() != null) lead.setFloorPlan(dto.getFloorPlan());
+        if (dto.getProject_name() != null) lead.setProject_name(dto.getProject_name());
+
+
+
+
+
     }
 
     // Helper: Set default stageId if not provided
@@ -142,28 +155,68 @@ public class LeadService {
         assignLeadFields(lead, dto);
         return lead;
     }
+    
+    /**
+     * Handle customer ID generation based on phone number
+     * - If phone number exists in customers table, use existing customer ID
+     * - If phone number is new, create new customer and generate new customer ID
+     */
+    private void handleCustomerIdGeneration(LeadModel lead) {
+        // Skip if contact number is null or empty
+        if (lead.getContactNumber() == null || lead.getContactNumber().trim().isEmpty()) {
+            return;
+        }
+        
+        // Check if customer with this phone number already exists
+        Optional<Customer> existingCustomer = customerRepository.findByContactNumber(lead.getContactNumber());
+        
+        if (existingCustomer.isPresent()) {
+            // Customer exists with this phone number - use existing customer ID
+            Customer customer = existingCustomer.get();
+            lead.setCustomerId(customer.getCustomerId());
+            
+            // Update customer information if lead has newer data
+            boolean customerUpdated = false;
+            if (lead.getName() != null && !lead.getName().trim().isEmpty() && 
+                (customer.getCustomerName() == null || customer.getCustomerName().trim().isEmpty())) {
+                customer.setCustomerName(lead.getName());
+                customerUpdated = true;
+            }
+            if (lead.getEmail() != null && !lead.getEmail().trim().isEmpty() && 
+                (customer.getEmail() == null || customer.getEmail().trim().isEmpty())) {
+                customer.setEmail(lead.getEmail());
+                customerUpdated = true;
+            }
+            
+            // Save updated customer if any changes were made
+            if (customerUpdated) {
+                customerRepository.save(customer);
+            }
+        } else {
+            // New customer - generate new customer ID and create customer record
+            String newCustomerId = "CUS-" + snowflakeIdGenerator.nextId();
+            lead.setCustomerId(newCustomerId);
+            
+            Customer newCustomer = Customer.builder()
+                    .customerId(newCustomerId)
+                    .customerName(lead.getName())
+                    .email(lead.getEmail())
+                    .contactNumber(lead.getContactNumber())
+                    .build();
+            customerRepository.save(newCustomer);
+        }
+    }
 
     //  Create a new lead
     public LeadModel createLead(LeadModel lead) {
         if (lead.getLeadId() == null || lead.getLeadId().isBlank()) {
             lead.setLeadId("LEAD-" + snowflakeIdGenerator.nextId());
         }
-        if (lead.getCustomerId() == null || lead.getCustomerId().isBlank()) {
-            lead.setCustomerId("CUS-" + snowflakeIdGenerator.nextId());
-        }
-        lead.setProjectName(generatedId.generateId("PROJ-", LeadModel.class, "projectName"));
-
-// Check if customer already exists
-        boolean customerExists = customerRepository.existsByCustomerId(lead.getCustomerId());
-        if (!customerExists) {
-            Customer customer = Customer.builder()
-                    .customerId(lead.getCustomerId())
-                    .customerName(lead.getName())
-                    .email(lead.getEmail())
-                    .contactNumber(lead.getContactNumber())
-                    .build();
-            customerRepository.save(customer);
-        }
+        
+        // Handle customer ID generation based on phone number
+        handleCustomerIdGeneration(lead);
+        
+        lead.setProjectName(generatedId.generateId("GW-", LeadModel.class, "projectName"));
 
         setDefaultStageIdIfMissing(lead);
         validateStageId(lead.getStageId());
@@ -355,13 +408,13 @@ public class LeadService {
         }
         
         // Validate conversion data
-        if (conversionData.getFinalQuotation() == null || conversionData.getFinalQuotation().trim().isEmpty()) {
+        if (conversionData.getFinalQuotation() == null || conversionData.getFinalQuotation() <=0 ) {
 
             throw new RuntimeException(" Final quotation is required for conversion");
 
         }
         
-        if (conversionData.getSignupAmount() == null || conversionData.getSignupAmount().trim().isEmpty()) {
+        if (conversionData.getSignupAmount() == null || conversionData.getSignupAmount() <=0 ) {
             throw new RuntimeException("Sign-up amount is required for conversion");
         }
         
@@ -1063,7 +1116,7 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         private String designer;
         private String priority;
         private String dateOfCreation;
-        private String budget;
+        private Float budget;
         // getters and setters
         public String getLeadId() { return leadId; }
         public void setLeadId(String leadId) { this.leadId = leadId; }
@@ -1077,8 +1130,8 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         public void setPriority(String priority) { this.priority = priority; }
         public String getDateOfCreation() { return dateOfCreation; }
         public void setDateOfCreation(String dateOfCreation) { this.dateOfCreation = dateOfCreation; }
-        public String getBudget() { return budget; }
-        public void setBudget(String budget) { this.budget = budget; }
+        public Float getBudget() { return budget; }
+        public void setBudget(Float budget) { this.budget = budget; }
     }
 
     public static class KanbanStageGroupDTO {

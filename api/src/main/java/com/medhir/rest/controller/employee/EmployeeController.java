@@ -293,15 +293,5 @@ public class EmployeeController {
         Map<String,Boolean> result = employeeService.checkEmployeeExists(email, phone);
         return ResponseEntity.ok(result);
     }
-    @GetMapping("/check-mod-hr-access/{employeeId}")
-    public ResponseEntity<Map<String, Boolean>> checkModHrAccess(
-            @PathVariable String employeeId,
-            @RequestHeader("Authorization") String authHeader) {
 
-        String token = authHeader.replace("Bearer ", "");
-
-        boolean result = employeeService.isModHrAndManagerMatch(employeeId, token);
-
-        return ResponseEntity.ok(Map.of("result", result));
-    }
 }

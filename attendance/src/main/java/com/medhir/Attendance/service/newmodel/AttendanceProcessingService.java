@@ -34,6 +34,8 @@ public class AttendanceProcessingService {
     private PublicHolidayRepository publicHolidayRepository;
     @Autowired
     private DepartmentRepository departmentRepository;
+    @Autowired
+    private AttendanceLeaveBalanceService leaveBalanceService;
 
     // These would be injected from existing repositories
     // For now, I'll create placeholder methods that you can implement
@@ -179,10 +181,10 @@ public class AttendanceProcessingService {
 
             switch (status) {
                 case ABSENT:
-                    processAbsentStatus(employeeId, year, month, employeeAttendance);
+                    processAbsentStatus(employeeId, date, employeeAttendance);
                     break;
                 case HALF_DAY:
-                    processHalfDayStatus(employeeId, year, month, employeeAttendance, currentLeaveUtilized);
+                    processHalfDayStatus(employeeId, date, employeeAttendance, currentLeaveUtilized);
                     break;
                 case PRESENT:
                     processPresentStatus(employeeId, year, month, employeeAttendance, currentLeaveUtilized);
@@ -197,50 +199,68 @@ public class AttendanceProcessingService {
     /**
      * Process absent status - check for approved leaves
      */
-    private void processAbsentStatus(String employeeId, int year, int month, 
+    private void processAbsentStatus(String employeeId, LocalDate date, 
                                    DateWiseAttendance.EmployeeAttendance employeeAttendance) {
         try {
-            // TODO: Implement with your actual leave repository
+            int year = date.getYear();
+            int month = date.getMonthValue();
+            log.info("Processing absent status for employee {} on date {}", employeeId, date);
+            
             // Check if employee has approved leave for this date
-            // LeaveModel approvedLeave = leaveRepository.findApprovedLeaveByEmployeeAndDate(employeeId, date);
+            boolean hasApprovedLeave = leaveBalanceService.hasApprovedLeave(employeeId, date);
             
-            // Placeholder implementation
-            log.info("Processing absent status for employee {} in {}-{}", employeeId, year, month);
-            
-            // For now, set leaveUtilized to 1.0 (full day)
-            employeeAttendance.setLeaveUtilized(1.0f);
-            
-            // Update leave balance
-            updateLeaveBalance(employeeId, year, month, 1.0f, true);
+            if (hasApprovedLeave) {
+                // Employee has approved leave, set leaveUtilized to 1.0 (full day)
+                employeeAttendance.setLeaveUtilized(1.0f);
+                updateLeaveBalance(employeeId, year, month, 1.0f, true);
+                log.info("Employee {} has approved leave for date {}, set leaveUtilized to 1.0", employeeId, date);
+            } else {
+                // No approved leave, set leaveUtilized to 0.0
+                employeeAttendance.setLeaveUtilized(0.0f);
+                log.info("Employee {} has no approved leave for date {}, set leaveUtilized to 0.0", employeeId, date);
+            }
             
         } catch (Exception e) {
-            log.error("Error processing absent status: {}", e.getMessage());
+            log.error("Error processing absent status for employee {}: {}", employeeId, e.getMessage());
         }
     }
 
     /**
      * Process half-day status
      */
-    private void processHalfDayStatus(String employeeId, int year, int month, 
+    private void processHalfDayStatus(String employeeId, LocalDate date, 
                                     DateWiseAttendance.EmployeeAttendance employeeAttendance, 
                                     float currentLeaveUtilized) {
         try {
-            log.info("Processing half-day status for employee {} in {}-{} with current leaveUtilized: {}", 
-                     employeeId, year, month, currentLeaveUtilized);
+            int year = date.getYear();
+            int month = date.getMonthValue();
+            log.info("Processing half-day status for employee {} on date {} with current leaveUtilized: {}", 
+                     employeeId, date, currentLeaveUtilized);
+            
+            // Check if employee has approved leave for this date
+            boolean hasApprovedLeave = leaveBalanceService.hasApprovedLeave(employeeId, date);
             
             if (currentLeaveUtilized == 0.0f) {
-                // No leave utilized yet, check for approved leave and add 0.5
-                employeeAttendance.setLeaveUtilized(0.5f);
-                updateLeaveBalance(employeeId, year, month, 0.5f, true);
+                if (hasApprovedLeave) {
+                    // Employee has approved leave, set leaveUtilized to 0.5 (half day)
+                    employeeAttendance.setLeaveUtilized(0.5f);
+                    updateLeaveBalance(employeeId, year, month, 0.5f, true);
+                    log.info("Employee {} has approved leave for date {}, set leaveUtilized to 0.5", employeeId, date);
+                } else {
+                    // No approved leave, set leaveUtilized to 0.0
+                    employeeAttendance.setLeaveUtilized(0.0f);
+                    log.info("Employee {} has no approved leave for date {}, set leaveUtilized to 0.0", employeeId, date);
+                }
             } else if (currentLeaveUtilized == 1.0f) {
                 // Full day leave was utilized, reduce by 0.5
                 employeeAttendance.setLeaveUtilized(0.5f);
                 updateLeaveBalance(employeeId, year, month, 0.5f, false);
+                log.info("Employee {} had full day leave, reduced to 0.5", employeeId);
             }
             // If currentLeaveUtilized is 0.5f, no change needed
             
         } catch (Exception e) {
-            log.error("Error processing half-day status: {}", e.getMessage());
+            log.error("Error processing half-day status for employee {}: {}", employeeId, e.getMessage());
         }
     }
 
@@ -270,29 +290,10 @@ public class AttendanceProcessingService {
      */
     private void updateLeaveBalance(String employeeId, int year, int month, float amount, boolean isAdding) {
         try {
-            // TODO: Implement with your actual leave balance repository
-            // LeaveBalance leaveBalance = leaveBalanceRepository.findByEmployeeIdAndYearAndMonth(employeeId, year, month);
-            // if (leaveBalance == null) {
-            //     leaveBalance = new LeaveBalance();
-            //     leaveBalance.setEmployeeId(employeeId);
-            //     leaveBalance.setYear(year);
-            //     leaveBalance.setMonth(month);
-            //     leaveBalance.setLeaveUtilizedInThisMonth(0.0f);
-            // }
-            
-            // if (isAdding) {
-            //     leaveBalance.setLeaveUtilizedInThisMonth(leaveBalance.getLeaveUtilizedInThisMonth() + amount);
-            // } else {
-            //     leaveBalance.setLeaveUtilizedInThisMonth(leaveBalance.getLeaveUtilizedInThisMonth() - amount);
-            // }
-            
-            // leaveBalanceRepository.save(leaveBalance);
-            
-            log.info("Updated leave balance for employee {} in {}-{}: {} {} (adding: {})", 
-                     employeeId, year, month, isAdding ? "added" : "subtracted", amount, isAdding);
-            
+            leaveBalanceService.updateLeaveBalance(employeeId, year, month, amount, isAdding);
         } catch (Exception e) {
-            log.error("Error updating leave balance: {}", e.getMessage());
+            log.error("Error updating leave balance for employee {} in {}-{}: {}", 
+                     employeeId, year, month, e.getMessage());
         }
     }
 

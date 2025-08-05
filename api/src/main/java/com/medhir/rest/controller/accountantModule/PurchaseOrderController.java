@@ -38,6 +38,17 @@ public class PurchaseOrderController {
         List<PurchaseOrderModel> orders = purchaseOrderService.getAllPurchaseOrders();
         return ResponseEntity.ok(orders);
     }
+    @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<PurchaseOrderModel> updatePurchaseOrder(
+            @PathVariable("id") String id,
+            @RequestPart("purchaseOrder") String purchaseOrderJson,
+            @RequestPart(value = "attachment", required = false) MultipartFile attachment
+    ) throws JsonProcessingException {
+        ObjectMapper mapper = new ObjectMapper();
+        PurchaseOrderModel updatedOrder = mapper.readValue(purchaseOrderJson, PurchaseOrderModel.class);
+        PurchaseOrderModel result = purchaseOrderService.updatePurchaseOrder(id, updatedOrder, attachment);
+        return ResponseEntity.ok(result);
+    }
 
     @GetMapping("/{id}")
     public ResponseEntity<PurchaseOrderModel> getPurchaseOrderById(@PathVariable String id) {

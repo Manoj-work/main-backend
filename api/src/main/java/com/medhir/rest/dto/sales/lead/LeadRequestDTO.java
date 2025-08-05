@@ -31,7 +31,7 @@ public class LeadRequestDTO {
 
 
     private String projectType;
-    private String propertyType;
+
     private String address;
     private Float area;
     private Float budget;

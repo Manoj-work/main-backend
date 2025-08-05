@@ -83,7 +83,7 @@ public class LeadService {
         if (dto.getContactNumber() != null) lead.setContactNumber(dto.getContactNumber());
         if (dto.getEmail() != null) lead.setEmail(dto.getEmail());
         if (dto.getProjectType() != null) lead.setProjectType(dto.getProjectType());
-        if (dto.getPropertyType() != null) lead.setPropertyType(dto.getPropertyType());
+
         if (dto.getAddress() != null) lead.setAddress(dto.getAddress());
         if (dto.getArea() != null) lead.setArea(dto.getArea());
         if (dto.getBudget() != null) lead.setBudget(dto.getBudget());
@@ -257,9 +257,13 @@ public class LeadService {
     }
 
     // Overload: Update lead from DTO
-    public LeadModel updateLead(String id, LeadRequestDTO dto) {
-        LeadModel existingLead = getLeadByLeadId(id);
+    public LeadModel updateLead(String leadId, LeadRequestDTO dto,MultipartFile floorPlanFile) {
+        LeadModel existingLead = getLeadByLeadId(leadId);
         assignLeadFields(existingLead, dto);
+        if (floorPlanFile != null && !floorPlanFile.isEmpty()) {
+            String floorPlanFileUrl = minioService.uploadDocumentsImg(floorPlanFile, leadId);
+            existingLead.setFloorPlan(floorPlanFileUrl);
+        }
         if (existingLead.getStageId() != null && !existingLead.getStageId().trim().isEmpty()) {
             validateStageId(existingLead.getStageId());
         }

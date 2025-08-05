@@ -69,10 +69,26 @@ public class LeadController {
         return LeadMapper.mapToResponseDTO(leadService.createLead(dto), pipelineStageService, employeeService);
     }
 
+
+
     @PutMapping("/{leadId}")
-    public LeadResponseDTO updateLead(@PathVariable String leadId, @Valid @RequestBody LeadRequestDTO dto) {
-        return LeadMapper.mapToResponseDTO(leadService.updateLead(leadId, dto), pipelineStageService, employeeService);
+    public LeadResponseDTO updateLeadJson(@PathVariable String leadId, @Valid @RequestBody LeadRequestDTO dto) {
+        return LeadMapper.mapToResponseDTO(leadService.updateLead(leadId, dto,null), pipelineStageService, employeeService);
     }
+@PutMapping(path = "/semi/{leadId}", consumes = {"multipart/form-data"})
+public LeadResponseDTO updateLead(
+        @PathVariable String leadId,
+        @RequestParam("leadData") String leadDataJson,
+        @RequestParam(value = "floorPlanFile", required = false) MultipartFile floorPlanFile
+) throws Exception {
+    ObjectMapper objectMapper = new ObjectMapper();
+    LeadRequestDTO leadData = objectMapper.readValue(leadDataJson, LeadRequestDTO.class);
+    
+    return LeadMapper.mapToResponseDTO(
+            leadService.updateLead(leadId, leadData, floorPlanFile),
+            pipelineStageService, employeeService
+    );
+}
 
     @GetMapping("/{leadId}")
     public LeadResponseDTO getLeadById(@PathVariable String leadId) {

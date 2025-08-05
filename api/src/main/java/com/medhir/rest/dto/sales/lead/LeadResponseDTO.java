@@ -19,7 +19,7 @@ public class LeadResponseDTO {
     private String contactNumber;
     private String email;
     private String projectType;
-    private String propertyType;
+
     private String address;
     private Float area;
     private String alternateContactNumber;

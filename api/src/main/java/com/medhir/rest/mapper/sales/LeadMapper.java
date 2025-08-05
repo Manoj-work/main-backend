@@ -19,7 +19,7 @@ public class LeadMapper {
         response.setContactNumber(lead.getContactNumber());
         response.setEmail(lead.getEmail());
         response.setProjectType(lead.getProjectType());
-        response.setPropertyType(lead.getPropertyType());
+
         response.setAddress(lead.getAddress());
         response.setArea(lead.getArea());
         response.setBudget(lead.getBudget());

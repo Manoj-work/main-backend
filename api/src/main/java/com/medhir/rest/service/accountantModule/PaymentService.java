@@ -112,7 +112,7 @@ public class PaymentService {
         VendorModel vendor = null;
         String vendorName = null;
         CompanyModel company = null;
-        String companyName = null;
+        String companyName= null;
         String gstin = payment.getGstin();
         if (payment.getVendorId() != null) {
             try {
@@ -120,7 +120,9 @@ public class PaymentService {
                 company = companyService.getCompanyById(payment.getCompanyId()).orElse(null);
                 if (vendor != null) {
                     vendorName = vendor.getVendorName();
-                    companyName = company.getName();
+                    if (company != null) {
+                        companyName = company.getName();
+                    }
                     gstin = vendor.getGstin();
                 }
             } catch (ResourceNotFoundException e) {

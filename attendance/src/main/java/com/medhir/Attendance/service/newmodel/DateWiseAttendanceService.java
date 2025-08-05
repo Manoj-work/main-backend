@@ -20,6 +20,9 @@ public class DateWiseAttendanceService {
 
     @Autowired
     private DateWiseAttendanceRepository repository;
+    
+    @Autowired
+    private AttendanceProcessingService processingService;
 
     /**
      * Create or update attendance for a specific date and employee
@@ -223,8 +226,10 @@ public class DateWiseAttendanceService {
                 employeeAttendance.setActivity(new ArrayList<>());
             }
             
-            // For manual updates, we don't update holiday or leaveUtilized
-            // Only add activity with the hours
+            // Process attendance (holiday and leave balance logic)
+            LocalDate date = LocalDate.of(year, month, day);
+            AttendanceStatus status = getStatusFromHours(hours);
+            processingService.processManualAttendance(employeeAttendance, employeeId, date, status, updatedBy);
             
             // Add activity with the hours
             DateWiseAttendance.Activity activity = new DateWiseAttendance.Activity();
@@ -270,7 +275,12 @@ public class DateWiseAttendanceService {
                 employeeAttendance.setActivity(new ArrayList<>());
             }
             
-            // Update attendance details (but not working hours for regularization updates)
+            // Process attendance (holiday and leave balance logic)
+            LocalDate date = LocalDate.of(year, month, day);
+            AttendanceStatus status = getStatusFromHours(hours);
+            processingService.processManualAttendance(employeeAttendance, employeeId, date, status, updatedBy);
+            
+            // Override with provided values for regularization
             employeeAttendance.setHoliday(isHoliday);
             employeeAttendance.setLeaveUtilized(leaveUtilized);
             
@@ -405,6 +415,9 @@ public class DateWiseAttendanceService {
                     employeeAttendance.setActivity(new ArrayList<>());
                 }
                 
+                // Process attendance (holiday and leave balance logic)
+                processingService.processManualAttendance(employeeAttendance, employeeId, localDate, status, updatedBy);
+                
                 // Add activity with the hours based on status
                 DateWiseAttendance.Activity activity = new DateWiseAttendance.Activity();
                 activity.setUpdatedBy(updatedBy);
@@ -463,6 +476,9 @@ public class DateWiseAttendanceService {
                     employeeAttendance.setActivity(new ArrayList<>());
                 }
                 
+                // Process attendance (holiday and leave balance logic)
+                processingService.processManualAttendance(employeeAttendance, employeeId, localDate, status, updatedBy);
+                
                 // Add activity with the hours based on status
                 DateWiseAttendance.Activity activity = new DateWiseAttendance.Activity();
                 activity.setUpdatedBy(updatedBy);
@@ -484,6 +500,19 @@ public class DateWiseAttendanceService {
         } catch (Exception e) {
             log.error("Error updating bulk employee attendance for employee {}: {}", employeeId, e.getMessage());
             throw new DateWiseAttendanceException("Failed to update bulk employee attendance", e);
+        }
+    }
+
+    /**
+     * Helper method to convert hours to attendance status
+     */
+    private AttendanceStatus getStatusFromHours(float hours) {
+        if (hours == 8.0f) {
+            return AttendanceStatus.PRESENT;
+        } else if (hours == 4.0f) {
+            return AttendanceStatus.HALF_DAY;
+        } else {
+            return AttendanceStatus.ABSENT;
         }
     }
 } 

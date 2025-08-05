@@ -147,8 +147,4 @@ public class EmployeeAttendanceSummaryController {
         return ResponseEntity.ok(response);
     }
 
-
-
-
-
 }

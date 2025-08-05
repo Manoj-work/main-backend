@@ -2,8 +2,11 @@ package com.medhir.Attendance.service.newmodel;
 
 import com.medhir.Attendance.dto.newmodel.AttendanceStatus;
 import com.medhir.Attendance.dto.newmodel.BulkDateAttendanceRequest;
+import com.medhir.Attendance.dto.newmodel.EmployeeMonthlyAttendanceResponse;
 import com.medhir.Attendance.exception.DateWiseAttendanceException;
+import com.medhir.Attendance.model.Employee;
 import com.medhir.Attendance.model.newmodel.DateWiseAttendance;
+import com.medhir.Attendance.repository.EmployeeRepository;
 import com.medhir.Attendance.repository.newmodel.DateWiseAttendanceRepository;
 import com.medhir.Attendance.util.EpochUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -23,6 +26,9 @@ public class DateWiseAttendanceService {
     
     @Autowired
     private AttendanceProcessingService processingService;
+    
+    @Autowired
+    private EmployeeRepository employeeRepository;
 
     /**
      * Create or update attendance for a specific date and employee
@@ -513,6 +519,199 @@ public class DateWiseAttendanceService {
             return AttendanceStatus.HALF_DAY;
         } else {
             return AttendanceStatus.ABSENT;
+        }
+    }
+
+    /**
+     * Get employee monthly attendance with status codes (only actual records up to current date)
+     */
+    public EmployeeMonthlyAttendanceResponse getEmployeeMonthlyAttendance(String employeeId, int year, int month) {
+        try {
+            // Get all attendance records for the month
+            List<DateWiseAttendance> monthlyAttendance = repository.findByYearAndMonth(year, month);
+            
+            Map<String, EmployeeMonthlyAttendanceResponse.DayAttendanceStatus> days = new HashMap<>();
+            Map<String, Double> statusCounts = new HashMap<>();
+            
+            // Initialize status counts
+            statusCounts.put("P", 0.0);
+            statusCounts.put("L", 0.0);
+            statusCounts.put("P/A", 0.0);
+            statusCounts.put("A", 0.0);
+            statusCounts.put("P/L", 0.0);
+            statusCounts.put("H", 0.0);
+            statusCounts.put("NA", 0.0);
+            
+            // Get current date to limit the response
+            LocalDate currentDate = LocalDate.now();
+            LocalDate targetMonth = LocalDate.of(year, month, 1);
+            
+            // Only process if the month is current or past
+            if (targetMonth.isAfter(currentDate.withDayOfMonth(1))) {
+                log.info("Requested month {}-{} is in the future, returning empty response", year, month);
+                return new EmployeeMonthlyAttendanceResponse(statusCounts, days);
+            }
+            
+            // Get the last day to process (either end of month or current date)
+            int lastDayToProcess = Math.min(
+                java.time.YearMonth.of(year, month).lengthOfMonth(),
+                currentDate.getMonthValue() == month && currentDate.getYear() == year ? currentDate.getDayOfMonth() : 31
+            );
+            
+            log.info("Processing attendance for employee {} in {}-{} up to day {}", 
+                     employeeId, year, month, lastDayToProcess);
+            
+            // Process only days that have actual attendance records
+            for (DateWiseAttendance dayAttendance : monthlyAttendance) {
+                int day = dayAttendance.getDay();
+                
+                // Skip if day is beyond current date
+                if (day > lastDayToProcess) {
+                    continue;
+                }
+                
+                // Check if this employee has attendance for this day
+                if (dayAttendance.getEmployeeAttendance() != null && 
+                    dayAttendance.getEmployeeAttendance().containsKey(employeeId)) {
+                    
+                    String dayStr = String.valueOf(day);
+                    String statusCode = determineDayStatus(dayAttendance, employeeId, year, month, day);
+                    
+                    // Add to days map only if we have actual data
+                    days.put(dayStr, new EmployeeMonthlyAttendanceResponse.DayAttendanceStatus(statusCode));
+                    
+                    // Update status counts
+                    statusCounts.put(statusCode, statusCounts.get(statusCode) + 1.0);
+                    
+                    log.info("Added attendance for day {} with status {}", day, statusCode);
+                }
+            }
+            
+            log.info("Returning attendance for {} days for employee {} in {}-{}", 
+                     days.size(), employeeId, year, month);
+            
+            return new EmployeeMonthlyAttendanceResponse(statusCounts, days);
+            
+        } catch (Exception e) {
+            log.error("Error getting monthly attendance for employee {} in {}-{}: {}", 
+                     employeeId, year, month, e.getMessage());
+            throw new DateWiseAttendanceException("Failed to get monthly attendance", e);
+        }
+    }
+
+    /**
+     * Determine the status code for a specific day
+     */
+    private String determineDayStatus(DateWiseAttendance dayAttendance, String employeeId, int year, int month, int day) {
+        try {
+            LocalDate date = LocalDate.of(year, month, day);
+            
+            // Check if it's before joining date (NA)
+            if (isBeforeJoiningDate(employeeId, date)) {
+                return "NA";
+            }
+            
+            // If no attendance record exists for this day
+            if (dayAttendance == null || dayAttendance.getEmployeeAttendance() == null || 
+                !dayAttendance.getEmployeeAttendance().containsKey(employeeId)) {
+                return "A"; // Absent
+            }
+            
+            DateWiseAttendance.EmployeeAttendance employeeAttendance = 
+                dayAttendance.getEmployeeAttendance().get(employeeId);
+            
+            // Check if it's a holiday
+            if (employeeAttendance.isHoliday()) {
+                return "H";
+            }
+            
+            // Calculate total hours from activities
+            float totalHours = calculateTotalHours(employeeAttendance);
+            float leaveUtilized = employeeAttendance.getLeaveUtilized();
+            
+            // Determine status based on hours and leave utilization
+            if (leaveUtilized == 1.0f) {
+                return "L"; // Leave utilized = 1
+            } else if (leaveUtilized == 0.5f) {
+                if (totalHours >= 4.0f && totalHours < 8.0f) {
+                    return "P/L"; // Leave utilized = 0.5 and 4 <= hours < 8
+                } else {
+                    return "P/A"; // Half day
+                }
+            } else if (leaveUtilized == 0.0f) {
+                if (totalHours >= 8.0f) {
+                    return "P"; // Present (hours >= 8)
+                } else if (totalHours >= 4.0f && totalHours < 8.0f) {
+                    return "P/A"; // Half day (4 <= hours < 8)
+                } else {
+                    return "A"; // Absent (hours < 4)
+                }
+            } else {
+                // Default case
+                if (totalHours >= 8.0f) {
+                    return "P";
+                } else if (totalHours >= 4.0f) {
+                    return "P/A";
+                } else {
+                    return "A";
+                }
+            }
+            
+        } catch (Exception e) {
+            log.error("Error determining day status for employee {} on {}-{}-{}: {}", 
+                     employeeId, year, month, day, e.getMessage());
+            return "A"; // Default to absent on error
+        }
+    }
+
+    /**
+     * Calculate total hours from the latest activity only, fallback to workingHours if no activities
+     */
+    private float calculateTotalHours(DateWiseAttendance.EmployeeAttendance employeeAttendance) {
+        // If there are activities, use the latest activity
+        if (employeeAttendance.getActivity() != null && !employeeAttendance.getActivity().isEmpty()) {
+            // Get the latest activity (last in the list)
+            DateWiseAttendance.Activity latestActivity = employeeAttendance.getActivity()
+                .get(employeeAttendance.getActivity().size() - 1);
+            
+            return latestActivity.getHours();
+        }
+        
+        // If no activities, use workingHours as fallback
+        if (employeeAttendance.getWorkingHours() > 0.0f) {
+            return employeeAttendance.getWorkingHours();
+        }
+        
+        // If neither activities nor workingHours, return 0
+        return 0.0f;
+    }
+
+    /**
+     * Check if date is before employee's joining date
+     */
+    private boolean isBeforeJoiningDate(String employeeId, LocalDate date) {
+        try {
+            Optional<Employee> employeeOpt = employeeRepository.findByEmployeeId(employeeId);
+            
+            if (employeeOpt.isPresent()) {
+                Employee employee = employeeOpt.get();
+                if (employee.getJoiningDate() != null) {
+                    boolean isBeforeJoining = date.isBefore(employee.getJoiningDate());
+                    log.info("Employee {} joining date: {}, checking date: {}, isBeforeJoining: {}", 
+                             employeeId, employee.getJoiningDate(), date, isBeforeJoining);
+                    return isBeforeJoining;
+                } else {
+                    log.info("Employee {} has no joining date set", employeeId);
+                    return false;
+                }
+            } else {
+                log.warn("Employee {} not found", employeeId);
+                return false;
+            }
+            
+        } catch (Exception e) {
+            log.error("Error checking joining date for employee {}: {}", employeeId, e.getMessage());
+            return false;
         }
     }
 } 

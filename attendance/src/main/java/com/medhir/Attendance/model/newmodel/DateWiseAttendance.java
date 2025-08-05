@@ -9,7 +9,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.util.Map;
 
-@Document(collection = "date_wise_attendance")
+@Document(collection = "daily-attendance")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

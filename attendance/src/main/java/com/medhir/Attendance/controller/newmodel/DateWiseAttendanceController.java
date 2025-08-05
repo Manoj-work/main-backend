@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 
 @RestController
-@RequestMapping("/api/v2/attendance")
+@RequestMapping("/attendance")
 @Slf4j
 public class DateWiseAttendanceController {
 
@@ -82,6 +82,25 @@ public class DateWiseAttendanceController {
             return ResponseEntity.ok(monthlyAttendance);
         } catch (Exception e) {
             log.error("Error fetching monthly attendance for employee {} in {}-{}: {}", 
+                     employeeId, year, month, e.getMessage());
+            return ResponseEntity.internalServerError().body("Error fetching monthly attendance data");
+        }
+    }
+
+    /**
+     * Get employee monthly attendance with status codes
+     */
+    @GetMapping("/employee/{employeeId}/{year}/{month}")
+    public ResponseEntity<?> getEmployeeMonthlyAttendanceWithStatus(
+            @PathVariable String employeeId,
+            @PathVariable int year,
+            @PathVariable int month) {
+        try {
+            EmployeeMonthlyAttendanceResponse response = 
+                attendanceService.getEmployeeMonthlyAttendance(employeeId, year, month);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            log.error("Error fetching monthly attendance with status for employee {} in {}-{}: {}", 
                      employeeId, year, month, e.getMessage());
             return ResponseEntity.internalServerError().body("Error fetching monthly attendance data");
         }

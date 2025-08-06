@@ -75,6 +75,15 @@ public class CompanyService {
         return companyRepository.findByCompanyId(companyId);
     }
 
+    /**
+     * Get all company IDs
+     */
+    public List<String> getAllCompanyIds() {
+        return companyRepository.findAll().stream()
+                .map(CompanyModel::getCompanyId)
+                .collect(Collectors.toList());
+    }
+
     public CompanyResponseDTO getCompanywithHeaddetailsById(String companyId) {
         CompanyModel company = companyRepository.findByCompanyId(companyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + companyId));

@@ -77,6 +77,8 @@ public class VendorService {
         existingVendor.setMobile(updatedVendor.getMobile());
         existingVendor.setEmail(updatedVendor.getEmail());
         existingVendor.setBankDetails(updatedVendor.getBankDetails());
+        existingVendor.setVendorTags(updatedVendor.getVendorTags());
+
         return vendorRepository.save(existingVendor);
     }
 

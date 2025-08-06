@@ -3,10 +3,13 @@ package com.medhir.Attendance.service.newmodel;
 import com.medhir.Attendance.dto.newmodel.AttendanceStatus;
 import com.medhir.Attendance.dto.newmodel.BulkDateAttendanceRequest;
 import com.medhir.Attendance.dto.newmodel.CompanyMonthlyAttendanceResponse;
+import com.medhir.Attendance.dto.newmodel.ManagerMonthlyAttendanceResponse;
 import com.medhir.Attendance.dto.newmodel.EmployeeMonthlyAttendanceResponse;
 import com.medhir.Attendance.exception.DateWiseAttendanceException;
+import com.medhir.Attendance.model.DepartmentModel;
 import com.medhir.Attendance.model.Employee;
 import com.medhir.Attendance.model.newmodel.DateWiseAttendance;
+import com.medhir.Attendance.repository.DepartmentRepository;
 import com.medhir.Attendance.repository.EmployeeRepository;
 import com.medhir.Attendance.repository.newmodel.DateWiseAttendanceRepository;
 import com.medhir.Attendance.util.EpochUtil;
@@ -30,6 +33,9 @@ public class DateWiseAttendanceService {
     
     @Autowired
     private EmployeeRepository employeeRepository;
+    
+    @Autowired
+    private DepartmentRepository departmentRepository;
 
     /**
      * Create or update attendance for a specific date and employee
@@ -676,9 +682,27 @@ public class DateWiseAttendanceService {
                     }
                 }
                 
+                // Get employee details for name and department
+                String employeeName = "";
+                String departmentName = "";
+                
+                Optional<Employee> employeeOpt = employeeRepository.findByEmployeeId(employeeId);
+                if (employeeOpt.isPresent()) {
+                    Employee employeeDetails = employeeOpt.get();
+                    employeeName = employeeDetails.getName() != null ? employeeDetails.getName() : "";
+                    
+                    // Get department name
+                    if (employeeDetails.getDepartment() != null) {
+                        Optional<DepartmentModel> deptOpt = departmentRepository.findByDepartmentId(employeeDetails.getDepartment());
+                        if (deptOpt.isPresent()) {
+                            departmentName = deptOpt.get().getName() != null ? deptOpt.get().getName() : "";
+                        }
+                    }
+                }
+                
                 // Create employee monthly attendance
                 CompanyMonthlyAttendanceResponse.EmployeeMonthlyAttendance employeeAttendance = 
-                    new CompanyMonthlyAttendanceResponse.EmployeeMonthlyAttendance(employeeId, paidDays, days);
+                    new CompanyMonthlyAttendanceResponse.EmployeeMonthlyAttendance(employeeId, employeeName, departmentName, paidDays, days);
                 
                 employeeAttendances.add(employeeAttendance);
                 
@@ -695,6 +719,130 @@ public class DateWiseAttendanceService {
             log.error("Error getting company monthly attendance for company {} in {}-{}: {}", 
                      companyId, year, month, e.getMessage());
             throw new DateWiseAttendanceException("Failed to get company monthly attendance", e);
+        }
+    }
+
+    /**
+     * Get manager's team monthly attendance
+     */
+    public ManagerMonthlyAttendanceResponse getManagerMonthlyAttendance(String managerId, int year, int month) {
+        try {
+            // Get manager details
+            Optional<Employee> managerOpt = employeeRepository.findByEmployeeId(managerId);
+            
+            if (managerOpt.isEmpty()) {
+                log.warn("Manager with ID {} not found", managerId);
+                return new ManagerMonthlyAttendanceResponse(new ArrayList<>());
+            }
+            
+            Employee manager = managerOpt.get();
+            List<String> teamEmployeeIds = manager.getAssignTo();
+            
+            if (teamEmployeeIds == null || teamEmployeeIds.isEmpty()) {
+                log.info("Manager {} has no team members assigned", managerId);
+                return new ManagerMonthlyAttendanceResponse(new ArrayList<>());
+            }
+            
+            log.info("Manager {} has {} team members: {}", managerId, teamEmployeeIds.size(), teamEmployeeIds);
+            
+            // Get all attendance records for the month
+            List<DateWiseAttendance> monthlyAttendance = repository.findByYearAndMonth(year, month);
+            
+            // Get current date to limit the response
+            LocalDate currentDate = LocalDate.now();
+            LocalDate targetMonth = LocalDate.of(year, month, 1);
+            
+            // Only process if the month is current or past
+            if (targetMonth.isAfter(currentDate.withDayOfMonth(1))) {
+                log.info("Requested month {}-{} is in the future, returning empty response", year, month);
+                return new ManagerMonthlyAttendanceResponse(new ArrayList<>());
+            }
+            
+            // Get the last day to process (either end of month or current date)
+            int lastDayToProcess = Math.min(
+                java.time.YearMonth.of(year, month).lengthOfMonth(),
+                currentDate.getMonthValue() == month && currentDate.getYear() == year ? currentDate.getDayOfMonth() : 31
+            );
+            
+            log.info("Processing manager attendance for {} team members in {}-{} up to day {}", 
+                     teamEmployeeIds.size(), year, month, lastDayToProcess);
+            
+            List<ManagerMonthlyAttendanceResponse.EmployeeMonthlyAttendance> employeeAttendances = new ArrayList<>();
+            
+            for (String employeeId : teamEmployeeIds) {
+                Map<String, ManagerMonthlyAttendanceResponse.DayAttendanceStatus> days = new HashMap<>();
+                int paidDays = 0;
+                
+                // Process only days that have actual attendance records for this employee
+                for (DateWiseAttendance dayAttendance : monthlyAttendance) {
+                    int day = dayAttendance.getDay();
+                    
+                    // Skip if day is beyond current date
+                    if (day > lastDayToProcess) {
+                        continue;
+                    }
+                    
+                    // Check if this employee has attendance for this day
+                    if (dayAttendance.getEmployeeAttendance() != null && 
+                        dayAttendance.getEmployeeAttendance().containsKey(employeeId)) {
+                        
+                        String dayStr = String.valueOf(day);
+                        String statusCode = determineDayStatus(dayAttendance, employeeId, year, month, day);
+                        
+                        // Create day attendance status
+                        ManagerMonthlyAttendanceResponse.DayAttendanceStatus dayStatus = 
+                            new ManagerMonthlyAttendanceResponse.DayAttendanceStatus(statusCode);
+                        
+                        // Add to days map only if we have actual data
+                        days.put(dayStr, dayStatus);
+                        
+                        // Count paid days (P, P/A, P/L, L)
+                        if ("P".equals(statusCode) || "P/A".equals(statusCode) || 
+                            "P/L".equals(statusCode) || "L".equals(statusCode)) {
+                            paidDays++;
+                        }
+                        
+                        log.debug("Added attendance for employee {} day {} with status {}", employeeId, day, statusCode);
+                    }
+                }
+                
+                // Get employee details for name and department
+                String employeeName = "";
+                String departmentName = "";
+                
+                Optional<Employee> employeeOpt = employeeRepository.findByEmployeeId(employeeId);
+                if (employeeOpt.isPresent()) {
+                    Employee employeeDetails = employeeOpt.get();
+                    employeeName = employeeDetails.getName() != null ? employeeDetails.getName() : "";
+                    
+                    // Get department name
+                    if (employeeDetails.getDepartment() != null) {
+                        Optional<DepartmentModel> deptOpt = departmentRepository.findByDepartmentId(employeeDetails.getDepartment());
+                        if (deptOpt.isPresent()) {
+                            departmentName = deptOpt.get().getName() != null ? deptOpt.get().getName() : "";
+                        }
+                    }
+                }
+                
+                // Create employee monthly attendance
+                ManagerMonthlyAttendanceResponse.EmployeeMonthlyAttendance employeeAttendance = 
+                    new ManagerMonthlyAttendanceResponse.EmployeeMonthlyAttendance(employeeId, employeeName, departmentName, paidDays, days);
+                
+                employeeAttendances.add(employeeAttendance);
+                
+                log.info("Processed team member {} with {} attendance days and {} paid days", 
+                         employeeId, days.size(), paidDays);
+            }
+            
+            log.info("Returning manager attendance for {} team members in {}-{}", 
+                     employeeAttendances.size(), year, month);
+            
+            return new ManagerMonthlyAttendanceResponse(employeeAttendances);
+            
+        } catch (Exception e) {
+            log.error("Error getting manager monthly attendance for manager {} in {}-{}: {}", 
+                     managerId, year, month, e.getMessage());
+            throw new DateWiseAttendanceException("Failed to get manager monthly attendance", e);
         }
     }
 

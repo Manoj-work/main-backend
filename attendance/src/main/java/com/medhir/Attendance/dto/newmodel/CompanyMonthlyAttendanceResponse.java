@@ -19,6 +19,8 @@ public class CompanyMonthlyAttendanceResponse {
     @AllArgsConstructor
     public static class EmployeeMonthlyAttendance {
         private String employeeId;
+        private String employeeName;
+        private String departmentName;
         private int paidDays;
         private Map<String, DayAttendanceStatus> days;
     }

@@ -126,6 +126,25 @@ public class DateWiseAttendanceController {
     }
 
     /**
+     * Get manager's team monthly attendance
+     */
+    @GetMapping("/manager/{managerId}/{year}/{month}")
+    public ResponseEntity<?> getManagerMonthlyAttendance(
+            @PathVariable String managerId,
+            @PathVariable int year,
+            @PathVariable int month) {
+        try {
+            ManagerMonthlyAttendanceResponse response = 
+                attendanceService.getManagerMonthlyAttendance(managerId, year, month);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            log.error("Error fetching manager monthly attendance for manager {} in {}-{}: {}", 
+                     managerId, year, month, e.getMessage());
+            return ResponseEntity.internalServerError().body("Error fetching manager monthly attendance data");
+        }
+    }
+
+    /**
      * Update employee check-in
      */
     @PostMapping("/checkin")

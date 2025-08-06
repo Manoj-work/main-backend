@@ -9,6 +9,8 @@ env = os.getenv("ENV", "default")
 
 if env == "qa":
     load_dotenv(".env.qa")
+elif env == "dev":
+    load_dotenv(".env.dev")
 else:
     load_dotenv(".env")  # default fallback
 

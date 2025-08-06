@@ -4,6 +4,11 @@ FROM python:3.10-slim
 # Set working directory
 WORKDIR /app
 
+COPY .env /app/.env
+COPY .env.qa /app/.env.qa
+COPY .env.dev /app/.env.dev
+# Copy environment files for different profiles
+
 # Install system dependencies including build tools and OpenCV dependencies
 RUN apt-get update && apt-get install -y \
     build-essential \
@@ -33,7 +38,7 @@ RUN mkdir -p /app/images
 
 # Expose port
 EXPOSE 8090
-ENV MONGO_URI=mongodb://medhir:medhir@192.168.0.200:27017/?directConnection=true&serverSelectionTimeoutMS=2000&appName=mongosh+2.3.8
-ENV DB_NAME=medhir
+#ENV MONGO_URI=mongodb://medhir:medhir@192.168.0.200:27017/?directConnection=true&serverSelectionTimeoutMS=2000&appName=mongosh+2.3.8
+#ENV DB_NAME=medhir
 # Run the FastAPI app
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8090"]

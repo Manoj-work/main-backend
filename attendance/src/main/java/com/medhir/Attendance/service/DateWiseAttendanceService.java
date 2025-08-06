@@ -5,6 +5,7 @@ import com.medhir.Attendance.dto.BulkDateAttendanceRequest;
 import com.medhir.Attendance.dto.CompanyMonthlyAttendanceResponse;
 import com.medhir.Attendance.dto.ManagerMonthlyAttendanceResponse;
 import com.medhir.Attendance.dto.EmployeeMonthlyAttendanceResponse;
+import com.medhir.Attendance.exception.AttendanceUpdateException;
 import com.medhir.Attendance.exception.DateWiseAttendanceException;
 import com.medhir.Attendance.model.DepartmentModel;
 import com.medhir.Attendance.model.Employee;
@@ -35,6 +36,9 @@ public class DateWiseAttendanceService {
     
     @Autowired
     private DepartmentRepository departmentRepository;
+    
+    @Autowired
+    private AttendanceUpdateValidationService validationService;
 
     /**
      * Create or update attendance for a specific date and employee
@@ -403,6 +407,9 @@ public class DateWiseAttendanceService {
             int month = localDate.getMonthValue();
             int day = localDate.getDayOfMonth();
             
+            // Validate attendance update for this date
+            validationService.validateAttendanceUpdate(updatedBy, localDate);
+            
             String id = DateWiseAttendance.generateId(year, month, day);
             
             DateWiseAttendance dateWiseAttendance = repository.findById(id)
@@ -446,6 +453,9 @@ public class DateWiseAttendanceService {
             }
             
             return repository.save(dateWiseAttendance);
+        } catch (AttendanceUpdateException e) {
+            log.error("Attendance update validation failed for date {}: {}", date, e.getMessage());
+            throw e;
         } catch (Exception e) {
             log.error("Error updating bulk date attendance for date {}: {}", date, e.getMessage());
             throw new DateWiseAttendanceException("Failed to update bulk date attendance", e);
@@ -458,6 +468,15 @@ public class DateWiseAttendanceService {
     public List<DateWiseAttendance> updateBulkEmployeeAttendance(String employeeId, Map<String, String> dateStatusMap, String updatedBy) {
         try {
             List<DateWiseAttendance> updatedAttendances = new ArrayList<>();
+            
+            // Collect all dates for validation
+            List<LocalDate> targetDates = new ArrayList<>();
+            for (String date : dateStatusMap.keySet()) {
+                targetDates.add(LocalDate.parse(date));
+            }
+            
+            // Validate attendance update for all dates
+            validationService.validateAttendanceUpdateForMultipleDates(updatedBy, targetDates);
             
             for (Map.Entry<String, String> entry : dateStatusMap.entrySet()) {
                 String date = entry.getKey();
@@ -509,6 +528,9 @@ public class DateWiseAttendanceService {
             }
             
             return updatedAttendances;
+        } catch (AttendanceUpdateException e) {
+            log.error("Attendance update validation failed for employee {}: {}", employeeId, e.getMessage());
+            throw e;
         } catch (Exception e) {
             log.error("Error updating bulk employee attendance for employee {}: {}", employeeId, e.getMessage());
             throw new DateWiseAttendanceException("Failed to update bulk employee attendance", e);

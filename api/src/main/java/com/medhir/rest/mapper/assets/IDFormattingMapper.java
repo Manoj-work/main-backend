@@ -10,14 +10,19 @@ import org.mapstruct.MappingTarget;
 public interface IDFormattingMapper {
     
     @Mapping(target = "id", ignore = true)
-    @Mapping(target = "idFormattingId", ignore = true)
+    @Mapping(target = "formattingRuleId", ignore = true)
     @Mapping(target = "currentNumber", source = "startNumber")
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "updatedAt", ignore = true)
     IDFormatting toEntity(IDFormattingDTO dto);
     
+    @Mapping(target = "idFormattingId", source = "formattingRuleId")
     IDFormattingDTO toDTO(IDFormatting entity);
     
     @Mapping(target = "id", ignore = true)
-    @Mapping(target = "idFormattingId", ignore = true)
+    @Mapping(target = "formattingRuleId", ignore = true)
     @Mapping(target = "currentNumber", ignore = true) // Don't update currentNumber when updating format
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "updatedAt", ignore = true)
     void updateEntityFromDTO(IDFormattingDTO dto, @MappingTarget IDFormatting entity);
 } 

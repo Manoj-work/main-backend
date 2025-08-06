@@ -1,6 +1,7 @@
 package com.medhir.Attendance.controller;
 
 import com.medhir.Attendance.dto.*;
+import com.medhir.Attendance.exception.AttendanceUpdateException;
 import com.medhir.Attendance.model.DateWiseAttendance;
 import com.medhir.Attendance.service.DateWiseAttendanceService;
 import com.medhir.Attendance.util.EmployeeAttendanceMapper;
@@ -262,6 +263,9 @@ public class DateWiseAttendanceController {
             DateWiseAttendance attendance = attendanceService.updateBulkDateAttendance(
                 request.getDate(), request.getEmployeeStatuses(), updatedBy);
             return ResponseEntity.ok(mapper.toResponse(attendance));
+        } catch (AttendanceUpdateException e) {
+            log.error("Attendance update forbidden: {}", e.getMessage());
+            return ResponseEntity.status(403).body(e.getMessage());
         } catch (Exception e) {
             log.error("Error updating bulk date attendance: {}", e.getMessage());
             return ResponseEntity.internalServerError().body("Error updating bulk date attendance");
@@ -284,6 +288,9 @@ public class DateWiseAttendanceController {
                     .collect(java.util.stream.Collectors.toList());
             
             return ResponseEntity.ok(responses);
+        } catch (AttendanceUpdateException e) {
+            log.error("Attendance update forbidden: {}", e.getMessage());
+            return ResponseEntity.status(403).body(e.getMessage());
         } catch (Exception e) {
             log.error("Error updating bulk employee attendance: {}", e.getMessage());
             return ResponseEntity.internalServerError().body("Error updating bulk employee attendance");

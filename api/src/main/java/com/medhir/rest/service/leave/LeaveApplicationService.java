@@ -4,6 +4,7 @@ import com.medhir.rest.dto.EmployeeWithLeaveDetailsDTO;
 import com.medhir.rest.dto.ManagerEmployeeDTO;
 import com.medhir.rest.dto.leave.LeaveWithEmployeeDetails;
 import com.medhir.rest.dto.leave.UpdateLeaveStatusRequest;
+import com.medhir.rest.exception.BadRequestException;
 import com.medhir.rest.exception.ResourceNotFoundException;
 import com.medhir.rest.model.leave.LeaveBalance;
 import com.medhir.rest.model.leave.LeaveModel;
@@ -61,8 +62,16 @@ public class LeaveApplicationService {
     @Autowired
     AttendanceService attendanceService;
 
+    @Autowired
+    private LeaveApplicationValidationService validationService;
+
 
     public LeaveModel applyLeave(LeaveModel request) {
+        // Validate leave dates
+        if (request.getLeaveDates() == null || request.getLeaveDates().isEmpty()) {
+            throw new BadRequestException("Leave dates cannot be empty");
+        }
+
         // Validate employee exists
         Optional<EmployeeWithLeaveDetailsDTO> employeeOpt = employeeService.getEmployeeById(request.getEmployeeId());
         if (employeeOpt.isEmpty()) {
@@ -73,10 +82,8 @@ public class LeaveApplicationService {
         companyService.getCompanyById(request.getCompanyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + request.getCompanyId()));
 
-        // Validate leave dates
-        if (request.getLeaveDates() == null || request.getLeaveDates().isEmpty()) {
-            throw new IllegalArgumentException("Leave dates cannot be empty");
-        }
+        // Validate leave application against freeze rules
+        validationService.validateLeaveApplication(request.getEmployeeId(), request.getLeaveDates());
 
         // Create new leave object
         LeaveModel leave = new LeaveModel();
@@ -108,6 +115,9 @@ public class LeaveApplicationService {
         if (!"Approved".equals(request.getStatus()) && !"Rejected".equals(request.getStatus())) {
             throw new IllegalArgumentException("Status must be either 'Approved' or 'Rejected'");
         }
+
+        // Validate leave status update against freeze rules
+        validationService.validateLeaveStatusUpdate(leave.getEmployeeId(), leave.getLeaveDates());
 
         leave.setStatus(request.getStatus());
         leave.setRemarks(request.getRemarks());

@@ -65,6 +65,9 @@ public class LeaveApplicationService {
     @Autowired
     private LeaveApplicationValidationService validationService;
 
+    @Autowired
+    private LeaveApprovalAttendanceService leaveApprovalAttendanceService;
+
 
     public LeaveModel applyLeave(LeaveModel request) {
         // Validate leave dates
@@ -128,6 +131,9 @@ public class LeaveApplicationService {
             } else if ("Comp-Off".equals(leave.getLeaveName())) {
                 handleCompOffApproval(leave);
             }
+            
+            // Process attendance for past dates
+            leaveApprovalAttendanceService.processLeaveApprovalForPastDates(leave);
         }
 
         return leaveRepository.save(leave);

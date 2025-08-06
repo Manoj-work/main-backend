@@ -1,24 +1,23 @@
-package com.medhir.Attendance.service.newmodel;
+package com.medhir.Attendance.service;
 
-import com.medhir.Attendance.dto.newmodel.AttendanceStatus;
-import com.medhir.Attendance.dto.newmodel.BulkDateAttendanceRequest;
-import com.medhir.Attendance.dto.newmodel.CompanyMonthlyAttendanceResponse;
-import com.medhir.Attendance.dto.newmodel.ManagerMonthlyAttendanceResponse;
-import com.medhir.Attendance.dto.newmodel.EmployeeMonthlyAttendanceResponse;
+import com.medhir.Attendance.dto.AttendanceStatus;
+import com.medhir.Attendance.dto.BulkDateAttendanceRequest;
+import com.medhir.Attendance.dto.CompanyMonthlyAttendanceResponse;
+import com.medhir.Attendance.dto.ManagerMonthlyAttendanceResponse;
+import com.medhir.Attendance.dto.EmployeeMonthlyAttendanceResponse;
 import com.medhir.Attendance.exception.DateWiseAttendanceException;
 import com.medhir.Attendance.model.DepartmentModel;
 import com.medhir.Attendance.model.Employee;
-import com.medhir.Attendance.model.newmodel.DateWiseAttendance;
+import com.medhir.Attendance.model.DateWiseAttendance;
 import com.medhir.Attendance.repository.DepartmentRepository;
 import com.medhir.Attendance.repository.EmployeeRepository;
-import com.medhir.Attendance.repository.newmodel.DateWiseAttendanceRepository;
+import com.medhir.Attendance.repository.DateWiseAttendanceRepository;
 import com.medhir.Attendance.util.EpochUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.*;
 
 @Service

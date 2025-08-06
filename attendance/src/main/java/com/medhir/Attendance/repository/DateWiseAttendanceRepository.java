@@ -1,10 +1,9 @@
-package com.medhir.Attendance.repository.newmodel;
+package com.medhir.Attendance.repository;
 
-import com.medhir.Attendance.model.newmodel.DateWiseAttendance;
+import com.medhir.Attendance.model.DateWiseAttendance;
 import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.stereotype.Repository;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 

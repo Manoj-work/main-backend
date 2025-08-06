@@ -1,8 +1,8 @@
-package com.medhir.Attendance.controller.newmodel;
+package com.medhir.Attendance.controller;
 
-import com.medhir.Attendance.dto.newmodel.*;
-import com.medhir.Attendance.model.newmodel.DateWiseAttendance;
-import com.medhir.Attendance.service.newmodel.DateWiseAttendanceService;
+import com.medhir.Attendance.dto.*;
+import com.medhir.Attendance.model.DateWiseAttendance;
+import com.medhir.Attendance.service.DateWiseAttendanceService;
 import com.medhir.Attendance.util.EmployeeAttendanceMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -118,7 +118,7 @@ public class DateWiseAttendanceController {
             @PathVariable int year,
             @PathVariable int month) {
         try {
-            CompanyMonthlyAttendanceResponse response = 
+            CompanyMonthlyAttendanceResponse response =
                 attendanceService.getCompanyMonthlyAttendance(companyId, year, month);
             return ResponseEntity.ok(response);
         } catch (Exception e) {

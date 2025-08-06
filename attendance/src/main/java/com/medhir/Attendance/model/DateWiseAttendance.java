@@ -1,4 +1,4 @@
-package com.medhir.Attendance.model.newmodel;
+package com.medhir.Attendance.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.AllArgsConstructor;

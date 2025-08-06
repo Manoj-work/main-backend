@@ -1,7 +1,7 @@
 package com.medhir.Attendance.util;
 
-import com.medhir.Attendance.dto.newmodel.EmployeeAttendanceResponse;
-import com.medhir.Attendance.model.newmodel.DateWiseAttendance;
+import com.medhir.Attendance.dto.EmployeeAttendanceResponse;
+import com.medhir.Attendance.model.DateWiseAttendance;
 
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;

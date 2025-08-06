@@ -1,6 +1,6 @@
 package com.medhir.Attendance.newmodel;
 
-import com.medhir.Attendance.model.newmodel.DateWiseAttendance;
+import com.medhir.Attendance.model.DateWiseAttendance;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 

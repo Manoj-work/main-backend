@@ -1,6 +1,6 @@
-package com.medhir.Attendance.dto.newmodel;
+package com.medhir.Attendance.dto;
 
-import com.medhir.Attendance.model.newmodel.DateWiseAttendance;
+import com.medhir.Attendance.model.DateWiseAttendance;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;

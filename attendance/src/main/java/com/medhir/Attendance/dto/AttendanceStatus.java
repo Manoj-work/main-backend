@@ -1,4 +1,4 @@
-package com.medhir.Attendance.dto.newmodel;
+package com.medhir.Attendance.dto;
 
 public enum AttendanceStatus {
     PRESENT("P", "Present", 8.0f),

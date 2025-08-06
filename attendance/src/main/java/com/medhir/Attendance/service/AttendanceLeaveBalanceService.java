@@ -1,4 +1,4 @@
-package com.medhir.Attendance.service.newmodel;
+package com.medhir.Attendance.service;
 
 import com.medhir.Attendance.model.LeaveBalance;
 import com.medhir.Attendance.model.LeaveModel;

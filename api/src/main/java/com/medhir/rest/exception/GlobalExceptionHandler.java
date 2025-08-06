@@ -228,6 +228,44 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(error, HttpStatus.FORBIDDEN);
     }
 
+    @ExceptionHandler(PayrollGenerationException.class)
+    public ResponseEntity<ApiErrorResponse> handlePayrollGenerationException(PayrollGenerationException ex, HttpServletRequest request) {
+        log.warn("Payroll generation restriction: {}", ex.getMessage());
+        ApiErrorResponse error = new ApiErrorResponse(
+                LocalDateTime.now().toString(),
+                HttpStatus.FORBIDDEN.value(),
+                "Payroll Generation Restricted",
+                ex.getMessage(),
+                null,
+                request.getRequestURI()
+        );
+        return new ResponseEntity<>(error, HttpStatus.FORBIDDEN);
+    }
+
+    @ExceptionHandler(IncompletePayrollException.class)
+    public ResponseEntity<ApiErrorResponse> handleIncompletePayrollException(IncompletePayrollException ex, HttpServletRequest request) {
+        log.warn("Incomplete payroll access attempt: {}", ex.getMessage());
+        
+        // Create validation errors map with failed employee information
+        Map<String, String> validationErrors = new HashMap<>();
+        if (ex.getFailedEmployeeIds() != null && !ex.getFailedEmployeeIds().isEmpty()) {
+            validationErrors.put("failedEmployeeIds", String.join(", ", ex.getFailedEmployeeIds()));
+        }
+        if (ex.getFailureReasons() != null && !ex.getFailureReasons().isEmpty()) {
+            validationErrors.put("failureReasons", String.join("; ", ex.getFailureReasons()));
+        }
+        
+        ApiErrorResponse error = new ApiErrorResponse(
+                LocalDateTime.now().toString(),
+                HttpStatus.CONFLICT.value(),
+                "Payroll Generation Incomplete",
+                ex.getMessage(),
+                validationErrors,
+                request.getRequestURI()
+        );
+        return new ResponseEntity<>(error, HttpStatus.CONFLICT);
+    }
+
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiErrorResponse> handleAllUncaughtException(Exception ex, HttpServletRequest request) {

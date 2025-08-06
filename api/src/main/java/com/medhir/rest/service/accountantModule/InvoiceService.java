@@ -18,7 +18,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -50,7 +49,7 @@ public class InvoiceService {
         Invoice invoice = invoiceMapper.toInvoice(dto);
 
         // Allocate linked receipts if provided
-        BigDecimal totalAllocated = BigDecimal.ZERO;
+        Float totalAllocated = 0F;
 
         if (dto.getLinkedReceipts() != null && !dto.getLinkedReceipts().isEmpty()) {
 
@@ -63,11 +62,11 @@ public class InvoiceService {
                         ));
 
                 // Calculate how much is unallocated
-                BigDecimal receiptAllocated = receipt.getAllocatedAmount() != null ? receipt.getAllocatedAmount() : BigDecimal.ZERO;
-                BigDecimal receiptAvailable = receipt.getAmountReceived().subtract(receiptAllocated);
+                Float receiptAllocated = receipt.getAllocatedAmount() != null ? receipt.getAllocatedAmount() : 0f;
+                Float receiptAvailable = receipt.getAmountReceived() - receiptAllocated;
 
                 // Check for over-allocation
-                if (linked.getAmountAllocated().compareTo(receiptAvailable) > 0) {
+                if (linked.getAmountAllocated() > receiptAvailable) {
                     throw new IllegalArgumentException(
                             "Cannot allocate " + linked.getAmountAllocated() + " from receipt "
                                     + linked.getReceiptNumber() + ". Available: " + receiptAvailable);
@@ -82,7 +81,7 @@ public class InvoiceService {
                 );
 
                 // Update Receipt's allocated amount
-                receipt.setAllocatedAmount(receiptAllocated.add(linked.getAmountAllocated()));
+                receipt.setAllocatedAmount(receiptAllocated + linked.getAmountAllocated());
 
                 receiptRepository.save(receipt);
 
@@ -94,18 +93,18 @@ public class InvoiceService {
                                 .build()
                 );
 
-                totalAllocated = totalAllocated.add(linked.getAmountAllocated());
+                totalAllocated = totalAllocated + linked.getAmountAllocated();
             }
         }
 
         // Set Invoice amountReceived, update amountRemaining, update status
         invoice.setAmountReceived(totalAllocated);
 
-        BigDecimal amountRemaining = invoice.getTotalAmount().subtract(totalAllocated);
+        Float amountRemaining = invoice.getTotalAmount() - totalAllocated;
 
-        if (amountRemaining.compareTo(BigDecimal.ZERO) <= 0) {
+        if (amountRemaining <= 0) {
             invoice.setStatus(Invoice.Status.PAID);
-        } else if (totalAllocated.compareTo(BigDecimal.ZERO) > 0) {
+        } else if (totalAllocated > 0) {
             invoice.setStatus(Invoice.Status.PARTIALLYPAID);
         } else {
             invoice.setStatus(Invoice.Status.PENDING);
@@ -139,9 +138,9 @@ public class InvoiceService {
                         item.getHsnOrSac(),
                         item.getQuantity(),
                         item.getUom(),
-                        BigDecimal.valueOf(item.getRate()),
-                        BigDecimal.valueOf(item.getGstPercentage()),
-                        BigDecimal.valueOf(item.getTotal())
+                        (float) item.getRate(),
+                        (float) item.getGstPercentage(),
+                        (float) item.getTotal()
                 ))
                 .collect(Collectors.toList());
         List<InvoiceResponse.LinkedReceiptInfo> linkedReceipts = invoice.getLinkedReceipts() != null
@@ -224,9 +223,9 @@ public class InvoiceService {
                             item.getHsnOrSac(),
                             item.getQuantity(),
                             item.getUom(),
-                            BigDecimal.valueOf(item.getRate()),
-                            BigDecimal.valueOf(item.getGstPercentage()),
-                            BigDecimal.valueOf(item.getTotal())
+                            (float) item.getRate(),
+                            (float) item.getGstPercentage(),
+                            (float) item.getTotal()
                     ))
                     .collect(Collectors.toList());
 
@@ -315,9 +314,9 @@ public class InvoiceService {
                             item.getHsnOrSac(),
                             item.getQuantity(),
                             item.getUom(),
-                            BigDecimal.valueOf(item.getRate()),
-                            BigDecimal.valueOf(item.getGstPercentage()),
-                            BigDecimal.valueOf(item.getTotal())
+                            (float) item.getRate(),
+                            (float) item.getGstPercentage(),
+                            (float) item.getTotal()
                     ))
                     .collect(Collectors.toList());
             List<InvoiceResponse.LinkedReceiptInfo> linkedReceipts = invoice.getLinkedReceipts() != null

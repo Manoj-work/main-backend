@@ -5,7 +5,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 @Data
@@ -24,11 +23,11 @@ public class ReceiptResponse {
 
     private String receiptDate;
 
-    private BigDecimal amountReceived;
+    private Float amountReceived;
 
-    private BigDecimal allocatedAmount;
+    private Float allocatedAmount;
 
-    private BigDecimal unallocatedAmount;
+    private Float unallocatedAmount;
 
     private String paymentMethod;
 
@@ -61,6 +60,6 @@ public class ReceiptResponse {
     @NoArgsConstructor
     public static class LinkedInvoice {
         private String invoiceNumber;
-        private BigDecimal amountAllocated;
+        private Float amountAllocated;
     }
 }

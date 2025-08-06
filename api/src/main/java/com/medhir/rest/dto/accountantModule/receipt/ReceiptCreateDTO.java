@@ -8,7 +8,6 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 @Data
@@ -31,7 +30,7 @@ public class ReceiptCreateDTO {
 
     @NotNull
     @DecimalMin(value = "0.0", inclusive = false)
-    private BigDecimal amountReceived;
+    private Float amountReceived;
 
     private String paymentMethod;
     private String bankAccountId;
@@ -51,6 +50,6 @@ public class ReceiptCreateDTO {
 
         @NotNull
         @DecimalMin(value = "0.0", inclusive = false)
-        private BigDecimal amountAllocated;
+        private Float amountAllocated;
     }
 }

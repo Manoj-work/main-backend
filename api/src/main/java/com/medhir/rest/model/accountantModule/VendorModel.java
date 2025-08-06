@@ -39,6 +39,7 @@ public class VendorModel {
 
     private List<String> vendorTags;
 
+    private List<String> attachmentUrls;
 
     private String gstin;
 

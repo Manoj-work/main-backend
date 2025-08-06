@@ -16,7 +16,7 @@ import java.util.List;
 @AllArgsConstructor
 @NoArgsConstructor
 @JsonInclude(JsonInclude.Include.NON_NULL)
-@Document("daily_attendance")
+@Document("checkin-checkouts")
 public class DailyAttendance {
     @Id
     @JsonIgnore

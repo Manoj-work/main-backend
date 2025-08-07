@@ -1,0 +1,39 @@
+package com.medhir.rest.dto.payroll;
+
+import lombok.Builder;
+import lombok.Data;
+
+@Data
+@Builder
+public class PayrollResponseDTO {
+    private String employeeId;
+    private int year;
+    private int month;
+    private int paidDays;
+    private int monthlyCTC;
+    
+    // Per month amounts
+    private int basicPerMonth;
+    private int hraPerMonth;
+    private int employerPFPerMonth;
+    private int employeePFPerMonth;
+    private int otherAllowancesPerMonth;
+    
+    // This month amounts (pro-rated)
+    private int basicThisMonth;
+    private int hraThisMonth;
+    private int employerPFThisMonth;
+    private int employeePFThisMonth;
+    private int otherAllowancesThisMonth;
+    private int thisMonthSalary;
+    
+    private int phoneReimbursement;
+    private int fuelReimbursement;
+    private int arrears;
+    private int professionalTax;
+    private int employerPFDeduction;
+    private int employeePFDeduction;
+    private int advanceAdjusted;
+    private int otherDeductions;
+    private int netPay;
+}

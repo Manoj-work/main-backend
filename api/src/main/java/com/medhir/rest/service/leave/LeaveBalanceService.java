@@ -9,6 +9,7 @@ import com.medhir.rest.service.settings.DepartmentService;
 import com.medhir.rest.service.settings.LeavePolicyService;
 import com.medhir.rest.service.settings.LeaveTypeService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -17,6 +18,7 @@ import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class LeaveBalanceService {
 
     private final LeaveBalanceRepository leaveBalanceRepository;
@@ -170,6 +172,43 @@ public class LeaveBalanceService {
     public LeaveBalance getCurrentMonthBalance(String employeeId) {
         LocalDate now = LocalDate.now();
         return getOrCreateLeaveBalance(employeeId, now.getMonth().toString(), now.getYear());
+    }
+
+    /**
+     * Update leave balance for attendance processing
+     * @param employeeId Employee ID
+     * @param year Year
+     * @param month Month (1-12)
+     * @param amount Amount to add/subtract
+     * @param isAdding true to add, false to subtract
+     */
+    public void updateLeaveBalance(String employeeId, int year, int month, float amount, boolean isAdding) {
+        try {
+            // Get the month name from numeric month
+            String monthName = Month.of(month).toString();
+            
+            // Get or create leave balance for the month
+            LeaveBalance leaveBalance = getOrCreateLeaveBalance(employeeId, monthName, year);
+            
+            double currentLeavesTaken = leaveBalance.getLeavesTakenInThisMonth();
+            
+            if (isAdding) {
+                leaveBalance.setLeavesTakenInThisMonth(currentLeavesTaken + amount);
+                log.info("Added {} leaves to balance for employee {} in {}-{} (new total: {})", 
+                         amount, employeeId, year, month, leaveBalance.getLeavesTakenInThisMonth());
+            } else {
+                leaveBalance.setLeavesTakenInThisMonth(currentLeavesTaken - amount);
+                log.info("Subtracted {} leaves from balance for employee {} in {}-{} (new total: {})", 
+                         amount, employeeId, year, month, leaveBalance.getLeavesTakenInThisMonth());
+            }
+            
+            leaveBalanceRepository.save(leaveBalance);
+            
+        } catch (Exception e) {
+            log.error("Error updating leave balance for employee {} in {}-{}: {}", 
+                     employeeId, year, month, e.getMessage());
+            throw new RuntimeException("Failed to update leave balance", e);
+        }
     }
 
 } 

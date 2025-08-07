@@ -9,7 +9,6 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,12 +32,15 @@ public class Receipt {
 
     private String receiptDate;    // ISO String or LocalDate
 
-    private BigDecimal amountReceived;
+    private Float amountReceived;
+    private String receiptFileUrl;
 
     private String paymentMethod;
     private String bankAccountId;
     private String paymentTransactionId;
-    private BigDecimal allocatedAmount;
+    private Float allocatedAmount;
+
+//    private List<String>attachmentUrls;
 
     @Builder.Default
     private List<LinkedInvoice> linkedInvoices = new ArrayList<>();
@@ -49,12 +51,18 @@ public class Receipt {
     @NoArgsConstructor
     public static class LinkedInvoice {
         private String invoiceNumber;
-        private BigDecimal amountAllocated;
+        private Float amountAllocated;
     }
 
-    public BigDecimal getUnallocatedAmount() {
-        if (amountReceived == null) return BigDecimal.ZERO;
-        if (allocatedAmount == null) return amountReceived;
-        return amountReceived.subtract(allocatedAmount);
+//    public Float getUnallocatedAmount() {
+//        if (amountReceived == null) return 0f;
+//        if (allocatedAmount == null) return amountReceived;
+//        return amountReceived - allocatedAmount;
+//    }
+
+    public double getUnallocatedAmount() {
+        if (amountReceived == 0) return 0;
+        return amountReceived - allocatedAmount;
     }
+
 }

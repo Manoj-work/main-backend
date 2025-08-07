@@ -5,6 +5,7 @@ import com.medhir.rest.exception.ResourceNotFoundException;
 import com.medhir.rest.model.accountantModule.VendorModel;
 import com.medhir.rest.repository.accountantModule.VendorRepository;
 import com.medhir.rest.service.company.CompanyService;
+import com.medhir.rest.utils.MinioService;
 import com.medhir.rest.utils.SnowflakeIdGenerator;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -12,8 +13,11 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -26,7 +30,8 @@ public class VendorService {
     private SnowflakeIdGenerator snowflakeIdGenerator;
     @Autowired
     private CompanyService companyService;
-
+    @Autowired
+    private MinioService minioService;
     private static final Pattern GSTIN_PATTERN = Pattern.compile("^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[0-9A-Z]{1}[Z]{1}[0-9A-Z]{1}$");
 
     private void validateGstin(String gstin) {
@@ -37,22 +42,37 @@ public class VendorService {
         }
     }
 
-    public VendorModel createVendor(VendorModel vendor) {
-        // Check if company exists
-        companyService.getCompanyById(vendor.getCompanyId())
-                .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + vendor.getCompanyId()));
+//
+public VendorModel createVendor(VendorModel vendor, MultipartFile gstDocument, MultipartFile bankPassbook) {
+    // Check if company exists
+    companyService.getCompanyById(vendor.getCompanyId())
+            .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + vendor.getCompanyId()));
 
-        // Validate GSTIN if provided
-        validateGstin(vendor.getGstin());
+    // Validate GSTIN if needed
+    validateGstin(vendor.getGstin());
 
-        vendor.setVendorId("VID" + snowflakeIdGenerator.nextId());
-        return vendorRepository.save(vendor);
+    vendor.setVendorId("VID" + snowflakeIdGenerator.nextId());
+
+    // Upload GST Document
+    if (gstDocument != null && !gstDocument.isEmpty()) {
+        String gstDocUrl = minioService.uploadVendorAttachment(gstDocument, vendor.getVendorId() + "_GST");
+        vendor.setGstDocumentUrl(gstDocUrl);
     }
 
-    public VendorModel updateVendor(String vendorId, VendorModel updatedVendor) {
+    // Upload Bank Passbook
+    if (bankPassbook != null && !bankPassbook.isEmpty()) {
+        String bankPassbookUrl = minioService.uploadVendorAttachment(bankPassbook, vendor.getVendorId() + "_BANK");
+        vendor.setBankPassbookUrl(bankPassbookUrl);
+    }
+
+    return vendorRepository.save(vendor);
+}
+
+    public VendorModel updateVendor(String vendorId, VendorModel updatedVendor, MultipartFile gstDocument, MultipartFile bankPassbook) {
         VendorModel existingVendor = vendorRepository.findByVendorId(vendorId)
                 .orElseThrow(() -> new ResourceNotFoundException("Vendor with ID " + vendorId + " not found"));
-        // Check if company exists (if companyId is being updated)
+
+        // Company check
         if (updatedVendor.getCompanyId() != null && !updatedVendor.getCompanyId().equals(existingVendor.getCompanyId())) {
             companyService.getCompanyById(updatedVendor.getCompanyId())
                     .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + updatedVendor.getCompanyId()));
@@ -61,24 +81,39 @@ public class VendorService {
         // Validate GSTIN if provided
         validateGstin(updatedVendor.getGstin());
 
-        // Update fields
-        existingVendor.setCompanyId(updatedVendor.getCompanyId());
-        existingVendor.setVendorName(updatedVendor.getVendorName());
-        existingVendor.setGstin(updatedVendor.getGstin());
-        existingVendor.setPan(updatedVendor.getPan());
-        existingVendor.setTaxTreatment(updatedVendor.getTaxTreatment());
-        existingVendor.setContactName(updatedVendor.getContactName());
-        existingVendor.setAddressLine1(updatedVendor.getAddressLine1());
-        existingVendor.setAddressLine2(updatedVendor.getAddressLine2());
-        existingVendor.setCity(updatedVendor.getCity());
-        existingVendor.setState(updatedVendor.getState());
-        existingVendor.setPinCode(updatedVendor.getPinCode());
-        existingVendor.setPhone(updatedVendor.getPhone());
-        existingVendor.setMobile(updatedVendor.getMobile());
-        existingVendor.setEmail(updatedVendor.getEmail());
-        existingVendor.setBankDetails(updatedVendor.getBankDetails());
+        // Update fields (only if not null)
+        if (updatedVendor.getCompanyId() != null) existingVendor.setCompanyId(updatedVendor.getCompanyId());
+        if (updatedVendor.getVendorName() != null) existingVendor.setVendorName(updatedVendor.getVendorName());
+        if (updatedVendor.getGstin() != null) existingVendor.setGstin(updatedVendor.getGstin());
+        if (updatedVendor.getPan() != null) existingVendor.setPan(updatedVendor.getPan());
+        if (updatedVendor.getTaxTreatment() != null) existingVendor.setTaxTreatment(updatedVendor.getTaxTreatment());
+        if (updatedVendor.getContactName() != null) existingVendor.setContactName(updatedVendor.getContactName());
+        if (updatedVendor.getAddressLine1() != null) existingVendor.setAddressLine1(updatedVendor.getAddressLine1());
+        if (updatedVendor.getAddressLine2() != null) existingVendor.setAddressLine2(updatedVendor.getAddressLine2());
+        if (updatedVendor.getCity() != null) existingVendor.setCity(updatedVendor.getCity());
+        if (updatedVendor.getState() != null) existingVendor.setState(updatedVendor.getState());
+        if (updatedVendor.getPinCode() != null) existingVendor.setPinCode(updatedVendor.getPinCode());
+        if (updatedVendor.getPhone() != null) existingVendor.setPhone(updatedVendor.getPhone());
+        if (updatedVendor.getMobile() != null) existingVendor.setMobile(updatedVendor.getMobile());
+        if (updatedVendor.getEmail() != null) existingVendor.setEmail(updatedVendor.getEmail());
+        if (updatedVendor.getBankDetails() != null) existingVendor.setBankDetails(updatedVendor.getBankDetails());
+        if (updatedVendor.getVendorTags() != null) existingVendor.setVendorTags(updatedVendor.getVendorTags());
+
+        // Handle GST document update
+        if (gstDocument != null && !gstDocument.isEmpty()) {
+            String gstUrl = minioService.uploadVendorAttachment(gstDocument, existingVendor.getVendorId() + "_GST");
+            existingVendor.setGstDocumentUrl(gstUrl);
+        }
+
+        // Handle Bank Passbook update
+        if (bankPassbook != null && !bankPassbook.isEmpty()) {
+            String bankUrl = minioService.uploadVendorAttachment(bankPassbook, existingVendor.getVendorId() + "_BANK");
+            existingVendor.setBankPassbookUrl(bankUrl);
+        }
+
         return vendorRepository.save(existingVendor);
     }
+
 
     public List<VendorModel> getAllVendors() {
         return vendorRepository.findAll();

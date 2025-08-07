@@ -48,10 +48,9 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/auth/**",
                                 "/api/auth/**",
-                                "/actuator/**",
-                                "/leads/**",
-                                "/pipeline-stages/**"
-//                                "/customers/**"
+                                "/actuator/**"
+//                                "/leads/**",
+//                                "/pipeline-stages/**"
                         ).permitAll()
                         .requestMatchers("/**").hasAnyAuthority("COMPANY_HEAD", "SUPERADMIN","EMPLOYEE","ADMIN","MANAGER")
 

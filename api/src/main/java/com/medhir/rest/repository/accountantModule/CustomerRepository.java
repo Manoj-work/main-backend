@@ -17,4 +17,8 @@ public interface CustomerRepository extends MongoRepository<Customer, String> {
     List<Customer> findByCustomerNameContainingIgnoreCase(String customerName);
     List<Customer> findByEmailContainingIgnoreCase(String email);
 
+    // New method to find customer by phone number
+    Optional<Customer> findByContactNumber(String contactNumber);
+    Boolean existsByContactNumber(String contactNumber);
+
 }

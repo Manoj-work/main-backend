@@ -122,10 +122,7 @@ public class LeaveApplicationValidationService {
     private void validateLeaveDate(LocalDate leaveDate, LocalDate currentDate, 
                                  CompanyPayrollSettingsModel settings, String companyId) {
         
-        // Check if leave date is in the future (not allowed)
-        if (leaveDate.isAfter(currentDate)) {
-            throw new PermissionDeniedException("Cannot apply leave for future dates: " + leaveDate);
-        }
+        
 
         // Check if leave date is more than 1 month in the past (not allowed)
         LocalDate oneMonthAgo = currentDate.minusMonths(1);

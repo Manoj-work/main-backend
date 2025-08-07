@@ -19,4 +19,7 @@ public interface LeaveTypeRepository extends MongoRepository<LeaveTypeModel, Str
 
     @Query("{'leaveTypeId': {'$in':?0}}")
     List<LeaveTypeModel> findByLeaveTypeIdIn(Set<String> ids);
+
+    boolean existsByLeaveTypeNameAndCompanyId(String leaveTypeName, String companyId);
+
 }

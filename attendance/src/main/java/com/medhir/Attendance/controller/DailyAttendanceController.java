@@ -83,4 +83,40 @@ public class DailyAttendanceController {
                 .body("Error processing employee attendance: " + e.getMessage());
         }
     }
+
+    /**
+     * Process attendance for all employees of a specific company for a given month
+     */
+    @PostMapping("/process-company-month/{companyId}/{year}/{month}")
+    public ResponseEntity<String> processCompanyAttendanceForMonth(
+            @PathVariable String companyId,
+            @PathVariable int year,
+            @PathVariable int month) {
+        try {
+            log.info("Processing attendance for company {} for month {}-{}", companyId, year, month);
+            
+            // Validate month
+            if (month < 1 || month > 12) {
+                return ResponseEntity.badRequest()
+                    .body("Invalid month. Month must be between 1 and 12.");
+            }
+            
+            // Validate year
+            if (year < 2020 || year > 2030) {
+                return ResponseEntity.badRequest()
+                    .body("Invalid year. Year must be between 2020 and 2030.");
+            }
+            
+            dailyAttendanceProcessingService.processCompanyAttendanceForMonth(companyId, year, month);
+            
+            return ResponseEntity.ok("Attendance processing completed for company " + companyId + 
+                                   " for month " + month + "/" + year);
+            
+        } catch (Exception e) {
+            log.error("Error processing attendance for company {} month {}-{}: {}", 
+                     companyId, year, month, e.getMessage());
+            return ResponseEntity.internalServerError()
+                .body("Error processing company attendance: " + e.getMessage());
+        }
+    }
 } 

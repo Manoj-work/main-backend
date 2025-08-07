@@ -372,4 +372,69 @@ public class DailyAttendanceProcessingService {
             log.error("Error in manual attendance processing for date {}: {}", date, e.getMessage());
         }
     }
+
+    /**
+     * Process attendance for all employees of a specific company for a given month
+     */
+    public void processCompanyAttendanceForMonth(String companyId, int year, int month) {
+        try {
+            log.info("Processing attendance for company {} for month {}-{}", companyId, year, month);
+            
+            // Get all employees for the specific company
+            List<Employee> companyEmployees = employeeRepository.findByCompanyId(companyId);
+            
+            if (companyEmployees.isEmpty()) {
+                log.warn("No employees found for company: {}", companyId);
+                return;
+            }
+            
+            log.info("Found {} employees for company: {}", companyEmployees.size(), companyId);
+            
+            int totalDays = getDaysInMonth(year, month);
+            int totalProcessed = 0;
+            int totalErrors = 0;
+            
+            // Process each day of the month
+            for (int day = 1; day <= totalDays; day++) {
+                LocalDate currentDate = LocalDate.of(year, month, day);
+                
+                log.info("Processing day {} of month {}-{} for company {}", day, year, month, companyId);
+                
+                int dayProcessed = 0;
+                int dayErrors = 0;
+                
+                // Process each employee for this day
+                for (Employee employee : companyEmployees) {
+                    try {
+                        boolean processed = processEmployeeAttendance(employee.getEmployeeId(), currentDate);
+                        if (processed) {
+                            dayProcessed++;
+                            totalProcessed++;
+                        }
+                    } catch (Exception e) {
+                        log.error("Error processing attendance for employee {} on date {}: {}", 
+                                 employee.getEmployeeId(), currentDate, e.getMessage());
+                        dayErrors++;
+                        totalErrors++;
+                    }
+                }
+                
+                log.info("Day {} processing completed. Processed: {}, Errors: {}", day, dayProcessed, dayErrors);
+            }
+            
+            log.info("Company attendance processing completed for company {} month {}-{}. " +
+                     "Total processed: {}, Total errors: {}", companyId, year, month, totalProcessed, totalErrors);
+            
+        } catch (Exception e) {
+            log.error("Error processing company attendance for company {} month {}-{}: {}", 
+                     companyId, year, month, e.getMessage());
+        }
+    }
+
+    /**
+     * Get the number of days in a specific month
+     */
+    private int getDaysInMonth(int year, int month) {
+        return LocalDate.of(year, month, 1).lengthOfMonth();
+    }
 } 

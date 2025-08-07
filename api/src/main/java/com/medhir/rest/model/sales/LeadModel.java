@@ -33,12 +33,22 @@ public class LeadModel {
     private String projectId;
     private String name;
     private String contactNumber;
+    private String alternateContactNumber;
+    private String referralName;
+    private String firstMeetingDate;
+    private Float consultationFee;
+    private String designTimeline;
+    private String floorPlan;
+    private String project_name;
+    private String companyId;
+
+
     private String email;
     private String projectType;
-    private String propertyType;
+
     private String address;
-    private String area;
-    private String budget;
+    private Float area;
+    private Float budget;
     private String designStyle;
     private String leadSource;
     private String notes;
@@ -49,23 +59,26 @@ public class LeadModel {
     private String salesRep;
     @Indexed
     private String designer;
-    private String quotedAmount;
-    private String finalQuotation;
-    private String signupAmount;
+    private Float quotedAmount;
+    private Float finalQuotation;
+    private Float signupAmount;
+
 
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private String paymentDate;
 
     private String paymentMode;
     private String panNumber;
-    private String discount;
+    private Float discount;
     private String reasonForLost;
     private String reasonForJunk;
     private String submittedBy;
     private String paymentDetailsFileName;
     private String bookingFormFileName;
-    private String initialQuote;
-    private String projectTimeline;
+    private Float initialQuote;
+    private String completionTimeline;
+    private String requirements;
+
 
     private String assignedSalesRep;
     private String assignedDesigner;
@@ -75,5 +88,6 @@ public class LeadModel {
     private List<Activity> activities = new ArrayList<>();
     private List<Note> notesList = new ArrayList<>();
     private List<ActivityLog> activityLogs = new ArrayList<>();
+
 
 }

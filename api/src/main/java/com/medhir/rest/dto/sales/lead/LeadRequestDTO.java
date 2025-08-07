@@ -13,6 +13,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class LeadRequestDTO {
+    private String companyId;
     private String name;
     
     @Pattern(regexp = "^[0-9]{10}$", message = "Contact number must be 10 digits")
@@ -20,12 +21,20 @@ public class LeadRequestDTO {
     
     @Email(message = "Invalid email format")
     private String email;
-    
+    private String alternateContactNumber;
+    private String referralName;
+    private String firstMeetingDate;
+    private Float consultationFee;
+    private String designTimeline;
+    private String floorPlan;
+    private String project_name;
+
+
     private String projectType;
-    private String propertyType;
+
     private String address;
-    private String area;
-    private String budget;
+    private Float area;
+    private Float budget;
     private String designStyle;
     private String leadSource;
     private String notes;
@@ -42,23 +51,24 @@ public class LeadRequestDTO {
     )
     private String nextCall;
 
-    private String quotedAmount;
-    private String finalQuotation;
-    private String signupAmount;
+    private Float quotedAmount;
+    private Float finalQuotation;
+    private Float signupAmount;
 
     @Pattern(regexp = "^\\d{4}-\\d{2}-\\d{2}$", message = "Payment date must be in yyyy-MM-dd format")
     private String paymentDate;
 
     private String paymentMode;
     private String panNumber;
-    private String discount;
+    private Float discount;
     private String reasonForLost;
     private String reasonForJunk;
     private String submittedBy;
     private String paymentDetailsFileName;
     private String bookingFormFileName;
-    private String initialQuote;
-    private String projectTimeline;
+    private Float initialQuote;
+    private String completionTimeline;
+    private String requirements;
 
     private String assignedSalesRep;  // Optional field for assignment
     private String assignedDesigner;  // Optional field for assignment

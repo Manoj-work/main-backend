@@ -127,6 +127,14 @@ public class LeaveApprovalAttendanceService {
             dateWiseAttendanceRepository.save(attendance);
             log.info("Created new attendance record for employee: {} on date: {}", employeeId, leaveDate);
 
+            // Update leave balance for new attendance records
+            float leaveUtilized = employeeAttendance.getLeaveUtilized();
+            if (leaveUtilized > 0) {
+                updateLeaveBalance(employeeId, leaveDate.getYear(), leaveDate.getMonthValue(), leaveUtilized, true);
+                log.info("Updated leave balance for employee: {} on date: {} by {}", 
+                         employeeId, leaveDate, leaveUtilized);
+            }
+
         } catch (Exception e) {
             log.error("Error creating new attendance record for employee: {} on date: {}: {}", 
                      leave.getEmployeeId(), leaveDate, e.getMessage());
@@ -147,6 +155,14 @@ public class LeaveApprovalAttendanceService {
             // Save the attendance record
             dateWiseAttendanceRepository.save(attendance);
             log.info("Created new employee attendance for employee: {} on date: {}", employeeId, leaveDate);
+
+            // Update leave balance for new employee attendance records
+            float leaveUtilized = employeeAttendance.getLeaveUtilized();
+            if (leaveUtilized > 0) {
+                updateLeaveBalance(employeeId, leaveDate.getYear(), leaveDate.getMonthValue(), leaveUtilized, true);
+                log.info("Updated leave balance for employee: {} on date: {} by {}", 
+                         employeeId, leaveDate, leaveUtilized);
+            }
 
         } catch (Exception e) {
             log.error("Error creating new employee attendance for employee: {} on date: {}: {}", 

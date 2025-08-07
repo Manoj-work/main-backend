@@ -56,7 +56,9 @@ public ResponseEntity<Map<String, Object>> createVendor(
     @GetMapping("/company/{companyId}")
     public ResponseEntity<List<VendorModel>> getVendorsByCompanyId(@PathVariable String companyId) {
         return ResponseEntity.ok(vendorService.getVendorsByCompanyId(companyId));
-    }@PutMapping(value = "/{vendorId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    }
+
+    @PutMapping(value = "/{vendorId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Map<String, Object>> updateVendor(
             @PathVariable String vendorId,
             @RequestPart("vendor") String vendorJson,

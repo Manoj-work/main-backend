@@ -121,5 +121,7 @@ public class EmployeeDTO {
         private Double allowances = 0.0;
         private Double employerPfContribution = 0.0;
         private Double employeePfContribution = 0.0;
+        private Double fuelReimbursements = 0.0;
+        private Double phoneReimbursements = 0.0;
     }
 }

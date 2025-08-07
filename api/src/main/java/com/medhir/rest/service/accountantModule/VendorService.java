@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -42,29 +43,32 @@ public class VendorService {
     }
 
 //
-    public VendorModel createVendor(VendorModel vendor, MultipartFile attachment) {
-        // Check if company exists
-        companyService.getCompanyById(vendor.getCompanyId())
-                .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + vendor.getCompanyId()));
+public VendorModel createVendor(VendorModel vendor, MultipartFile gstDocument, MultipartFile bankPassbook) {
+    // Check if company exists
+    companyService.getCompanyById(vendor.getCompanyId())
+            .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + vendor.getCompanyId()));
 
-        // Validate GSTIN if needed
-        validateGstin(vendor.getGstin());
+    // Validate GSTIN if needed
+    validateGstin(vendor.getGstin());
 
-        vendor.setVendorId("VID" + snowflakeIdGenerator.nextId());
+    vendor.setVendorId("VID" + snowflakeIdGenerator.nextId());
 
-        // Upload to MinIO if file is present
-        if (attachment != null && !attachment.isEmpty()) {
-            String url = minioService.uploadVendorAttachment(attachment, vendor.getVendorId());
-            vendor.setAttachmentUrls(Collections.singletonList(url));
-        } else {
-            vendor.setAttachmentUrls(null);
-        }
-
-        return vendorRepository.save(vendor);
+    // Upload GST Document
+    if (gstDocument != null && !gstDocument.isEmpty()) {
+        String gstDocUrl = minioService.uploadVendorAttachment(gstDocument, vendor.getVendorId() + "_GST");
+        vendor.setGstDocumentUrl(gstDocUrl);
     }
 
+    // Upload Bank Passbook
+    if (bankPassbook != null && !bankPassbook.isEmpty()) {
+        String bankPassbookUrl = minioService.uploadVendorAttachment(bankPassbook, vendor.getVendorId() + "_BANK");
+        vendor.setBankPassbookUrl(bankPassbookUrl);
+    }
 
-    public VendorModel updateVendor(String vendorId, VendorModel updatedVendor, MultipartFile attachment) {
+    return vendorRepository.save(vendor);
+}
+
+    public VendorModel updateVendor(String vendorId, VendorModel updatedVendor, MultipartFile gstDocument, MultipartFile bankPassbook) {
         VendorModel existingVendor = vendorRepository.findByVendorId(vendorId)
                 .orElseThrow(() -> new ResourceNotFoundException("Vendor with ID " + vendorId + " not found"));
 
@@ -95,16 +99,21 @@ public class VendorService {
         if (updatedVendor.getBankDetails() != null) existingVendor.setBankDetails(updatedVendor.getBankDetails());
         if (updatedVendor.getVendorTags() != null) existingVendor.setVendorTags(updatedVendor.getVendorTags());
 
-        // Handle attachment
-        if (attachment != null && !attachment.isEmpty()) {
-            String url = minioService.uploadVendorAttachment(attachment, existingVendor.getVendorId());
-            existingVendor.setAttachmentUrls(Collections.singletonList(url));
-        } else if (updatedVendor.getAttachmentUrls() != null) {
-            existingVendor.setAttachmentUrls(updatedVendor.getAttachmentUrls());
+        // Handle GST document update
+        if (gstDocument != null && !gstDocument.isEmpty()) {
+            String gstUrl = minioService.uploadVendorAttachment(gstDocument, existingVendor.getVendorId() + "_GST");
+            existingVendor.setGstDocumentUrl(gstUrl);
+        }
+
+        // Handle Bank Passbook update
+        if (bankPassbook != null && !bankPassbook.isEmpty()) {
+            String bankUrl = minioService.uploadVendorAttachment(bankPassbook, existingVendor.getVendorId() + "_BANK");
+            existingVendor.setBankPassbookUrl(bankUrl);
         }
 
         return vendorRepository.save(existingVendor);
     }
+
 
     public List<VendorModel> getAllVendors() {
         return vendorRepository.findAll();

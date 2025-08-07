@@ -70,13 +70,14 @@ public class EmployeeMapper {
         // Map nested SalaryDetails
         if (dto.getSalaryDetails() != null) {
             EmployeeModel.SalaryDetails salaryDetails = new EmployeeModel.SalaryDetails();
-            salaryDetails.setAnnualCtc(dto.getSalaryDetails().getAnnualCtc());
             salaryDetails.setMonthlyCtc(dto.getSalaryDetails().getMonthlyCtc());
             salaryDetails.setBasicSalary(dto.getSalaryDetails().getBasicSalary());
             salaryDetails.setHra(dto.getSalaryDetails().getHra());
             salaryDetails.setAllowances(dto.getSalaryDetails().getAllowances());
             salaryDetails.setEmployerPfContribution(dto.getSalaryDetails().getEmployerPfContribution());
             salaryDetails.setEmployeePfContribution(dto.getSalaryDetails().getEmployeePfContribution());
+            salaryDetails.setFuelReimbursements(dto.getSalaryDetails().getFuelReimbursements());
+            salaryDetails.setPhoneReimbursements(dto.getSalaryDetails().getPhoneReimbursements());
             model.setSalaryDetails(salaryDetails);
         }
         return model;
@@ -147,13 +148,14 @@ public class EmployeeMapper {
         // Map nested SalaryDetails
         if (model.getSalaryDetails() != null) {
             EmployeeDTO.SalaryDetailsDTO salaryDetails = new EmployeeDTO.SalaryDetailsDTO();
-            salaryDetails.setAnnualCtc(model.getSalaryDetails().getAnnualCtc());
             salaryDetails.setMonthlyCtc(model.getSalaryDetails().getMonthlyCtc());
             salaryDetails.setBasicSalary(model.getSalaryDetails().getBasicSalary());
             salaryDetails.setHra(model.getSalaryDetails().getHra());
             salaryDetails.setAllowances(model.getSalaryDetails().getAllowances());
             salaryDetails.setEmployerPfContribution(model.getSalaryDetails().getEmployerPfContribution());
             salaryDetails.setEmployeePfContribution(model.getSalaryDetails().getEmployeePfContribution());
+            salaryDetails.setFuelReimbursements(model.getSalaryDetails().getFuelReimbursements());
+            salaryDetails.setPhoneReimbursements(model.getSalaryDetails().getPhoneReimbursements());
             dto.setSalaryDetails(salaryDetails);
         }
         return dto;
@@ -208,13 +210,14 @@ public class EmployeeMapper {
     public static EmployeeModel.SalaryDetails toModel(EmployeeDTO.SalaryDetailsDTO dto) {
         if (dto == null) return null;
         EmployeeModel.SalaryDetails model = new EmployeeModel.SalaryDetails();
-        model.setAnnualCtc(dto.getAnnualCtc());
         model.setMonthlyCtc(dto.getMonthlyCtc());
         model.setBasicSalary(dto.getBasicSalary());
         model.setHra(dto.getHra());
         model.setAllowances(dto.getAllowances());
         model.setEmployerPfContribution(dto.getEmployerPfContribution());
         model.setEmployeePfContribution(dto.getEmployeePfContribution());
+        model.setFuelReimbursements(dto.getFuelReimbursements());
+        model.setPhoneReimbursements(dto.getPhoneReimbursements());
         return model;
     }
     public static EmployeeModel.BankDetails toModel(EmployeeDTO.BankDetailsDTO dto) {

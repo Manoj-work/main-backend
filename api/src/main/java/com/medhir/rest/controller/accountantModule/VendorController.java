@@ -28,18 +28,20 @@ public class VendorController {
 @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 public ResponseEntity<Map<String, Object>> createVendor(
         @RequestPart("vendor") String vendorJson,
-        @RequestPart(value = "attachment", required = false) MultipartFile attachment) throws JsonProcessingException {
+        @RequestPart(value = "gstDocument", required = false) MultipartFile gstDocument,
+        @RequestPart(value = "bankPassbook", required = false) MultipartFile bankPassbook) throws JsonProcessingException {
 
     ObjectMapper mapper = new ObjectMapper();
     VendorModel vendor = mapper.readValue(vendorJson, VendorModel.class);
 
-    VendorModel savedVendor = vendorService.createVendor(vendor, attachment);
+    VendorModel savedVendor = vendorService.createVendor(vendor, gstDocument, bankPassbook);
 
     return ResponseEntity.ok(Map.of(
             "message", "Vendor created successfully!"
             // , "vendor", savedVendor
     ));
 }
+
 
     @GetMapping
     public ResponseEntity<List<VendorModel>> getAllVendors() {
@@ -54,25 +56,26 @@ public ResponseEntity<Map<String, Object>> createVendor(
     @GetMapping("/company/{companyId}")
     public ResponseEntity<List<VendorModel>> getVendorsByCompanyId(@PathVariable String companyId) {
         return ResponseEntity.ok(vendorService.getVendorsByCompanyId(companyId));
-    }
-
-    @PutMapping(value = "/{vendorId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    }@PutMapping(value = "/{vendorId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Map<String, Object>> updateVendor(
             @PathVariable String vendorId,
             @RequestPart("vendor") String vendorJson,
-            @RequestPart(value = "attachment", required = false) MultipartFile attachment)
+            @RequestPart(value = "gstDocument", required = false) MultipartFile gstDocument,
+            @RequestPart(value = "bankPassbook", required = false) MultipartFile bankPassbook)
             throws JsonProcessingException {
 
         ObjectMapper mapper = new ObjectMapper();
         VendorModel vendor = mapper.readValue(vendorJson, VendorModel.class);
 
-        VendorModel updated = vendorService.updateVendor(vendorId, vendor, attachment);
+        VendorModel updated = vendorService.updateVendor(vendorId, vendor, gstDocument, bankPassbook);
 
         return ResponseEntity.ok(Map.of(
                 "message", "Vendor updated successfully!"
                 // , "vendor", updated
         ));
     }
+
+
 
     @PutMapping("/{vendorId}/credits")
     public ResponseEntity<Map<String, Object>> updateVendorCredits(@PathVariable String vendorId,

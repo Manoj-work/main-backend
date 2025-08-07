@@ -34,7 +34,7 @@ public class ConvertLeadRequestDTO {
     private Float initialQuote;
     
     @NotBlank(message = "Project Timeline is required")
-    private String projectTimeline;
+    private String completionTimeline;
     
     private String paymentDetailsFileName;
     private String bookingFormFileName;

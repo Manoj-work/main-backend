@@ -76,7 +76,9 @@ public class LeadModel {
     private String paymentDetailsFileName;
     private String bookingFormFileName;
     private Float initialQuote;
-    private String projectTimeline;
+    private String completionTimeline;
+    private String requirements;
+
 
     private String assignedSalesRep;
     private String assignedDesigner;

@@ -19,10 +19,11 @@ public class LeadConversionResponseDTO {
     private String panNumber;
     private Float discount;
     private Float initialQuote;
-    private String projectTimeline;
+    private String completionTimeline;
     private String conversionNoteId;
     private String conversionNoteContent;
     private String convertedBy;
     private String conversionTimestamp;
     private String message;
+    private String requirements;
 } 

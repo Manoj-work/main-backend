@@ -67,7 +67,8 @@ public class LeadRequestDTO {
     private String paymentDetailsFileName;
     private String bookingFormFileName;
     private Float initialQuote;
-    private String projectTimeline;
+    private String completionTimeline;
+    private String requirements;
 
     private String assignedSalesRep;  // Optional field for assignment
     private String assignedDesigner;  // Optional field for assignment

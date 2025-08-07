@@ -189,7 +189,7 @@ public LeadResponseDTO updateActivityWithFile(
         @RequestParam(value = "discount", required = false) Float discount,
         @RequestParam(value = "conversionNotes", required = false) String conversionNotes,
         @RequestParam(value = "initialQuote", required = false) Float initialQuote,
-        @RequestParam(value = "projectTimeline", required = false) String projectTimeline,
+        @RequestParam(value = "completionTimeline", required = false) String completionTimeline,
         @RequestParam(value = "paymentDetailsFile", required = false) MultipartFile paymentDetailsFile,
         @RequestParam(value = "bookingFormFile", required = false) MultipartFile bookingFormFile
     ) throws Exception {
@@ -214,7 +214,7 @@ public LeadResponseDTO updateActivityWithFile(
             conversionData.setDiscount(discount);
             conversionData.setConversionNotes(conversionNotes);
             conversionData.setInitialQuote(initialQuote);
-            conversionData.setProjectTimeline(projectTimeline);
+            conversionData.setCompletionTimeline(completionTimeline);
             
             // Validate required fields
             if (finalQuotation == null ) {

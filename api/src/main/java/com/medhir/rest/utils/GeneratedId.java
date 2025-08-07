@@ -27,6 +27,14 @@ public class GeneratedId {
         String collectionName = modelClass.getAnnotation(Document.class).collection();
         return generateNextId(prefix, collectionName, idFieldName, 100);
     }
+    /**
+     * Generate Project ID: start from 5000
+     */
+    public <T> String generateProjectId(String prefix, Class<T> modelClass, String idFieldName) {
+        String collectionName = modelClass.getAnnotation(Document.class).collection();
+        return generateNextId(prefix, collectionName, idFieldName, 5000);
+    }
+
 
     /**
      * Generate Admin ID: prefers 001-099 block, falls back to normal

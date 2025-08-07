@@ -19,6 +19,7 @@ public class LeadMapper {
         response.setContactNumber(lead.getContactNumber());
         response.setEmail(lead.getEmail());
         response.setProjectType(lead.getProjectType());
+        response.setRequirements(lead.getRequirements());
 
         response.setAddress(lead.getAddress());
         response.setArea(lead.getArea());
@@ -73,7 +74,7 @@ public class LeadMapper {
         response.setPaymentDetailsFileName(lead.getPaymentDetailsFileName());
         response.setBookingFormFileName(lead.getBookingFormFileName());
         response.setInitialQuote(lead.getInitialQuote());
-        response.setProjectTimeline(lead.getProjectTimeline());
+        response.setCompletionTimeline(lead.getCompletionTimeline());
         response.setDateOfCreation(lead.getDateOfCreation());
         response.setReferralName(lead.getReferralName());
         response.setAlternateContactNumber(lead.getAlternateContactNumber());

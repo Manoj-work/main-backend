@@ -117,7 +117,7 @@ public class LeadService {
         if (dto.getPaymentDetailsFileName() != null) lead.setPaymentDetailsFileName(dto.getPaymentDetailsFileName());
         if (dto.getBookingFormFileName() != null) lead.setBookingFormFileName(dto.getBookingFormFileName());
         if (dto.getInitialQuote() != null) lead.setInitialQuote(dto.getInitialQuote());
-        if (dto.getProjectTimeline() != null) lead.setProjectTimeline(dto.getProjectTimeline());
+        if (dto.getCompletionTimeline() != null) lead.setCompletionTimeline(dto.getCompletionTimeline());
         if (dto.getAssignedSalesRep() != null) lead.setAssignedSalesRep(dto.getAssignedSalesRep());
         if (dto.getAssignedDesigner() != null) lead.setAssignedDesigner(dto.getAssignedDesigner());
         if (dto.getDateOfCreation() != null) lead.setDateOfCreation(dto.getDateOfCreation());
@@ -129,6 +129,7 @@ public class LeadService {
         if (dto.getFloorPlan() != null) lead.setFloorPlan(dto.getFloorPlan());
         if (dto.getProject_name() != null) lead.setProject_name(dto.getProject_name());
         if (dto.getCompanyId() != null) lead.setCompanyId(dto.getCompanyId());
+        if (dto.getRequirements() != null) lead.setRequirements(dto.getRequirements());
 
 
 
@@ -217,8 +218,8 @@ public class LeadService {
         
         // Handle customer ID generation based on phone number
         handleCustomerIdGeneration(lead);
-        
-        lead.setProjectName(generatedId.generateId("GW-", LeadModel.class, "projectName"));
+
+        lead.setProjectName(generatedId.generateProjectId("GW-", LeadModel.class, "projectName"));
 
         setDefaultStageIdIfMissing(lead);
         validateStageId(lead.getStageId());
@@ -408,10 +409,7 @@ public class LeadService {
             throw new RuntimeException(" Contact number is required for conversion");
         }
         
-        if (lead.getEmail() == null || lead.getEmail().trim().isEmpty()) {
-            throw new RuntimeException(" Email is required for conversion");
-
-        }
+        // Email is optional for conversion - removed validation
         
         // Validate conversion data
         if (conversionData.getFinalQuotation() == null || conversionData.getFinalQuotation() <=0 ) {
@@ -432,7 +430,7 @@ public class LeadService {
         lead.setPanNumber(conversionData.getPanNumber());
         lead.setDiscount(conversionData.getDiscount());
         lead.setInitialQuote(conversionData.getInitialQuote());
-        lead.setProjectTimeline(conversionData.getProjectTimeline());
+        lead.setCompletionTimeline(conversionData.getCompletionTimeline());
         
         // Change stageId to CONVERTED
         lead.setStageId(convertedStageId);
@@ -823,26 +821,36 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         stats.setTotalLeads(leads.size());
         
         // Get stage names for counting
-        var newStage = pipelineStageService.getStageByName("New");
-        var contactedStage = pipelineStageService.getStageByName("Contacted");
-        var qualifiedStage = pipelineStageService.getStageByName("Qualified");
-        var quotedStage = pipelineStageService.getStageByName("Quoted");
+         var newStage = pipelineStageService.getStageByName("New");
+        var assignedStage = pipelineStageService.getStageByName("Assigned");
+        var semiStage = pipelineStageService.getStageByName("Semi");
+        var potentialStage = pipelineStageService.getStageByName("Potential");
+        var highpotentialStage = pipelineStageService.getStageByName("High Potential");
+        var freezeStage = pipelineStageService.getStageByName("Freeze");
         var convertedStage = pipelineStageService.getStageByName("Converted");
+        var junkStage = pipelineStageService.getStageByName("Junk");
         var lostStage = pipelineStageService.getStageByName("Lost");
         
         for (LeadModel lead : leads) {
-            if (newStage.isPresent() && newStage.get().getStageId().equals(lead.getStageId())) {
+
+            if (assignedStage.isPresent() && assignedStage.get().getStageId().equals(lead.getStageId())) {
+                stats.setAssignedLeads(stats.getAssignedLeads() + 1);
+            }  else if (newStage.isPresent() && newStage.get().getStageId().equals(lead.getStageId())) {
                 stats.setNewLeads(stats.getNewLeads() + 1);
-            } else if (contactedStage.isPresent() && contactedStage.get().getStageId().equals(lead.getStageId())) {
-                stats.setContactedLeads(stats.getContactedLeads() + 1);
-            } else if (qualifiedStage.isPresent() && qualifiedStage.get().getStageId().equals(lead.getStageId())) {
-                stats.setQualifiedLeads(stats.getQualifiedLeads() + 1);
-            } else if (quotedStage.isPresent() && quotedStage.get().getStageId().equals(lead.getStageId())) {
-                stats.setQuotedLeads(stats.getQuotedLeads() + 1);
+            }else if (semiStage.isPresent() && semiStage.get().getStageId().equals(lead.getStageId())) {
+                stats.setSemiLeads(stats.getSemiLeads() + 1);
+            } else if (potentialStage.isPresent() && potentialStage.get().getStageId().equals(lead.getStageId())) {
+                stats.setPotentialLeads(stats.getPotentialLeads() + 1);
+            } else if (highpotentialStage.isPresent() && highpotentialStage.get().getStageId().equals(lead.getStageId())) {
+                stats.setHighPotentialLeads(stats.getHighPotentialLeads() + 1);
             } else if (convertedStage.isPresent() && convertedStage.get().getStageId().equals(lead.getStageId())) {
                 stats.setConvertedLeads(stats.getConvertedLeads() + 1);
             } else if (lostStage.isPresent() && lostStage.get().getStageId().equals(lead.getStageId())) {
                 stats.setLostLeads(stats.getLostLeads() + 1);
+            }else if (junkStage.isPresent() && junkStage.get().getStageId().equals(lead.getStageId())) {
+                stats.setJunkLeads(stats.getJunkLeads() + 1);
+            }else if (freezeStage.isPresent() && freezeStage.get().getStageId().equals(lead.getStageId())) {
+                stats.setFreezeLeads(stats.getFreezeLeads() + 1);
             }
         }
         
@@ -896,29 +904,38 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
 
     public static class ConversionStatsResponse {
         private int totalLeads;
-        private int convertedLeads;
-        private int quotedLeads;
-        private int qualifiedLeads;
-        private int contactedLeads;
         private int newLeads;
+        private int convertedLeads;
+        private int semiLeads;
+        private int freezeLeads;
+        private int assignedLeads;
+        private int junkLeads;
         private int lostLeads;
+        private int potentialLeads;
+        private int highpotentialLeads;
         private double conversionRate;
 
         // Getters and setters
         public int getTotalLeads() { return totalLeads; }
         public void setTotalLeads(int totalLeads) { this.totalLeads = totalLeads; }
-        public int getConvertedLeads() { return convertedLeads; }
-        public void setConvertedLeads(int convertedLeads) { this.convertedLeads = convertedLeads; }
-        public int getQuotedLeads() { return quotedLeads; }
-        public void setQuotedLeads(int quotedLeads) { this.quotedLeads = quotedLeads; }
-        public int getQualifiedLeads() { return qualifiedLeads; }
-        public void setQualifiedLeads(int qualifiedLeads) { this.qualifiedLeads = qualifiedLeads; }
-        public int getContactedLeads() { return contactedLeads; }
-        public void setContactedLeads(int contactedLeads) { this.contactedLeads = contactedLeads; }
         public int getNewLeads() { return newLeads; }
         public void setNewLeads(int newLeads) { this.newLeads = newLeads; }
+        public int getConvertedLeads() { return convertedLeads; }
+        public void setConvertedLeads(int convertedLeads) { this.convertedLeads = convertedLeads; }
+        public int getSemiLeads() { return semiLeads; }
+        public void setSemiLeads(int semiLeads) { this.semiLeads = semiLeads; }
+        public int getFreezeLeads() { return freezeLeads; }
+        public void setFreezeLeads(int freezeLeads) { this.freezeLeads = freezeLeads; }
+        public int getAssignedLeads() { return assignedLeads; }
+        public void setAssignedLeads(int assignedLeads) { this.assignedLeads = assignedLeads; }
+        public int getJunkLeads() { return junkLeads; }
+        public void setJunkLeads(int junkLeads) { this.junkLeads = junkLeads; }
         public int getLostLeads() { return lostLeads; }
         public void setLostLeads(int lostLeads) { this.lostLeads = lostLeads; }
+        public int getPotentialLeads() { return potentialLeads; }
+        public void setPotentialLeads(int potentialLeads) { this.potentialLeads = potentialLeads; }
+        public int getHighPotentialLeads() { return highpotentialLeads; }
+        public void setHighPotentialLeads(int highpotentialLeads) { this.highpotentialLeads = highpotentialLeads; }
         public double getConversionRate() { return conversionRate; }
         public void setConversionRate(double conversionRate) { this.conversionRate = conversionRate; }
     }
@@ -948,7 +965,7 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         response.setPanNumber(convertedLead.getPanNumber());
         response.setDiscount(convertedLead.getDiscount());
         response.setInitialQuote(convertedLead.getInitialQuote());
-        response.setProjectTimeline(convertedLead.getProjectTimeline());
+        response.setCompletionTimeline(convertedLead.getCompletionTimeline());
         response.setConversionNoteId(findConversionNoteId(convertedLead));
         response.setConversionTimestamp(LocalDateTime.now().toString());
         response.setConvertedBy(user);
@@ -1108,7 +1125,7 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         response.setPanNumber(convertedLead.getPanNumber());
         response.setDiscount(convertedLead.getDiscount());
         response.setInitialQuote(convertedLead.getInitialQuote());
-        response.setProjectTimeline(convertedLead.getProjectTimeline());
+        response.setCompletionTimeline(convertedLead.getCompletionTimeline());
         response.setConversionNoteId(findConversionNoteId(convertedLead));
         response.setConversionTimestamp(LocalDateTime.now().toString());
         response.setConvertedBy(user);

@@ -84,6 +84,8 @@ public class DailyAttendanceController {
         }
     }
 
+
+
     /**
      * Process attendance for all employees of a specific company for a given month
      */
@@ -100,12 +102,7 @@ public class DailyAttendanceController {
                 return ResponseEntity.badRequest()
                     .body("Invalid month. Month must be between 1 and 12.");
             }
-            
-            // Validate year
-            if (year < 2020 || year > 2030) {
-                return ResponseEntity.badRequest()
-                    .body("Invalid year. Year must be between 2020 and 2030.");
-            }
+
             
             dailyAttendanceProcessingService.processCompanyAttendanceForMonth(companyId, year, month);
             

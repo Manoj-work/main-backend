@@ -1,9 +1,23 @@
 package com.medhir.Attendance.dto;
 
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
 import java.util.List;
 
-// DTO for bulk date attendance update
-    public class BulkDateAttendanceRequest {
-        public String date; // yyyy-MM-dd format
-        public List<EmployeeStatus> employeeStatuses;
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class BulkDateAttendanceRequest {
+    private String date; // Format: "2025-07-25"
+    private List<EmployeeStatus> employeeStatuses;
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class EmployeeStatus {
+        private String employeeId;
+        private String statusCode; // "P", "P/A", "A"
     }
+} 

@@ -39,6 +39,9 @@ public class VendorModel {
 
     private List<String> vendorTags;
 
+    private String gstDocumentUrl;
+
+    private String bankPassbookUrl;
 
     private String gstin;
 

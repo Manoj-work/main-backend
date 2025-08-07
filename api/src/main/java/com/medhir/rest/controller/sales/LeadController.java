@@ -69,10 +69,26 @@ public class LeadController {
         return LeadMapper.mapToResponseDTO(leadService.createLead(dto), pipelineStageService, employeeService);
     }
 
+
+
     @PutMapping("/{leadId}")
-    public LeadResponseDTO updateLead(@PathVariable String leadId, @Valid @RequestBody LeadRequestDTO dto) {
-        return LeadMapper.mapToResponseDTO(leadService.updateLead(leadId, dto), pipelineStageService, employeeService);
+    public LeadResponseDTO updateLeadJson(@PathVariable String leadId, @Valid @RequestBody LeadRequestDTO dto) {
+        return LeadMapper.mapToResponseDTO(leadService.updateLead(leadId, dto,null), pipelineStageService, employeeService);
     }
+@PutMapping(path = "/semi/{leadId}", consumes = {"multipart/form-data"})
+public LeadResponseDTO updateLead(
+        @PathVariable String leadId,
+        @RequestParam("leadData") String leadDataJson,
+        @RequestParam(value = "floorPlanFile", required = false) MultipartFile floorPlanFile
+) throws Exception {
+    ObjectMapper objectMapper = new ObjectMapper();
+    LeadRequestDTO leadData = objectMapper.readValue(leadDataJson, LeadRequestDTO.class);
+    
+    return LeadMapper.mapToResponseDTO(
+            leadService.updateLead(leadId, leadData, floorPlanFile),
+            pipelineStageService, employeeService
+    );
+}
 
     @GetMapping("/{leadId}")
     public LeadResponseDTO getLeadById(@PathVariable String leadId) {
@@ -165,15 +181,15 @@ public LeadResponseDTO updateActivityWithFile(
     public LeadConversionResponseDTO convertLeadWithDocs(
         @PathVariable String leadId,
         @RequestParam(value = "conversionData", required = false) String conversionDataJson,
-        @RequestParam(value = "finalQuotation", required = false) String finalQuotation,
-        @RequestParam(value = "signupAmount", required = false) String signupAmount,
+        @RequestParam(value = "finalQuotation", required = false) Float finalQuotation,
+        @RequestParam(value = "signupAmount", required = false) Float signupAmount,
         @RequestParam(value = "paymentDate", required = false) String paymentDate,
         @RequestParam(value = "paymentMode", required = false) String paymentMode,
         @RequestParam(value = "panNumber", required = false) String panNumber,
-        @RequestParam(value = "discount", required = false) String discount,
+        @RequestParam(value = "discount", required = false) Float discount,
         @RequestParam(value = "conversionNotes", required = false) String conversionNotes,
-        @RequestParam(value = "initialQuote", required = false) String initialQuote,
-        @RequestParam(value = "projectTimeline", required = false) String projectTimeline,
+        @RequestParam(value = "initialQuote", required = false) Float initialQuote,
+        @RequestParam(value = "completionTimeline", required = false) String completionTimeline,
         @RequestParam(value = "paymentDetailsFile", required = false) MultipartFile paymentDetailsFile,
         @RequestParam(value = "bookingFormFile", required = false) MultipartFile bookingFormFile
     ) throws Exception {
@@ -198,13 +214,13 @@ public LeadResponseDTO updateActivityWithFile(
             conversionData.setDiscount(discount);
             conversionData.setConversionNotes(conversionNotes);
             conversionData.setInitialQuote(initialQuote);
-            conversionData.setProjectTimeline(projectTimeline);
+            conversionData.setCompletionTimeline(completionTimeline);
             
             // Validate required fields
-            if (finalQuotation == null || finalQuotation.trim().isEmpty()) {
+            if (finalQuotation == null ) {
                 throw new RuntimeException("finalQuotation is required");
             }
-            if (signupAmount == null || signupAmount.trim().isEmpty()) {
+            if (signupAmount == null ) {
                 throw new RuntimeException("signupAmount is required");
             }
         }
@@ -341,9 +357,16 @@ public LeadResponseDTO updateActivityWithFile(
         );
     }
 
-    @GetMapping("/kanban-cards")
-    public List<LeadService.KanbanStageGroupDTO> getKanbanLeads() {
-        return leadService.getKanbanLeadsForBoard();
+//    @GetMapping("/kanban-cards")
+//    public List<LeadService.KanbanStageGroupDTO> getKanbanLeads() {
+//        return leadService.getKanbanLeadsForBoard();
+//    }
+
+    @GetMapping("/kanban-cards/{companyId}")
+    public List<LeadService.KanbanStageGroupDTO> getKanbanLeads(
+            @PathVariable String companyId,
+            @RequestParam(value = "assignedSalesRep", required = false) String assignedSalesRep) {
+        return leadService.getKanbanLeadsForBoard(companyId, assignedSalesRep);
     }
 
 

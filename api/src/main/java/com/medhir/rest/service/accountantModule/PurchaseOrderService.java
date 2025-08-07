@@ -81,6 +81,41 @@ public class PurchaseOrderService {
 
         return purchaseOrderRepository.save(purchaseOrder);
     }
+    public PurchaseOrderModel updatePurchaseOrder(String purchaseOrderId, PurchaseOrderModel updatedPurchaseOrder, MultipartFile attachment) {
+        PurchaseOrderModel existingOrder = purchaseOrderRepository.findByPurchaseOrderId(purchaseOrderId)
+
+                .orElseThrow(() -> new ResourceNotFoundException("Purchase Order not found with id: " + purchaseOrderId));
+
+        // Update the fields
+        existingOrder.setVendorId(updatedPurchaseOrder.getVendorId());
+        existingOrder.setCompanyId(updatedPurchaseOrder.getCompanyId());
+        existingOrder.setPurchaseOrderLineItems(updatedPurchaseOrder.getPurchaseOrderLineItems());
+        existingOrder.setPurchaseOrderDate(updatedPurchaseOrder.getPurchaseOrderDate());
+        existingOrder.setPurchaseOrderDeliveryDate(updatedPurchaseOrder.getPurchaseOrderDeliveryDate());
+
+        // Attachment logic
+        if (attachment != null && !attachment.isEmpty()) {
+            String url = minioService.uploadBillAttachment(attachment, updatedPurchaseOrder.getVendorId());
+            existingOrder.setAttachmentUrls(Collections.singletonList(url));
+        }
+
+        // Recalculate totals
+        existingOrder.setTotalBeforeGST(updatedPurchaseOrder.getPurchaseOrderLineItems().stream()
+                .map(PurchaseOrderModel.PurchaseOrderLineItem::getTotalAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add));
+
+        existingOrder.setTotalGST(existingOrder.getTotalBeforeGST().multiply(updatedPurchaseOrder.getPurchaseOrderLineItems().stream()
+                .map(PurchaseOrderModel.PurchaseOrderLineItem::getGstPercent)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .divide(BigDecimal.valueOf(100))));
+
+        existingOrder.setFinalAmount(existingOrder.getTotalBeforeGST().add(existingOrder.getTotalGST()));
+
+        // Optionally update status
+        existingOrder.setStatus(updatedPurchaseOrder.getStatus());
+
+        return purchaseOrderRepository.save(existingOrder);
+    }
 
     public List<PurchaseOrderModel> getAllPurchaseOrders() {
         return purchaseOrderRepository.findAll();

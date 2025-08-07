@@ -41,6 +41,9 @@ public class MinioService {
     @Value("${minio.assetBucketName}")
     private String assetBucketName;
 
+    @Value("${minio.vendorsBucketName}")
+    private String vendorsBucketName;
+
     RestTemplate restTemplate = new RestTemplate();
 
     public String generateUUID() {
@@ -96,7 +99,9 @@ public class MinioService {
     public String uploadBillAttachment(MultipartFile file, String billId) {
         return uploadFile(billsBucketName, file, billId);
     }
-
+    public String uploadVendorAttachment(MultipartFile file, String vendorId) {
+        return uploadFile(vendorsBucketName, file, vendorId);
+    }
     public String uploadReceiptAttachment(MultipartFile file, String receiptNumber) {
         return uploadFile(receiptBucketName, file, receiptNumber);
     }

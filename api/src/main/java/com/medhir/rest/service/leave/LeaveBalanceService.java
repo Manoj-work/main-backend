@@ -89,8 +89,8 @@ public class LeaveBalanceService {
 
         // Calculate earned leaves based on policy
         double earnedLeaves = calculateMonthlyLeaves(employeeId);
-        newBalance.setAnnualLeavesEarned(earnedLeaves);
-        newBalance.setCompOffLeavesEarned(0.0);
+        newBalance.setLeavesEarnedInThisMonth(earnedLeaves);
+        newBalance.setCompOffEarnedInThisMonth(0.0);
         newBalance.setLeavesTakenInThisMonth(0.0);
 
         // Get previous month's balance
@@ -98,57 +98,23 @@ public class LeaveBalanceService {
 
         if (previousBalance == null) {
             // Case 1: No previous balance exists
-            newBalance.setAnnualLeavesCarryForwarded(0.0);
-            newBalance.setCompOffLeavesCarryForwarded(0.0);
-            newBalance.setTotalAnnualLeavesEarnedSinceJanuary(earnedLeaves);
-            newBalance.setTotalCompOffLeavesEarnedSinceJanuary(0.0);
-            newBalance.setLeavesTakenThisYear(0.0);
-            newBalance.setLeavesCarriedFromPreviousYear(0.0);
+            newBalance.setLeavesCarryForwardedFromPreviousMonth(0.0);
+            newBalance.setCompOffCarryForwardedFromPreviousMonth(0.0);
         } else {
             // Case 2: Previous balance exists - Calculate carry forward
-            double totalCompOff = previousBalance.getCompOffLeavesEarned() + previousBalance.getCompOffLeavesCarryForwarded();
-            double totalAnnual = previousBalance.getAnnualLeavesEarned() + previousBalance.getAnnualLeavesCarryForwarded();
+            double totalCompOff = previousBalance.getCompOffEarnedInThisMonth() + previousBalance.getCompOffCarryForwardedFromPreviousMonth();
+            double totalAnnual = previousBalance.getLeavesEarnedInThisMonth() + previousBalance.getLeavesCarryForwardedFromPreviousMonth();
             double leavesTaken = previousBalance.getLeavesTakenInThisMonth();
 
             // First deduct from comp-off
             if (leavesTaken <= totalCompOff) {
                 // All leaves taken from comp-off
-                newBalance.setCompOffLeavesCarryForwarded(totalCompOff - leavesTaken);
-                newBalance.setAnnualLeavesCarryForwarded(totalAnnual);
+                newBalance.setCompOffCarryForwardedFromPreviousMonth(totalCompOff - leavesTaken);
+                newBalance.setLeavesCarryForwardedFromPreviousMonth(totalAnnual);
             } else {
                 // Comp-off fully used, remaining from annual
-                newBalance.setCompOffLeavesCarryForwarded(0.0);
-                newBalance.setAnnualLeavesCarryForwarded(totalAnnual - (leavesTaken - totalCompOff));
-            }
-
-            // Carry forward yearly totals
-            newBalance.setTotalAnnualLeavesEarnedSinceJanuary(previousBalance.getTotalAnnualLeavesEarnedSinceJanuary() + earnedLeaves);
-            newBalance.setTotalCompOffLeavesEarnedSinceJanuary(previousBalance.getTotalCompOffLeavesEarnedSinceJanuary());
-            newBalance.setLeavesTakenThisYear(previousBalance.getLeavesTakenThisYear() + previousBalance.getLeavesTakenInThisMonth());
-
-            // Handle leaves carried from previous year for January
-            if (Month.valueOf(month.toUpperCase()) == Month.JANUARY) {
-                Optional<LeaveBalance> decemberBalance = leaveBalanceRepository.findByEmployeeIdAndNumericMonthAndYear(
-                        employeeId,
-                        12,  // December
-                        year - 1  // Previous year
-                );
-
-                if (decemberBalance.isPresent()) {
-                    double decTotalCompOff = decemberBalance.get().getCompOffLeavesEarned() + decemberBalance.get().getCompOffLeavesCarryForwarded();
-                    double decTotalAnnual = decemberBalance.get().getAnnualLeavesEarned() + decemberBalance.get().getAnnualLeavesCarryForwarded();
-                    double decLeavesTaken = decemberBalance.get().getLeavesTakenInThisMonth();
-
-                    // Calculate remaining leaves from December
-                    double remainingCompOff = Math.max(0, decTotalCompOff - decLeavesTaken);
-                    double remainingAnnual = decTotalAnnual - Math.max(0, decLeavesTaken - decTotalCompOff);
-
-                    newBalance.setLeavesCarriedFromPreviousYear(remainingAnnual);
-                } else {
-                    newBalance.setLeavesCarriedFromPreviousYear(0.0);
-                }
-            } else {
-                newBalance.setLeavesCarriedFromPreviousYear(previousBalance.getLeavesCarriedFromPreviousYear());
+                newBalance.setCompOffCarryForwardedFromPreviousMonth(0.0);
+                newBalance.setLeavesCarryForwardedFromPreviousMonth(totalAnnual - (leavesTaken - totalCompOff));
             }
         }
 

@@ -32,8 +32,10 @@ public class AttendanceProcessingService {
     private PublicHolidayRepository publicHolidayRepository;
     @Autowired
     private DepartmentRepository departmentRepository;
+    
     @Autowired
     private AttendanceLeaveBalanceService leaveBalanceService;
+
 
     // These would be injected from existing repositories
     // For now, I'll create placeholder methods that you can implement
@@ -174,8 +176,6 @@ public class AttendanceProcessingService {
                                    DateWiseAttendance.EmployeeAttendance employeeAttendance) {
         try {
             float currentLeaveUtilized = employeeAttendance.getLeaveUtilized();
-            int year = date.getYear();
-            int month = date.getMonthValue();
 
             switch (status) {
                 case ABSENT:
@@ -185,7 +185,7 @@ public class AttendanceProcessingService {
                     processHalfDayStatus(employeeId, date, employeeAttendance, currentLeaveUtilized);
                     break;
                 case PRESENT:
-                    processPresentStatus(employeeId, year, month, employeeAttendance, currentLeaveUtilized);
+                    processPresentStatus(employeeId, date, employeeAttendance, currentLeaveUtilized);
                     break;
             }
         } catch (Exception e) {
@@ -200,8 +200,6 @@ public class AttendanceProcessingService {
     private void processAbsentStatus(String employeeId, LocalDate date, 
                                    DateWiseAttendance.EmployeeAttendance employeeAttendance) {
         try {
-            int year = date.getYear();
-            int month = date.getMonthValue();
             log.info("Processing absent status for employee {} on date {}", employeeId, date);
             
             // Check if employee has approved leave for this date
@@ -210,7 +208,6 @@ public class AttendanceProcessingService {
             if (hasApprovedLeave) {
                 // Employee has approved leave, set leaveUtilized to 1.0 (full day)
                 employeeAttendance.setLeaveUtilized(1.0f);
-                updateLeaveBalance(employeeId, year, month, 1.0f, true);
                 log.info("Employee {} has approved leave for date {}, set leaveUtilized to 1.0", employeeId, date);
             } else {
                 // No approved leave, set leaveUtilized to 0.0
@@ -230,8 +227,6 @@ public class AttendanceProcessingService {
                                     DateWiseAttendance.EmployeeAttendance employeeAttendance, 
                                     float currentLeaveUtilized) {
         try {
-            int year = date.getYear();
-            int month = date.getMonthValue();
             log.info("Processing half-day status for employee {} on date {} with current leaveUtilized: {}", 
                      employeeId, date, currentLeaveUtilized);
             
@@ -242,7 +237,6 @@ public class AttendanceProcessingService {
                 if (hasApprovedLeave) {
                     // Employee has approved leave, set leaveUtilized to 0.5 (half day)
                     employeeAttendance.setLeaveUtilized(0.5f);
-                    updateLeaveBalance(employeeId, year, month, 0.5f, true);
                     log.info("Employee {} has approved leave for date {}, set leaveUtilized to 0.5", employeeId, date);
                 } else {
                     // No approved leave, set leaveUtilized to 0.0
@@ -252,7 +246,6 @@ public class AttendanceProcessingService {
             } else if (currentLeaveUtilized == 1.0f) {
                 // Full day leave was utilized, reduce by 0.5
                 employeeAttendance.setLeaveUtilized(0.5f);
-                updateLeaveBalance(employeeId, year, month, 0.5f, false);
                 log.info("Employee {} had full day leave, reduced to 0.5", employeeId);
             }
             // If currentLeaveUtilized is 0.5f, no change needed
@@ -265,16 +258,15 @@ public class AttendanceProcessingService {
     /**
      * Process present status - reduce leave balance if leave was utilized
      */
-    private void processPresentStatus(String employeeId, int year, int month, 
+    private void processPresentStatus(String employeeId, LocalDate date, 
                                     DateWiseAttendance.EmployeeAttendance employeeAttendance, 
                                     float currentLeaveUtilized) {
         try {
-            log.info("Processing present status for employee {} in {}-{} with current leaveUtilized: {}", 
-                     employeeId, year, month, currentLeaveUtilized);
+            log.info("Processing present status for employee {} on date {} with current leaveUtilized: {}", 
+                     employeeId, date, currentLeaveUtilized);
             
             if (currentLeaveUtilized > 0.0f) {
                 // Reduce leave balance by the amount that was utilized
-                updateLeaveBalance(employeeId, year, month, currentLeaveUtilized, false);
                 employeeAttendance.setLeaveUtilized(0.0f);
             }
             
@@ -283,16 +275,6 @@ public class AttendanceProcessingService {
         }
     }
 
-    /**
-     * Update leave balance for the employee
-     */
-    private void updateLeaveBalance(String employeeId, int year, int month, float amount, boolean isAdding) {
-        try {
-            leaveBalanceService.updateLeaveBalance(employeeId, year, month, amount, isAdding);
-        } catch (Exception e) {
-            log.error("Error updating leave balance for employee {} in {}-{}: {}", 
-                     employeeId, year, month, e.getMessage());
-        }
-    }
+
 
 } 

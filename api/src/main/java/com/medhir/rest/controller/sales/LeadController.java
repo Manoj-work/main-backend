@@ -89,6 +89,20 @@ public LeadResponseDTO updateLead(
             pipelineStageService, employeeService
     );
 }
+    @PutMapping(path = "/freeze/{leadId}", consumes = {"multipart/form-data"})
+    public LeadResponseDTO updateLeadagain(
+            @PathVariable String leadId,
+            @RequestParam("leadData") String leadDataJson,
+            @RequestParam(value = "freezingAmountProofFile", required = false) MultipartFile freezingAmountProofFile
+    ) throws Exception {
+        ObjectMapper objectMapper = new ObjectMapper();
+        LeadRequestDTO leadData = objectMapper.readValue(leadDataJson, LeadRequestDTO.class);
+
+        return LeadMapper.mapToResponseDTO(
+                leadService.updateLeadagain(leadId, leadData, freezingAmountProofFile),
+                pipelineStageService, employeeService
+        );
+    }
 
     @GetMapping("/{leadId}")
     public LeadResponseDTO getLeadById(@PathVariable String leadId) {

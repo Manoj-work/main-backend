@@ -124,10 +124,15 @@ public class LeadService {
         if (dto.getReferralName() != null) lead.setReferralName(dto.getReferralName());
         if (dto.getAlternateContactNumber() != null) lead.setAlternateContactNumber(dto.getAlternateContactNumber());
         if (dto.getFirstMeetingDate() != null) lead.setFirstMeetingDate(dto.getFirstMeetingDate());
-        if (dto.getConsultationFee() != null) lead.setConsultationFee(dto.getConsultationFee());
+        if (dto.getFreezingAmount() != null) lead.setFreezingAmount(dto.getFreezingAmount());
+        if (dto.getFirstCallDate() != null) lead.setFirstCallDate(dto.getFirstCallDate());
+        if (dto.getFreezingAmountProof() != null) lead.setFreezingAmountProof(dto.getFreezingAmountProof());
+        if (dto.getFreezingPaymentDate() != null) lead.setFreezingPaymentDate(dto.getFreezingPaymentDate());
+        if (dto.getFreezingPaymentMode() != null) lead.setFreezingPaymentMode(dto.getFreezingPaymentMode());
+        if (dto.getIsFreeze() != null) lead.setIsFreeze(dto.getIsFreeze());
         if (dto.getDesignTimeline() != null) lead.setDesignTimeline(dto.getDesignTimeline());
         if (dto.getFloorPlan() != null) lead.setFloorPlan(dto.getFloorPlan());
-        if (dto.getProject_name() != null) lead.setProject_name(dto.getProject_name());
+        if (dto.getProjectName() != null) lead.setProjectName(dto.getProjectName());
         if (dto.getCompanyId() != null) lead.setCompanyId(dto.getCompanyId());
         if (dto.getRequirements() != null) lead.setRequirements(dto.getRequirements());
 
@@ -219,7 +224,7 @@ public class LeadService {
         // Handle customer ID generation based on phone number
         handleCustomerIdGeneration(lead);
 
-        lead.setProjectName(generatedId.generateProjectId("GW-", LeadModel.class, "projectName"));
+        lead.setProjectId(generatedId.generateProjectId("GW-", LeadModel.class, "projectId"));
 
         setDefaultStageIdIfMissing(lead);
         validateStageId(lead.getStageId());
@@ -264,6 +269,18 @@ public class LeadService {
         if (floorPlanFile != null && !floorPlanFile.isEmpty()) {
             String floorPlanFileUrl = minioService.uploadDocumentsImg(floorPlanFile, leadId);
             existingLead.setFloorPlan(floorPlanFileUrl);
+        }
+        if (existingLead.getStageId() != null && !existingLead.getStageId().trim().isEmpty()) {
+            validateStageId(existingLead.getStageId());
+        }
+        return leadRepository.save(existingLead);
+    }
+    public LeadModel updateLeadagain(String leadId, LeadRequestDTO dto,MultipartFile freezingAmountProofFile) {
+        LeadModel existingLead = getLeadByLeadId(leadId);
+        assignLeadFields(existingLead, dto);
+        if (freezingAmountProofFile != null && !freezingAmountProofFile.isEmpty()) {
+            String freezingAmountProofFileUrl = minioService.uploadDocumentsImg(freezingAmountProofFile, leadId);
+            existingLead.setFreezingAmountProof(freezingAmountProofFileUrl);
         }
         if (existingLead.getStageId() != null && !existingLead.getStageId().trim().isEmpty()) {
             validateStageId(existingLead.getStageId());
@@ -821,7 +838,7 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         stats.setTotalLeads(leads.size());
         
         // Get stage names for counting
-         var newStage = pipelineStageService.getStageByName("New");
+        var newStage = pipelineStageService.getStageByName("New");
         var assignedStage = pipelineStageService.getStageByName("Assigned");
         var semiStage = pipelineStageService.getStageByName("Semi");
         var potentialStage = pipelineStageService.getStageByName("Potential");
@@ -1141,6 +1158,7 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         private String priority;
         private String dateOfCreation;
         private Float budget;
+        private Boolean isFreeze;
         // getters and setters
         public String getLeadId() { return leadId; }
         public void setLeadId(String leadId) { this.leadId = leadId; }
@@ -1158,6 +1176,8 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         public void setDateOfCreation(String dateOfCreation) { this.dateOfCreation = dateOfCreation; }
         public Float getBudget() { return budget; }
         public void setBudget(Float budget) { this.budget = budget; }
+        public Boolean getIsFreeze() { return isFreeze; }
+        public void setIsFreeze(Boolean isFreeze) { this.isFreeze = isFreeze; }
     }
 
     public static class KanbanStageGroupDTO {
@@ -1222,6 +1242,7 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
         dto.setPriority(p.getPriority());
         dto.setDateOfCreation(p.getDateOfCreation());
         dto.setBudget(p.getBudget());
+        dto.setIsFreeze(p.getIsFreeze());
         return dto;
     }).collect(Collectors.toList());
 

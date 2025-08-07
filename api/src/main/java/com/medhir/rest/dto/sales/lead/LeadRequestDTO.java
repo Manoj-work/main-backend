@@ -15,7 +15,7 @@ import java.util.List;
 public class LeadRequestDTO {
     private String companyId;
     private String name;
-    
+    private String projectName;
     @Pattern(regexp = "^[0-9]{10}$", message = "Contact number must be 10 digits")
     private String contactNumber;
     
@@ -24,10 +24,15 @@ public class LeadRequestDTO {
     private String alternateContactNumber;
     private String referralName;
     private String firstMeetingDate;
-    private Float consultationFee;
+    private String firstCallDate;
+    private String freezingAmountProof;
+    private Float freezingAmount;
+    private String freezingPaymentDate;
+    private String freezingPaymentMode;
+    private Boolean isFreeze;
     private String designTimeline;
     private String floorPlan;
-    private String project_name;
+
 
 
     private String projectType;

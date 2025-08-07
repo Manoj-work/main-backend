@@ -5,9 +5,7 @@ public enum FormType {
     JUNK("JUNK", "JunkReasonModal", "Opens JunkReasonModal - Collects reason for marking lead as junk"),
     LOST("LOST", "LostLeadModal", "Opens LostLeadModal - Collects reason for marking lead as lost"),
     SEMI("SEMI", "SemiForm", "For onboarding forms - Generic onboarding form type"),
-    ASSIGNED("ASSIGNED", "AsssignedForm", "For approval forms - Generic approval form type"),
     CUSTOM("CUSTOM", "CustomForm", "For custom forms - Generic custom form type"),
-    FREEZE("FREEZE", "FreezeForm", "For approval forms - Generic approval form type"),
     POTENTIAL("POTENTIAL", "PotentialForm", "For approval forms - Generic approval form type"),
     HIGHPOTENTIAL("HIGH POTENTIAL", "HighPotentialForm", "For approval forms - Generic approval form type");
 

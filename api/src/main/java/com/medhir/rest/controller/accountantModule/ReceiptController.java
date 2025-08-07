@@ -67,10 +67,6 @@ public class ReceiptController {
         return ResponseEntity.ok(receiptService.getUnallocatedReceipts(projectId));
     }
 
-    /**
-     * Get the next auto-generated receipt number for a company
-     * This endpoint can be used by frontend to pre-populate the receipt number field
-     */
     @GetMapping("/next-number/company/{companyId}")
     public ResponseEntity<Map<String, String>> getNextReceiptNumber(@PathVariable String companyId) {
         try {

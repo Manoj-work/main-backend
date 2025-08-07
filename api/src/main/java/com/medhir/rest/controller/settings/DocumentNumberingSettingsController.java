@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/document-numbering-settings")
+@RequestMapping("/api/settings/account")
 public class DocumentNumberingSettingsController {
 
     @Autowired
@@ -21,9 +21,11 @@ public class DocumentNumberingSettingsController {
         return ResponseEntity.ok(documentNumberingSettingsService.getDocumentNumberingSettingsByCompany(companyId));
     }
 
-    @PostMapping
+    @PostMapping("/company/{companyId}")
     public ResponseEntity<DocumentNumberingSettingsModel> createDocumentNumberingSettings(
+            @PathVariable String companyId,
             @Valid @RequestBody DocumentNumberingSettingsModel settings) {
+        settings.setCompanyId(companyId);
         return ResponseEntity.ok(documentNumberingSettingsService.createDocumentNumberingSettings(settings));
     }
 
@@ -40,60 +42,50 @@ public class DocumentNumberingSettingsController {
         return ResponseEntity.ok(Map.of("message", "Document numbering settings deleted successfully"));
     }
 
-    // Number generation endpoints
-    @PostMapping("/company/{companyId}/generate-invoice-number")
+    // Document numbering specific endpoints
+    @PostMapping("/document-numbering/company/{companyId}/generate-invoice-number")
     public ResponseEntity<Map<String, String>> generateNextInvoiceNumber(@PathVariable String companyId) {
         String nextNumber = documentNumberingSettingsService.generateNextInvoiceNumber(companyId);
         return ResponseEntity.ok(Map.of("nextInvoiceNumber", nextNumber));
     }
 
-    @PostMapping("/company/{companyId}/generate-purchase-order-number")
+    @PostMapping("/document-numbering/company/{companyId}/generate-purchase-order-number")
     public ResponseEntity<Map<String, String>> generateNextPurchaseOrderNumber(@PathVariable String companyId) {
         String nextNumber = documentNumberingSettingsService.generateNextPurchaseOrderNumber(companyId);
         return ResponseEntity.ok(Map.of("nextPurchaseOrderNumber", nextNumber));
     }
 
-    @PostMapping("/company/{companyId}/generate-receipt-number")
+    @PostMapping("/document-numbering/company/{companyId}/generate-receipt-number")
     public ResponseEntity<Map<String, String>> generateNextReceiptNumber(@PathVariable String companyId) {
         String nextNumber = documentNumberingSettingsService.generateNextReceiptNumber(companyId);
         return ResponseEntity.ok(Map.of("nextReceiptNumber", nextNumber));
     }
 
     // Preview endpoints (without incrementing)
-    @GetMapping("/company/{companyId}/preview-invoice-number")
+    @GetMapping("/document-numbering/company/{companyId}/preview-invoice-number")
     public ResponseEntity<Map<String, String>> previewNextInvoiceNumber(@PathVariable String companyId) {
         String nextNumber = documentNumberingSettingsService.previewNextInvoiceNumber(companyId);
         return ResponseEntity.ok(Map.of("nextInvoiceNumber", nextNumber));
     }
 
-    @GetMapping("/company/{companyId}/preview-purchase-order-number")
+    @GetMapping("/document-numbering/company/{companyId}/preview-purchase-order-number")
     public ResponseEntity<Map<String, String>> previewNextPurchaseOrderNumber(@PathVariable String companyId) {
         String nextNumber = documentNumberingSettingsService.previewNextPurchaseOrderNumber(companyId);
         return ResponseEntity.ok(Map.of("nextPurchaseOrderNumber", nextNumber));
     }
 
-    @GetMapping("/company/{companyId}/preview-receipt-number")
+    @GetMapping("/document-numbering/company/{companyId}/preview-receipt-number")
     public ResponseEntity<Map<String, String>> previewNextReceiptNumber(@PathVariable String companyId) {
         String nextNumber = documentNumberingSettingsService.previewNextReceiptNumber(companyId);
         return ResponseEntity.ok(Map.of("nextReceiptNumber", nextNumber));
     }
 
     // Test endpoint to create default settings
-    @PostMapping("/company/{companyId}/create-default")
-    public ResponseEntity<DocumentNumberingSettingsModel> createDefaultSettings(@PathVariable String companyId) {
-        DocumentNumberingSettingsModel defaultSettings = DocumentNumberingSettingsModel.builder()
-                .companyId(companyId)
-                .invoicePrefix("INV-")
-                .invoiceStartingNumber(1001)
-                .invoiceCurrentNumber(1001)
-                .purchaseOrderPrefix("PO-")
-                .purchaseOrderStartingNumber(1001)
-                .purchaseOrderCurrentNumber(1001)
-                .receiptPrefix("RCPT-")
-                .receiptStartingNumber(1001)
-                .receiptCurrentNumber(1001)
-                .build();
+    @PostMapping("/document-numbering/company/{companyId}/create-default")
+    public ResponseEntity<DocumentNumberingSettingsModel> createDefaultSettings(
+            @PathVariable String companyId,
+            @RequestBody(required = false) DocumentNumberingSettingsModel customDefaults) {
         
-        return ResponseEntity.ok(documentNumberingSettingsService.createDocumentNumberingSettings(defaultSettings));
+        return ResponseEntity.ok(documentNumberingSettingsService.createDefaultDocumentNumberingSettings(companyId, customDefaults));
     }
 } 

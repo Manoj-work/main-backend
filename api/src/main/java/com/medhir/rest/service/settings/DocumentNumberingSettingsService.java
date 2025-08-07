@@ -94,6 +94,36 @@ public class DocumentNumberingSettingsService {
     }
 
     /**
+     * Create default document numbering settings with optional custom defaults
+     */
+    public DocumentNumberingSettingsModel createDefaultDocumentNumberingSettings(String companyId, DocumentNumberingSettingsModel customDefaults) {
+        // Use custom defaults if provided, otherwise use minimal defaults
+        DocumentNumberingSettingsModel defaultSettings = DocumentNumberingSettingsModel.builder()
+                .companyId(companyId)
+                .invoicePrefix(customDefaults != null && customDefaults.getInvoicePrefix() != null ? 
+                    customDefaults.getInvoicePrefix() : "")
+                .invoiceStartingNumber(customDefaults != null && customDefaults.getInvoiceStartingNumber() != null ? 
+                    customDefaults.getInvoiceStartingNumber() : 1)
+                .invoiceCurrentNumber(customDefaults != null && customDefaults.getInvoiceCurrentNumber() != null ? 
+                    customDefaults.getInvoiceCurrentNumber() : 1)
+                .purchaseOrderPrefix(customDefaults != null && customDefaults.getPurchaseOrderPrefix() != null ? 
+                    customDefaults.getPurchaseOrderPrefix() : "")
+                .purchaseOrderStartingNumber(customDefaults != null && customDefaults.getPurchaseOrderStartingNumber() != null ? 
+                    customDefaults.getPurchaseOrderStartingNumber() : 1)
+                .purchaseOrderCurrentNumber(customDefaults != null && customDefaults.getPurchaseOrderCurrentNumber() != null ? 
+                    customDefaults.getPurchaseOrderCurrentNumber() : 1)
+                .receiptPrefix(customDefaults != null && customDefaults.getReceiptPrefix() != null ? 
+                    customDefaults.getReceiptPrefix() : "")
+                .receiptStartingNumber(customDefaults != null && customDefaults.getReceiptStartingNumber() != null ? 
+                    customDefaults.getReceiptStartingNumber() : 1)
+                .receiptCurrentNumber(customDefaults != null && customDefaults.getReceiptCurrentNumber() != null ? 
+                    customDefaults.getReceiptCurrentNumber() : 1)
+                .build();
+        
+        return createDocumentNumberingSettings(defaultSettings);
+    }
+
+    /**
      * Generate next invoice number and increment the counter
      */
     public synchronized String generateNextInvoiceNumber(String companyId) {

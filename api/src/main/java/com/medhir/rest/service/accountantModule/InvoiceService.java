@@ -13,6 +13,7 @@ import com.medhir.rest.repository.accountantModule.InvoiceRepository;
 import com.medhir.rest.repository.accountantModule.ReceiptRepository;
 import com.medhir.rest.model.sales.LeadModel;
 import com.medhir.rest.repository.sales.LeadRepository;
+import com.medhir.rest.service.settings.DocumentNumberingSettingsService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -34,19 +35,31 @@ public class InvoiceService {
     private final InvoiceMapper invoiceMapper;
     private final CustomerRepository customerRepository;
     private final ReceiptRepository receiptRepository;
+    private final DocumentNumberingSettingsService documentNumberingSettingsService;
 
     @Transactional
     public Invoice createInvoice(InvoiceCreateDTO dto) {
 
-
+        // Generate invoice number if not provided
+        String invoiceNumber = dto.getInvoiceNumber();
+        if (invoiceNumber == null || invoiceNumber.trim().isEmpty()) {
+            try {
+                invoiceNumber = documentNumberingSettingsService.generateNextInvoiceNumber(dto.getCompanyId());
+            } catch (ResourceNotFoundException e) {
+                throw new ResourceNotFoundException("Document numbering settings not found for company: " + dto.getCompanyId() + ". Please configure document numbering settings first.");
+            }
+        }
 
         // Check for duplicate invoice number
-        if (invoiceRepository.existsByInvoiceNumber(dto.getInvoiceNumber())) {
-            throw new DuplicateResourceException("Invoice number already exists!");
+        if (invoiceRepository.existsByInvoiceNumber(invoiceNumber)) {
+            throw new DuplicateResourceException("Invoice number already exists: " + invoiceNumber);
         }
 
         // Map DTO to Invoice model (basic fields, items, totals, etc.)
         Invoice invoice = invoiceMapper.toInvoice(dto);
+        
+        // Set the generated invoice number
+        invoice.setInvoiceNumber(invoiceNumber);
 
         // Allocate linked receipts if provided
         Float totalAllocated = 0F;
@@ -75,7 +88,7 @@ public class InvoiceService {
                 // Update Receipt's linkedInvoices
                 receipt.getLinkedInvoices().add(
                         Receipt.LinkedInvoice.builder()
-                                .invoiceNumber(dto.getInvoiceNumber())
+                                .invoiceNumber(invoiceNumber)
                                 .amountAllocated(linked.getAmountAllocated())
                                 .build()
                 );
@@ -346,6 +359,18 @@ public class InvoiceService {
             );
 
         }).collect(Collectors.toList());
+    }
+
+    /**
+     * Get the next invoice number for a company without generating it
+     * This method is used by the controller to pre-populate the invoice number field
+     */
+    public String getNextInvoiceNumber(String companyId) {
+        try {
+            return documentNumberingSettingsService.previewNextInvoiceNumber(companyId);
+        } catch (ResourceNotFoundException e) {
+            throw new ResourceNotFoundException("Document numbering settings not found for company: " + companyId + ". Please configure document numbering settings first.");
+        }
     }
 
 }

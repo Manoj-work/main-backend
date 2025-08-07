@@ -14,6 +14,7 @@ import com.medhir.rest.repository.accountantModule.InvoiceRepository;
 import com.medhir.rest.repository.accountantModule.ReceiptRepository;
 import com.medhir.rest.model.sales.LeadModel;
 import com.medhir.rest.repository.sales.LeadRepository;
+import com.medhir.rest.service.settings.DocumentNumberingSettingsService;
 import com.medhir.rest.utils.MinioService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,6 +35,7 @@ public class ReceiptService {
     private final InvoiceRepository invoiceRepository;
     private final ReceiptMapper receiptMapper;
     private final CustomerRepository customerRepository;
+    private final DocumentNumberingSettingsService documentNumberingSettingsService;
 
     @Autowired
     private LeadRepository leadRepository;
@@ -45,8 +47,19 @@ public class ReceiptService {
     public Receipt createReceipt(ReceiptCreateDTO dto,MultipartFile attachment) {
 
         log.info("Received create receipt req : {}" ,dto);
-        if (receiptRepository.findByReceiptNumber(dto.getReceiptNumber()).isPresent()) {
-            throw new DuplicateResourceException("Receipt number already exists: " + dto.getReceiptNumber());
+        
+        // Generate receipt number if not provided
+        String receiptNumber = dto.getReceiptNumber();
+        if (receiptNumber == null || receiptNumber.trim().isEmpty()) {
+            try {
+                receiptNumber = documentNumberingSettingsService.generateNextReceiptNumber(dto.getCompanyId());
+            } catch (ResourceNotFoundException e) {
+                throw new ResourceNotFoundException("Document numbering settings not found for company: " + dto.getCompanyId() + ". Please configure document numbering settings first.");
+            }
+        }
+
+        if (receiptRepository.findByReceiptNumber(receiptNumber).isPresent()) {
+            throw new DuplicateResourceException("Receipt number already exists: " + receiptNumber);
         }
 
 
@@ -55,9 +68,13 @@ public class ReceiptService {
 
 
         Receipt receipt = receiptMapper.toReceipt(dto);
+        
+        // Set the generated receipt number
+        receipt.setReceiptNumber(receiptNumber);
+        
         log.info("mapped to dto");
         if (attachment != null && !attachment.isEmpty()) {
-            String url = minioService.uploadReceiptAttachment(attachment, dto.getReceiptNumber());
+            String url = minioService.uploadReceiptAttachment(attachment, receiptNumber);
 //            dto.setReceiptFileUrl(Collections.singletonList(url));
             receipt.setReceiptFileUrl(url);
             dto.setReceiptFileUrl(url);
@@ -381,5 +398,16 @@ public class ReceiptService {
         return new UnallocatedReceiptsResponse(unallocatedReceipts, totalUnallocated);
     }
 
+    /**
+     * Get the next receipt number for a company without generating it
+     * This method is used by the controller to pre-populate the receipt number field
+     */
+    public String getNextReceiptNumber(String companyId) {
+        try {
+            return documentNumberingSettingsService.previewNextReceiptNumber(companyId);
+        } catch (ResourceNotFoundException e) {
+            throw new ResourceNotFoundException("Document numbering settings not found for company: " + companyId + ". Please configure document numbering settings first.");
+        }
+    }
 
 }

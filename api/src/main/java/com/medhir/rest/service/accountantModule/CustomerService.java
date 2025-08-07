@@ -51,6 +51,7 @@ public class CustomerService {
                 .build();
 
         return customerRepository.save(customer);
+
     }
 
     public Customer updateCustomer(String customerId, CustomerUpdateDTO customerUpdateDTO) {

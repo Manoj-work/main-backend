@@ -48,4 +48,18 @@ public class InvoiceController {
         return ResponseEntity.ok(invoices);
     }
 
+    /**
+     * Get the next auto-generated invoice number for a company
+     * This endpoint can be used by frontend to pre-populate the invoice number field
+     */
+    @GetMapping("/next-number/company/{companyId}")
+    public ResponseEntity<Map<String, String>> getNextInvoiceNumber(@PathVariable String companyId) {
+        try {
+            String nextNumber = invoiceService.getNextInvoiceNumber(companyId);
+            return ResponseEntity.ok(Map.of("nextInvoiceNumber", nextNumber));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
 }

@@ -169,7 +169,7 @@ public class DocumentNumberingSettingsService {
 
     /**
      * Preview next purchase order number without incrementing
-     */
+//     */
     public String previewNextPurchaseOrderNumber(String companyId) {
         DocumentNumberingSettingsModel settings = getDocumentNumberingSettingsByCompany(companyId);
         return settings.getNextPurchaseOrderNumber();

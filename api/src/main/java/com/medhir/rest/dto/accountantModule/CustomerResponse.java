@@ -17,6 +17,7 @@ public class CustomerResponse {
     private String customerName;
     private String companyName;
     private String email;
+    private String gst;
     private String contactNumber;
     private String address;
     private AddressDetails addressDetails;

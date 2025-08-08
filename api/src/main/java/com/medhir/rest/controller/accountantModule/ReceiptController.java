@@ -56,25 +56,12 @@ public class ReceiptController {
         return ResponseEntity.ok(receiptService.getReceiptsByProjectId(projectId));
     }
 
-//    @GetMapping("/project/{projectName}")
-//    public ResponseEntity<List<ReceiptResponse>> getReceiptsByProject(@PathVariable String projectName) {
-//        return ResponseEntity.ok(receiptService.getReceiptsByProjectName(projectName));
-//    }
-
 
     @GetMapping("/unallocated/project/{projectId}")
     public ResponseEntity<UnallocatedReceiptsResponse> getUnallocatedReceipts(@PathVariable String projectId) {
         return ResponseEntity.ok(receiptService.getUnallocatedReceipts(projectId));
     }
 
-    @GetMapping("/next-number/company/{companyId}")
-    public ResponseEntity<Map<String, String>> getNextReceiptNumber(@PathVariable String companyId) {
-        try {
-            String nextNumber = receiptService.getNextReceiptNumber(companyId);
-            return ResponseEntity.ok(Map.of("nextReceiptNumber", nextNumber));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
-        }
-    }
+
 
 }

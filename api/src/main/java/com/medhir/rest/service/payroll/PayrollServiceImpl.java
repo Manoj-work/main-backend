@@ -84,8 +84,8 @@ public class PayrollServiceImpl implements PayrollService {
                     log.info("Generated payroll for employee: {}", employee.getEmployeeId());
                 } else {
                     failedEmployeeIds.add(employee.getEmployeeId());
-                    failureReasons.add("Invalid attendance calculation - paid days validation failed");
-                    log.warn("Skipped payroll generation for employee: {} due to calculation validation failure", employee.getEmployeeId());
+                    failureReasons.add("No attendance records found for the month");
+                    log.warn("Skipped payroll generation for employee: {} due to missing attendance records", employee.getEmployeeId());
                 }
             } catch (Exception e) {
                 failedEmployeeIds.add(employee.getEmployeeId());
@@ -235,6 +235,13 @@ public class PayrollServiceImpl implements PayrollService {
 
         // Calculate paid days
         PaidDaysResult paidDaysResult = calculatePaidDays(employee, year, month, daysInMonth);
+        
+        // If no attendance records found, return null to indicate failure
+        if (paidDaysResult == null) {
+            log.error("Employee: {}, No attendance records found for month {}-{}, skipping payroll generation", 
+                    employeeId, year, month);
+            return null;
+        }
         
         if (!paidDaysResult.isValid()) {
             log.error("Employee: {}, Invalid paid days calculation. Paid: {}, Absent: {}, Total: {}, Days in month: {}", 
@@ -425,6 +432,9 @@ public class PayrollServiceImpl implements PayrollService {
         // Get all DateWiseAttendance records for the month
         List<DateWiseAttendance> monthlyAttendance = dateWiseAttendanceRepository.findByYearAndMonth(year, month);
         
+        // Check if employee has any attendance records for the month
+        boolean hasAnyAttendanceRecord = false;
+        
         // Process each day of the month
         for (int day = 1; day <= daysInMonth; day++) {
             LocalDate currentDate = LocalDate.of(year, month, day);
@@ -441,6 +451,7 @@ public class PayrollServiceImpl implements PayrollService {
                     if (attendance.getEmployeeAttendance() != null && 
                         attendance.getEmployeeAttendance().containsKey(employeeId)) {
                         employeeAttendance = attendance.getEmployeeAttendance().get(employeeId);
+                        hasAnyAttendanceRecord = true;
                         break;
                     }
                 }
@@ -495,10 +506,16 @@ public class PayrollServiceImpl implements PayrollService {
                     log.debug("Employee: {}, Day: {}, Status: Absent", employeeId, day);
                 }
             } else {
-                // No attendance record found = absent
-                absentDays += 1.0;
-                log.debug("Employee: {}, Day: {}, Status: Absent (No Record)", employeeId, day);
+                // No attendance record found for this day
+                log.debug("Employee: {}, Day: {}, Status: No Record", employeeId, day);
             }
+        }
+        
+        // If employee has no attendance records at all, return null to indicate failure
+        if (!hasAnyAttendanceRecord) {
+            log.warn("Employee: {} has no attendance records for month {}-{}, skipping payroll generation", 
+                    employeeId, year, month);
+            return null;
         }
         
         double totalPaidDays = presentDays + halfDays + holidayDays;

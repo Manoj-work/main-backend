@@ -31,10 +31,9 @@ public class LeaveTypeService {
         companyService.getCompanyById(leaveType.getCompanyId())
             .orElseThrow(() -> new ResourceNotFoundException("Company not found with id: " + leaveType.getCompanyId()));
 
-        if (leaveTypeRepository.existsByLeaveTypeName(leaveType.getLeaveTypeName())) {
+        if (leaveTypeRepository.existsByLeaveTypeNameAndCompanyId(leaveType.getLeaveTypeName(),leaveType.getCompanyId())) {
             throw new DuplicateResourceException("Leave type with this name " + leaveType.getLeaveTypeName() +" already exists");
         }
-
 
         String newLeaveTypeId = "LT" + snowflakeIdGenerator.nextId();
 

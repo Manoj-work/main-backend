@@ -62,7 +62,7 @@ public class BillModel {
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
     private String billDate;
 
-    @NotBlank(message = "Due date is required")
+
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
     private String dueDate;
 
@@ -96,7 +96,10 @@ public class BillModel {
     @NotNull(message = "Final amount is required")
     @DecimalMin(value = "0.0", inclusive = true, message = "Final amount cannot be negative")
     private BigDecimal finalAmount;
-
+    private String placeOfSupply; // "Interstate" or "Intrastate"
+    private BigDecimal cgst;
+    private BigDecimal sgst;
+    private BigDecimal igst;
 
 
     @Builder.Default

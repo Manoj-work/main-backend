@@ -4,9 +4,13 @@ public enum FormType {
     CONVERTED("CONVERTED", "ConvertLeadModal", "Opens ConvertLeadModal - Collects conversion data (final quotation, signup amount, payment details, etc.)"),
     JUNK("JUNK", "JunkReasonModal", "Opens JunkReasonModal - Collects reason for marking lead as junk"),
     LOST("LOST", "LostLeadModal", "Opens LostLeadModal - Collects reason for marking lead as lost"),
-    ONBOARDING("ONBOARDING", "OnboardingForm", "For onboarding forms - Generic onboarding form type"),
-    APPROVAL("APPROVAL", "ApprovalForm", "For approval forms - Generic approval form type"),
-    CUSTOM("CUSTOM", "CustomForm", "For custom forms - Generic custom form type");
+    SEMI("SEMI", "SemiForm", "For onboarding forms - Generic onboarding form type"),
+    ASSIGNED("ASSIGNED", "AsssignedForm", "For approval forms - Generic approval form type"),
+    CUSTOM("CUSTOM", "CustomForm", "For custom forms - Generic custom form type"),
+    FREEZE("FREEZE", "FreezeForm", "For approval forms - Generic approval form type"),
+    POTENTIAL("POTENTIAL", "PotentialForm", "For approval forms - Generic approval form type"),
+    HIGHPOTENTIAL("HIGH POTENTIAL", "HighPotentialForm", "For approval forms - Generic approval form type");
+
 
     private final String value;
     private final String modalName;

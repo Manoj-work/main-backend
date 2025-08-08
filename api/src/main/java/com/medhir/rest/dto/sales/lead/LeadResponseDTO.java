@@ -13,15 +13,24 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class LeadResponseDTO {
+    private String companyId;
     private String leadId;
     private String name;
     private String contactNumber;
     private String email;
     private String projectType;
-    private String propertyType;
+
     private String address;
-    private String area;
-    private String budget;
+    private Float area;
+    private String alternateContactNumber;
+    private String referralName;
+    private String firstMeetingDate;
+    private Float consultationFee;
+    private String designTimeline;
+    private String floorPlan;
+    private String project_name;
+
+    private Float budget;
     private String designStyle;
     private String leadSource;
     private String notes;
@@ -35,19 +44,20 @@ public class LeadResponseDTO {
     private String designerName;
     private String submittedBy;
     private String submittedByName;
-    private String quotedAmount;
-    private String finalQuotation;
-    private String signupAmount;
+    private Float quotedAmount;
+    private Float finalQuotation;
+    private Float signupAmount;
     private String paymentDate;
     private String paymentMode;
     private String panNumber;
-    private String discount;
+    private Float discount;
     private String reasonForLost;
     private String reasonForJunk;
     private String paymentDetailsFileName;
     private String bookingFormFileName;
-    private String initialQuote;
-    private String projectTimeline;
+    private Float initialQuote;
+    private String completionTimeline;
+    private String requirements;
     private String assignedSalesRep;
     private String assignedDesigner;
     private String createdAt;

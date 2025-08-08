@@ -27,8 +27,7 @@ import java.util.List;
 @EnableWebSecurity
 public class SecurityConfig {
 
-
-    @Value("${frontend.testUrl}")
+    @Value("${frontend.testUrl:}")
     private String backendTesUrl;
 
 
@@ -49,9 +48,9 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/auth/**",
                                 "/api/auth/**",
-                                "/actuator/**",
-                                "/leads/**",
-                                "/pipeline-stages/**"
+                                "/actuator/**"
+//                                "/leads/**",
+//                                "/pipeline-stages/**"
                         ).permitAll()
                         .requestMatchers("/**").hasAnyAuthority("COMPANY_HEAD", "SUPERADMIN","EMPLOYEE","ADMIN","MANAGER")
 

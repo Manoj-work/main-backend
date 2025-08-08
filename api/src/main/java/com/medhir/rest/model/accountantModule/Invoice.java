@@ -9,7 +9,6 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -36,10 +35,10 @@ public class Invoice {
 
     private List<InvoiceItem> items;
 
-    private BigDecimal subtotal;
-    private BigDecimal totalGst;
-    private BigDecimal totalAmount;
-    private BigDecimal amountReceived;
+    private Float subtotal;
+    private Float totalGst;
+    private Float totalAmount;
+    private Float amountReceived;
     @Builder.Default
     private Status status = Status.PENDING;
     @Builder.Default
@@ -51,14 +50,22 @@ public class Invoice {
     @NoArgsConstructor
     public static class LinkedReceipt {
         private String receiptNumber;
-        private BigDecimal amountAllocated;
+        private Float amountAllocated;
     }
 
-    public BigDecimal getAmountRemaining() {
-        // If amountReceived is null → treat it as ZERO
-        BigDecimal received = amountReceived == null ? BigDecimal.ZERO : amountReceived;
-        return totalAmount.subtract(received);
+//    public Float getAmountRemaining() {
+//        // If amountReceived is null → treat it as ZERO
+//        Float received = amountReceived == 0F ? 0F : amountReceived;
+//        return totalAmount - received;
+//    }
+
+    public Float getAmountRemaining() {
+        // amountReceived and totalAmount are Float wrappers, can be null
+        float received = amountReceived != null ? amountReceived : 0f;
+        float total = totalAmount != null ? totalAmount : 0f;
+        return total - received;
     }
+
 
 
     @Data
@@ -74,6 +81,14 @@ public class Invoice {
         private double rate;
         private double gstPercentage;
         private double total;        // Total for this line item
+    }
+    @Data
+    @Builder
+    @AllArgsConstructor
+    @NoArgsConstructor
+    public static class InvoiceType{
+        private boolean project;
+        private boolean nonProject;
     }
 
     public static enum Status {

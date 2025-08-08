@@ -29,6 +29,10 @@ public class BillDTO {
     private String paymentStatus;
     private List<BillLineItemDTO> billLineItems;
     private BigDecimal totalBeforeGST;
+    private String placeOfSupply;      // "Interstate" or "Intrastate"
+    private BigDecimal cgst;           // For intrastate
+    private BigDecimal sgst;           // For intrastate
+    private BigDecimal igst;
     private BigDecimal totalGST;
     private BigDecimal tdsApplied;
     private BigDecimal finalAmount;

@@ -172,13 +172,14 @@ public class EmployeeModel {
     @Getter
     @Setter
     public static class SalaryDetails {
-        private Double annualCtc = 0.0;
         private Double monthlyCtc = 0.0;
         private Double basicSalary = 0.0;
         private Double hra = 0.0;
         private Double allowances = 0.0;
         private Double employerPfContribution = 0.0;
         private Double employeePfContribution = 0.0;
+        private Double fuelReimbursements = 0.0;
+        private Double phoneReimbursements = 0.0;
     }
     private List<String> roleIds;
 

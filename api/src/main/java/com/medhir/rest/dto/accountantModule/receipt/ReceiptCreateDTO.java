@@ -8,7 +8,6 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 @Data
@@ -24,6 +23,9 @@ public class ReceiptCreateDTO {
     private String customerId;
 
     @NotBlank
+    private String companyId;
+
+    // Receipt number is optional - will be auto-generated if not provided
     private String receiptNumber;
 
     @NotBlank
@@ -31,12 +33,13 @@ public class ReceiptCreateDTO {
 
     @NotNull
     @DecimalMin(value = "0.0", inclusive = false)
-    private BigDecimal amountReceived;
+    private Float amountReceived;
 
     private String paymentMethod;
     private String bankAccountId;
     private String paymentTransactionId;
-
+//    private List<String> attachmentUrls;
+    private String receiptFileUrl;
     @Builder.Default
     private List<LinkedInvoiceDTO> linkedInvoices = List.of();  // Optional at creation
 
@@ -50,6 +53,6 @@ public class ReceiptCreateDTO {
 
         @NotNull
         @DecimalMin(value = "0.0", inclusive = false)
-        private BigDecimal amountAllocated;
+        private Float amountAllocated;
     }
 }

@@ -13,12 +13,12 @@ import com.medhir.rest.repository.accountantModule.InvoiceRepository;
 import com.medhir.rest.repository.accountantModule.ReceiptRepository;
 import com.medhir.rest.model.sales.LeadModel;
 import com.medhir.rest.repository.sales.LeadRepository;
+import com.medhir.rest.service.settings.DocumentNumberingSettingsService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -35,22 +35,40 @@ public class InvoiceService {
     private final InvoiceMapper invoiceMapper;
     private final CustomerRepository customerRepository;
     private final ReceiptRepository receiptRepository;
+    private final DocumentNumberingSettingsService documentNumberingSettingsService;
 
     @Transactional
     public Invoice createInvoice(InvoiceCreateDTO dto) {
 
-
+        // Generate invoice number if not provided
+        String invoiceNumber = dto.getInvoiceNumber();
+        if (invoiceNumber == null || invoiceNumber.trim().isEmpty()) {
+            try {
+                invoiceNumber = documentNumberingSettingsService.generateNextInvoiceNumber(dto.getCompanyId());
+            } catch (ResourceNotFoundException e) {
+                // Try to create default settings and then generate number
+                try {
+                    documentNumberingSettingsService.createDefaultDocumentNumberingSettings(dto.getCompanyId(), null);
+                    invoiceNumber = documentNumberingSettingsService.generateNextInvoiceNumber(dto.getCompanyId());
+                } catch (Exception ex) {
+                    throw new ResourceNotFoundException("Failed to create document numbering settings for company: " + dto.getCompanyId() + ". Please configure document numbering settings manually.");
+                }
+            }
+        }
 
         // Check for duplicate invoice number
-        if (invoiceRepository.existsByInvoiceNumber(dto.getInvoiceNumber())) {
-            throw new DuplicateResourceException("Invoice number already exists!");
+        if (invoiceRepository.existsByInvoiceNumber(invoiceNumber)) {
+            throw new DuplicateResourceException("Invoice number already exists: " + invoiceNumber);
         }
 
         // Map DTO to Invoice model (basic fields, items, totals, etc.)
         Invoice invoice = invoiceMapper.toInvoice(dto);
+        
+        // Set the generated invoice number
+        invoice.setInvoiceNumber(invoiceNumber);
 
         // Allocate linked receipts if provided
-        BigDecimal totalAllocated = BigDecimal.ZERO;
+        Float totalAllocated = 0F;
 
         if (dto.getLinkedReceipts() != null && !dto.getLinkedReceipts().isEmpty()) {
 
@@ -63,11 +81,11 @@ public class InvoiceService {
                         ));
 
                 // Calculate how much is unallocated
-                BigDecimal receiptAllocated = receipt.getAllocatedAmount() != null ? receipt.getAllocatedAmount() : BigDecimal.ZERO;
-                BigDecimal receiptAvailable = receipt.getAmountReceived().subtract(receiptAllocated);
+                Float receiptAllocated = receipt.getAllocatedAmount() != null ? receipt.getAllocatedAmount() : 0f;
+                Float receiptAvailable = receipt.getAmountReceived() - receiptAllocated;
 
                 // Check for over-allocation
-                if (linked.getAmountAllocated().compareTo(receiptAvailable) > 0) {
+                if (linked.getAmountAllocated() > receiptAvailable) {
                     throw new IllegalArgumentException(
                             "Cannot allocate " + linked.getAmountAllocated() + " from receipt "
                                     + linked.getReceiptNumber() + ". Available: " + receiptAvailable);
@@ -76,13 +94,13 @@ public class InvoiceService {
                 // Update Receipt's linkedInvoices
                 receipt.getLinkedInvoices().add(
                         Receipt.LinkedInvoice.builder()
-                                .invoiceNumber(dto.getInvoiceNumber())
+                                .invoiceNumber(invoiceNumber)
                                 .amountAllocated(linked.getAmountAllocated())
                                 .build()
                 );
 
                 // Update Receipt's allocated amount
-                receipt.setAllocatedAmount(receiptAllocated.add(linked.getAmountAllocated()));
+                receipt.setAllocatedAmount(receiptAllocated + linked.getAmountAllocated());
 
                 receiptRepository.save(receipt);
 
@@ -94,18 +112,18 @@ public class InvoiceService {
                                 .build()
                 );
 
-                totalAllocated = totalAllocated.add(linked.getAmountAllocated());
+                totalAllocated = totalAllocated + linked.getAmountAllocated();
             }
         }
 
         // Set Invoice amountReceived, update amountRemaining, update status
         invoice.setAmountReceived(totalAllocated);
 
-        BigDecimal amountRemaining = invoice.getTotalAmount().subtract(totalAllocated);
+        Float amountRemaining = invoice.getTotalAmount() - totalAllocated;
 
-        if (amountRemaining.compareTo(BigDecimal.ZERO) <= 0) {
+        if (amountRemaining <= 0) {
             invoice.setStatus(Invoice.Status.PAID);
-        } else if (totalAllocated.compareTo(BigDecimal.ZERO) > 0) {
+        } else if (totalAllocated > 0) {
             invoice.setStatus(Invoice.Status.PARTIALLYPAID);
         } else {
             invoice.setStatus(Invoice.Status.PENDING);
@@ -139,9 +157,9 @@ public class InvoiceService {
                         item.getHsnOrSac(),
                         item.getQuantity(),
                         item.getUom(),
-                        BigDecimal.valueOf(item.getRate()),
-                        BigDecimal.valueOf(item.getGstPercentage()),
-                        BigDecimal.valueOf(item.getTotal())
+                        (float) item.getRate(),
+                        (float) item.getGstPercentage(),
+                        (float) item.getTotal()
                 ))
                 .collect(Collectors.toList());
         List<InvoiceResponse.LinkedReceiptInfo> linkedReceipts = invoice.getLinkedReceipts() != null
@@ -224,9 +242,9 @@ public class InvoiceService {
                             item.getHsnOrSac(),
                             item.getQuantity(),
                             item.getUom(),
-                            BigDecimal.valueOf(item.getRate()),
-                            BigDecimal.valueOf(item.getGstPercentage()),
-                            BigDecimal.valueOf(item.getTotal())
+                            (float) item.getRate(),
+                            (float) item.getGstPercentage(),
+                            (float) item.getTotal()
                     ))
                     .collect(Collectors.toList());
 
@@ -315,9 +333,9 @@ public class InvoiceService {
                             item.getHsnOrSac(),
                             item.getQuantity(),
                             item.getUom(),
-                            BigDecimal.valueOf(item.getRate()),
-                            BigDecimal.valueOf(item.getGstPercentage()),
-                            BigDecimal.valueOf(item.getTotal())
+                            (float) item.getRate(),
+                            (float) item.getGstPercentage(),
+                            (float) item.getTotal()
                     ))
                     .collect(Collectors.toList());
             List<InvoiceResponse.LinkedReceiptInfo> linkedReceipts = invoice.getLinkedReceipts() != null
@@ -347,6 +365,18 @@ public class InvoiceService {
             );
 
         }).collect(Collectors.toList());
+    }
+
+    /**
+     * Get the next invoice number for a company without generating it
+     * This method is used by the controller to pre-populate the invoice number field
+     */
+    public String getNextInvoiceNumber(String companyId) {
+        try {
+            return documentNumberingSettingsService.previewNextInvoiceNumber(companyId);
+        } catch (ResourceNotFoundException e) {
+            throw new ResourceNotFoundException("Document numbering settings not found for company: " + companyId + ". Please configure document numbering settings first.");
+        }
     }
 
 }

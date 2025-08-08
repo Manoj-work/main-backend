@@ -26,10 +26,23 @@ public interface LeadRepository extends MongoRepository<LeadModel, String> {
     Optional<LeadModel> findByProjectId(String leadId);
 
     List<KanbanLeadProjection> findAllBy(Class<KanbanLeadProjection> type);
+    // Projection interface (already present): KanbanLeadProjection
+
+    // When assignedSalesRep is not provided
+    List<KanbanLeadProjection> findByCompanyId(String companyId, Class<KanbanLeadProjection> clazz);
+
+    // When assignedSalesRep is provided
+    List<KanbanLeadProjection> findByCompanyIdAndSalesRep(String companyId, String salesRep, Class<KanbanLeadProjection> clazz);
+
 
     Optional<LeadModel> findByProjectName(String projectName);
     List<LeadModel> findAllByLeadIdIn(Set<String> leadIds);
     List<LeadModel> findAllByProjectIdIn(Set<String> projectIds);
+    List<LeadModel> findByCompanyId(String companyId);
+    Optional<LeadModel> findByCompanyIdAndLeadId(String companyId, String leadId);
+    List<LeadModel> findByCompanyIdAndStageId(String companyId, String stageId);
+    List<LeadModel> findByCompanyIdAndSalesRep(String companyId, String salesRep);
+    List<LeadModel> findByCompanyIdAndSalesRepAndStageId(String companyId, String salesRep, String stageId);
 
 
 }

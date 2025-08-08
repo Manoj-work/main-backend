@@ -35,8 +35,14 @@ public class MinioService {
     @Value("${minio.billsBucketName}")
     private String billsBucketName;
 
+    @Value("${minio.receiptBucketName}")
+    private String receiptBucketName;
+
     @Value("${minio.assetBucketName}")
     private String assetBucketName;
+
+    @Value("${minio.vendorsBucketName}")
+    private String vendorsBucketName;
 
     RestTemplate restTemplate = new RestTemplate();
 
@@ -92,6 +98,12 @@ public class MinioService {
 
     public String uploadBillAttachment(MultipartFile file, String billId) {
         return uploadFile(billsBucketName, file, billId);
+    }
+    public String uploadVendorAttachment(MultipartFile file, String vendorId) {
+        return uploadFile(vendorsBucketName, file, vendorId);
+    }
+    public String uploadReceiptAttachment(MultipartFile file, String receiptNumber) {
+        return uploadFile(receiptBucketName, file, receiptNumber);
     }
 
     public String uploadPaymentProof(MultipartFile file, String paymentId) {

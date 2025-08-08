@@ -14,18 +14,19 @@ import com.medhir.rest.repository.accountantModule.InvoiceRepository;
 import com.medhir.rest.repository.accountantModule.ReceiptRepository;
 import com.medhir.rest.model.sales.LeadModel;
 import com.medhir.rest.repository.sales.LeadRepository;
+import com.medhir.rest.service.settings.DocumentNumberingSettingsService;
+import com.medhir.rest.utils.MinioService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
-import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ReceiptService {
@@ -34,15 +35,31 @@ public class ReceiptService {
     private final InvoiceRepository invoiceRepository;
     private final ReceiptMapper receiptMapper;
     private final CustomerRepository customerRepository;
+    private final DocumentNumberingSettingsService documentNumberingSettingsService;
 
     @Autowired
     private LeadRepository leadRepository;
 
-    @Transactional
-    public Receipt createReceipt(ReceiptCreateDTO dto) {
+    @Autowired
+    private MinioService minioService;
 
-        if (receiptRepository.findByReceiptNumber(dto.getReceiptNumber()).isPresent()) {
-            throw new DuplicateResourceException("Receipt number already exists: " + dto.getReceiptNumber());
+    @Transactional
+    public Receipt createReceipt(ReceiptCreateDTO dto,MultipartFile attachment) {
+
+        log.info("Received create receipt req : {}" ,dto);
+        
+        // Generate receipt number if not provided
+        String receiptNumber = dto.getReceiptNumber();
+        if (receiptNumber == null || receiptNumber.trim().isEmpty()) {
+            try {
+                receiptNumber = documentNumberingSettingsService.generateNextReceiptNumber(dto.getCompanyId());
+            } catch (ResourceNotFoundException e) {
+                throw new ResourceNotFoundException("Document numbering settings not found for company: " + dto.getCompanyId() + ". Please configure document numbering settings first.");
+            }
+        }
+
+        if (receiptRepository.findByReceiptNumber(receiptNumber).isPresent()) {
+            throw new DuplicateResourceException("Receipt number already exists: " + receiptNumber);
         }
 
 
@@ -51,8 +68,22 @@ public class ReceiptService {
 
 
         Receipt receipt = receiptMapper.toReceipt(dto);
+        
+        // Set the generated receipt number
+        receipt.setReceiptNumber(receiptNumber);
+        
+        log.info("mapped to dto");
+        if (attachment != null && !attachment.isEmpty()) {
+            String url = minioService.uploadReceiptAttachment(attachment, receiptNumber);
+//            dto.setReceiptFileUrl(Collections.singletonList(url));
+            receipt.setReceiptFileUrl(url);
+            dto.setReceiptFileUrl(url);
+        } else {
+//            dto.setAttachmentUrls(null);
+            dto.setReceiptFileUrl(null);
+        }
 
-        BigDecimal totalAllocated = BigDecimal.ZERO;
+        Float totalAllocated = 0F;
         List<Receipt.LinkedInvoice> linkedInvoices = new ArrayList<>();
 
         if (dto.getLinkedInvoices() != null && !dto.getLinkedInvoices().isEmpty()) {
@@ -70,16 +101,15 @@ public class ReceiptService {
                 }
 
                 // Update invoice's amount received
-                BigDecimal existingReceived = invoice.getAmountReceived() != null
-                        ? invoice.getAmountReceived() : BigDecimal.ZERO;
-                BigDecimal updatedReceived = existingReceived.add(linked.getAmountAllocated());
+                Float existingReceived = invoice.getAmountReceived() != null ? invoice.getAmountReceived() : 0f;
+                Float updatedReceived = existingReceived + linked.getAmountAllocated();
                 invoice.setAmountReceived(updatedReceived);
 
                 // Update invoice status
-                BigDecimal amountRemaining = invoice.getTotalAmount().subtract(updatedReceived);
-                if (amountRemaining.compareTo(BigDecimal.ZERO) <= 0) {
+                Float amountRemaining = invoice.getTotalAmount() - updatedReceived;
+                if (amountRemaining <= 0) {
                     invoice.setStatus(Invoice.Status.PAID);
-                } else if (updatedReceived.compareTo(BigDecimal.ZERO) > 0) {
+                } else if (updatedReceived > 0) {
                     invoice.setStatus(Invoice.Status.PARTIALLYPAID);
                 } else {
                     invoice.setStatus(Invoice.Status.PENDING);
@@ -103,13 +133,13 @@ public class ReceiptService {
                                 .build()
                 );
 
-                totalAllocated = totalAllocated.add(linked.getAmountAllocated());
+                totalAllocated = totalAllocated + linked.getAmountAllocated();
             }
         }
 
-        if (totalAllocated.compareTo(dto.getAmountReceived()) > 0) {
-            throw new RuntimeException("Allocated amount exceeds total received amount!");
-        }
+//        if (totalAllocated.compareTo(dto.getAmountReceived()) > 0) {
+//            throw new RuntimeException("Allocated amount exceeds total received amount!");
+//        }
 
         receipt.setLinkedInvoices(linkedInvoices);
         receipt.setAllocatedAmount(totalAllocated);
@@ -159,10 +189,12 @@ public class ReceiptService {
                 receipt.getReceiptDate(),
                 receipt.getAmountReceived(),
                 receipt.getAllocatedAmount(),
-                receipt.getAmountReceived().subtract(receipt.getAllocatedAmount()),
+                receipt.getAmountReceived() - receipt.getAllocatedAmount(),
                 receipt.getPaymentMethod(),
                 receipt.getPaymentTransactionId(),
-                linkedInvoices
+                linkedInvoices,
+                receipt.getReceiptFileUrl()
+//                receipt.getAttachmentUrls()
         );
     }
 
@@ -227,10 +259,12 @@ public class ReceiptService {
                     receipt.getReceiptDate(),
                     receipt.getAmountReceived(),
                     receipt.getAllocatedAmount(),
-                    receipt.getAmountReceived().subtract(receipt.getAllocatedAmount()),
+                    receipt.getAmountReceived() - receipt.getAllocatedAmount(),
                     receipt.getPaymentMethod(),
                     receipt.getPaymentTransactionId(),
-                    linkedInvoices
+                    linkedInvoices,
+                    receipt.getReceiptFileUrl()
+//                    receipt.getAttachmentUrls()
             );
 
         }).collect(Collectors.toList());
@@ -292,10 +326,13 @@ public class ReceiptService {
                     receipt.getReceiptDate(),
                     receipt.getAmountReceived(),
                     receipt.getAllocatedAmount(),
-                    receipt.getAmountReceived().subtract(receipt.getAllocatedAmount()),
+                    receipt.getAmountReceived() - receipt.getAllocatedAmount(),
                     receipt.getPaymentMethod(),
                     receipt.getPaymentTransactionId(),
-                    linkedInvoices
+//
+                    linkedInvoices,
+                    receipt.getReceiptFileUrl()
+//                    receipt.getAttachmentUrls()
             );
 
         }).collect(Collectors.toList());
@@ -303,12 +340,11 @@ public class ReceiptService {
 
 
 
-
     public UnallocatedReceiptsResponse getUnallocatedReceipts(String projectId) {
         List<Receipt> receipts = receiptRepository.findAllByProjectId(projectId);
 
         if (receipts.isEmpty()) {
-            return new UnallocatedReceiptsResponse(List.of(), BigDecimal.ZERO);
+            return new UnallocatedReceiptsResponse(List.of(), 0f);
         }
 
         // Fetch the associated Lead (project)
@@ -324,11 +360,10 @@ public class ReceiptService {
                 .collect(Collectors.toMap(Customer::getCustomerId, c -> c));
 
         List<ReceiptResponse> unallocatedReceipts = receipts.stream()
-                .filter(r -> r.getAmountReceived().subtract(
-                        r.getAllocatedAmount() != null ? r.getAllocatedAmount() : BigDecimal.ZERO
-                ).compareTo(BigDecimal.ZERO) > 0)
+                .filter(r -> (r.getAmountReceived() - 
+                        (r.getAllocatedAmount() != null ? r.getAllocatedAmount() : 0f)) > 0)
                 .map(r -> {
-                    BigDecimal allocated = r.getAllocatedAmount() != null ? r.getAllocatedAmount() : BigDecimal.ZERO;
+                    Float allocated = r.getAllocatedAmount() != null ? r.getAllocatedAmount() : 0f;
                     Customer customer = customerMap.get(r.getCustomerId());
 
                     ReceiptResponse.ProjectInfo projectInfo = (lead != null)
@@ -347,19 +382,32 @@ public class ReceiptService {
                             r.getReceiptDate(),
                             r.getAmountReceived(),
                             allocated,
-                            r.getAmountReceived().subtract(allocated),
+                            r.getAmountReceived() - allocated,
                             r.getPaymentMethod(),
                             r.getPaymentTransactionId(),
-                            List.of()
+                            List.of(),
+                            r.getReceiptFileUrl()
+//                            r.getAttachmentUrls()
                     );
                 }).toList();
 
-        BigDecimal totalUnallocated = unallocatedReceipts.stream()
+        Float totalUnallocated = unallocatedReceipts.stream()
                 .map(ReceiptResponse::getUnallocatedAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .reduce(0f, Float::sum);
 
         return new UnallocatedReceiptsResponse(unallocatedReceipts, totalUnallocated);
     }
 
+    /**
+     * Get the next receipt number for a company without generating it
+     * This method is used by the controller to pre-populate the receipt number field
+     */
+    public String getNextReceiptNumber(String companyId) {
+        try {
+            return documentNumberingSettingsService.previewNextReceiptNumber(companyId);
+        } catch (ResourceNotFoundException e) {
+            throw new ResourceNotFoundException("Document numbering settings not found for company: " + companyId + ". Please configure document numbering settings first.");
+        }
+    }
 
 }

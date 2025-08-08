@@ -39,6 +39,9 @@ public class VendorModel {
 
     private List<String> vendorTags;
 
+    private String gstDocumentUrl;
+
+    private String bankPassbookUrl;
 
     private String gstin;
 
@@ -55,7 +58,7 @@ public class VendorModel {
 
     @Min(value = 0, message = "TDS Percentage must be greater than 0")
     @Max(value = 10, message = "TDS Percentage must be less than 10")
-    private Double tdsPercentage;
+    private Float tdsPercentage;
 
     @NotBlank(message = "Contact name is required")
     private String contactName;

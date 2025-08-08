@@ -1,0 +1,284 @@
+package com.medhir.rest.service.settings;
+
+import com.medhir.rest.exception.DuplicateResourceException;
+import com.medhir.rest.exception.ResourceNotFoundException;
+import com.medhir.rest.model.settings.DocumentNumberingSettingsModel;
+import com.medhir.rest.repository.settings.DocumentNumberingSettingsRepository;
+import com.medhir.rest.utils.SnowflakeIdGenerator;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class DocumentNumberingSettingsService {
+
+    @Autowired
+    private DocumentNumberingSettingsRepository repository;
+
+    @Autowired
+    private SnowflakeIdGenerator snowflakeIdGenerator;
+
+    public DocumentNumberingSettingsModel getDocumentNumberingSettingsByCompany(String companyId) {
+        return repository.findFirstByCompanyIdOrderByCreatedAtDesc(companyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Document numbering settings not found for company: " + companyId));
+    }
+
+    public DocumentNumberingSettingsModel createDocumentNumberingSettings(DocumentNumberingSettingsModel settings) {
+        // Check if settings already exist for the company
+        Optional<DocumentNumberingSettingsModel> existingSettings = repository.findFirstByCompanyIdOrderByCreatedAtDesc(settings.getCompanyId());
+        if (existingSettings.isPresent()) {
+            throw new DuplicateResourceException("Document numbering settings already exist for this company. Use update endpoint to modify.");
+        }
+
+        // Validate settings
+        validateDocumentNumberingSettings(settings);
+
+        // Set settings ID
+        settings.setSettingsId("DNS" + snowflakeIdGenerator.nextId());
+
+        // Initialize current numbers to starting numbers if not set
+        if (settings.getInvoiceCurrentNumber() == null) {
+            settings.setInvoiceCurrentNumber(settings.getInvoiceStartingNumber());
+        }
+        if (settings.getPurchaseOrderCurrentNumber() == null) {
+            settings.setPurchaseOrderCurrentNumber(settings.getPurchaseOrderStartingNumber());
+        }
+        if (settings.getReceiptCurrentNumber() == null) {
+            settings.setReceiptCurrentNumber(settings.getReceiptStartingNumber());
+        }
+
+        // Set timestamps
+        settings.setCreatedAt(LocalDateTime.now().toString());
+        settings.setUpdatedAt(LocalDateTime.now().toString());
+
+        return repository.save(settings);
+    }
+
+    public DocumentNumberingSettingsModel updateDocumentNumberingSettings(String companyId, DocumentNumberingSettingsModel settings) {
+        // Get existing settings for the company
+        DocumentNumberingSettingsModel existingSettings = repository.findFirstByCompanyIdOrderByCreatedAtDesc(companyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Document numbering settings not found for company: " + companyId));
+
+        // Set the company ID in the settings object
+        settings.setCompanyId(companyId);
+
+        // Validate settings
+        validateDocumentNumberingSettings(settings);
+
+        // Update fields
+        existingSettings.setInvoicePrefix(settings.getInvoicePrefix());
+        existingSettings.setInvoiceStartingNumber(settings.getInvoiceStartingNumber());
+        existingSettings.setInvoiceCurrentNumber(settings.getInvoiceCurrentNumber());
+        
+        existingSettings.setPurchaseOrderPrefix(settings.getPurchaseOrderPrefix());
+        existingSettings.setPurchaseOrderStartingNumber(settings.getPurchaseOrderStartingNumber());
+        existingSettings.setPurchaseOrderCurrentNumber(settings.getPurchaseOrderCurrentNumber());
+        
+        existingSettings.setReceiptPrefix(settings.getReceiptPrefix());
+        existingSettings.setReceiptStartingNumber(settings.getReceiptStartingNumber());
+        existingSettings.setReceiptCurrentNumber(settings.getReceiptCurrentNumber());
+        
+        existingSettings.setUpdatedAt(LocalDateTime.now().toString());
+
+        return repository.save(existingSettings);
+    }
+
+    public void deleteDocumentNumberingSettings(String id) {
+        DocumentNumberingSettingsModel settings = repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Document numbering settings not found with id: " + id));
+        repository.deleteById(settings.getId());
+    }
+
+    /**
+     * Create default document numbering settings with optional custom defaults
+     */
+    public DocumentNumberingSettingsModel createDefaultDocumentNumberingSettings(String companyId, DocumentNumberingSettingsModel customDefaults) {
+        // Use custom defaults if provided, otherwise use minimal defaults
+        DocumentNumberingSettingsModel defaultSettings = DocumentNumberingSettingsModel.builder()
+                .companyId(companyId)
+                .invoicePrefix(customDefaults != null && customDefaults.getInvoicePrefix() != null ? 
+                    customDefaults.getInvoicePrefix() : "")
+                .invoiceStartingNumber(customDefaults != null && customDefaults.getInvoiceStartingNumber() != null ? 
+                    customDefaults.getInvoiceStartingNumber() : 1)
+                .invoiceCurrentNumber(customDefaults != null && customDefaults.getInvoiceCurrentNumber() != null ? 
+                    customDefaults.getInvoiceCurrentNumber() : 1)
+                .purchaseOrderPrefix(customDefaults != null && customDefaults.getPurchaseOrderPrefix() != null ? 
+                    customDefaults.getPurchaseOrderPrefix() : "")
+                .purchaseOrderStartingNumber(customDefaults != null && customDefaults.getPurchaseOrderStartingNumber() != null ? 
+                    customDefaults.getPurchaseOrderStartingNumber() : 1)
+                .purchaseOrderCurrentNumber(customDefaults != null && customDefaults.getPurchaseOrderCurrentNumber() != null ? 
+                    customDefaults.getPurchaseOrderCurrentNumber() : 1)
+                .receiptPrefix(customDefaults != null && customDefaults.getReceiptPrefix() != null ? 
+                    customDefaults.getReceiptPrefix() : "")
+                .receiptStartingNumber(customDefaults != null && customDefaults.getReceiptStartingNumber() != null ? 
+                    customDefaults.getReceiptStartingNumber() : 1)
+                .receiptCurrentNumber(customDefaults != null && customDefaults.getReceiptCurrentNumber() != null ? 
+                    customDefaults.getReceiptCurrentNumber() : 1)
+                .build();
+        
+        return createDocumentNumberingSettings(defaultSettings);
+    }
+
+    /**
+     * Generate next invoice number and increment the counter
+     */
+    public synchronized String generateNextInvoiceNumber(String companyId) {
+        DocumentNumberingSettingsModel settings = getDocumentNumberingSettingsByCompany(companyId);
+        String nextNumber = settings.getNextInvoiceNumber();
+        settings.incrementInvoiceNumber();
+        settings.setUpdatedAt(LocalDateTime.now().toString());
+        repository.save(settings);
+        return nextNumber;
+    }
+
+    /**
+     * Generate next purchase order number and increment the counter
+     */
+    public synchronized String generateNextPurchaseOrderNumber(String companyId) {
+        DocumentNumberingSettingsModel settings = getDocumentNumberingSettingsByCompany(companyId);
+        String nextNumber = settings.getNextPurchaseOrderNumber();
+        settings.incrementPurchaseOrderNumber();
+        settings.setUpdatedAt(LocalDateTime.now().toString());
+        repository.save(settings);
+        return nextNumber;
+    }
+
+    /**
+     * Generate next receipt number and increment the counter
+     */
+    public synchronized String generateNextReceiptNumber(String companyId) {
+        DocumentNumberingSettingsModel settings = getDocumentNumberingSettingsByCompany(companyId);
+        String nextNumber = settings.getNextReceiptNumber();
+        settings.incrementReceiptNumber();
+        settings.setUpdatedAt(LocalDateTime.now().toString());
+        repository.save(settings);
+        return nextNumber;
+    }
+
+    /**
+     * Preview next invoice number without incrementing
+     */
+    public String previewNextInvoiceNumber(String companyId) {
+        DocumentNumberingSettingsModel settings = getDocumentNumberingSettingsByCompany(companyId);
+        return settings.getNextInvoiceNumber();
+    }
+
+    /**
+     * Preview next purchase order number without incrementing
+//     */
+    public String previewNextPurchaseOrderNumber(String companyId) {
+        DocumentNumberingSettingsModel settings = getDocumentNumberingSettingsByCompany(companyId);
+        return settings.getNextPurchaseOrderNumber();
+    }
+
+    /**
+     * Preview next receipt number without incrementing
+     */
+    public String previewNextReceiptNumber(String companyId) {
+        DocumentNumberingSettingsModel settings = getDocumentNumberingSettingsByCompany(companyId);
+        return settings.getNextReceiptNumber();
+    }
+
+    /**
+     * Find the next available number for a document type, considering gaps
+     */
+    public String findNextAvailableNumber(String companyId, String documentType) {
+        DocumentNumberingSettingsModel settings = getDocumentNumberingSettingsByCompany(companyId);
+        
+        // Get all existing numbers for this document type
+        List<String> existingNumbers = getExistingNumbers(companyId, documentType);
+        
+        // Find the next available number
+        String nextNumber = findNextAvailableNumberInSequence(settings, documentType, existingNumbers);
+        
+        return nextNumber;
+    }
+
+    /**
+     * Get existing numbers for a document type
+     */
+    private List<String> getExistingNumbers(String companyId, String documentType) {
+        // This would need to be implemented based on your repository structure
+        // For now, returning empty list - you can implement this based on your needs
+        return new ArrayList<>();
+    }
+
+    /**
+     * Find the next available number in sequence, considering gaps
+     */
+    private String findNextAvailableNumberInSequence(DocumentNumberingSettingsModel settings, String documentType, List<String> existingNumbers) {
+        String prefix;
+        int currentNumber;
+        int startingNumber;
+        
+        switch (documentType.toLowerCase()) {
+            case "invoice":
+                prefix = settings.getInvoicePrefix();
+                currentNumber = settings.getInvoiceCurrentNumber();
+                startingNumber = settings.getInvoiceStartingNumber();
+                break;
+            case "purchaseorder":
+                prefix = settings.getPurchaseOrderPrefix();
+                currentNumber = settings.getPurchaseOrderCurrentNumber();
+                startingNumber = settings.getPurchaseOrderStartingNumber();
+                break;
+            case "receipt":
+                prefix = settings.getReceiptPrefix();
+                currentNumber = settings.getReceiptCurrentNumber();
+                startingNumber = settings.getReceiptStartingNumber();
+                break;
+            default:
+                throw new IllegalArgumentException("Invalid document type: " + documentType);
+        }
+        
+        // Find the first gap or use the next number
+        for (int i = startingNumber; i <= currentNumber; i++) {
+            String numberToCheck = prefix + String.format("%04d", i);
+            if (!existingNumbers.contains(numberToCheck)) {
+                return numberToCheck;
+            }
+        }
+        
+        // If no gaps found, return the next number
+        return prefix + String.format("%04d", currentNumber + 1);
+    }
+
+    private void validateDocumentNumberingSettings(DocumentNumberingSettingsModel settings) {
+        // Validate invoice settings
+        if (settings.getInvoicePrefix() == null || settings.getInvoicePrefix().trim().isEmpty()) {
+            throw new IllegalArgumentException("Invoice prefix cannot be empty");
+        }
+        if (settings.getInvoiceStartingNumber() == null || settings.getInvoiceStartingNumber() < 1) {
+            throw new IllegalArgumentException("Invoice starting number must be at least 1");
+        }
+        if (settings.getInvoiceCurrentNumber() == null || settings.getInvoiceCurrentNumber() < 1) {
+            throw new IllegalArgumentException("Invoice current number must be at least 1");
+        }
+
+        // Validate purchase order settings
+        if (settings.getPurchaseOrderPrefix() == null || settings.getPurchaseOrderPrefix().trim().isEmpty()) {
+            throw new IllegalArgumentException("Purchase Order prefix cannot be empty");
+        }
+        if (settings.getPurchaseOrderStartingNumber() == null || settings.getPurchaseOrderStartingNumber() < 1) {
+            throw new IllegalArgumentException("Purchase Order starting number must be at least 1");
+        }
+        if (settings.getPurchaseOrderCurrentNumber() == null || settings.getPurchaseOrderCurrentNumber() < 1) {
+            throw new IllegalArgumentException("Purchase Order current number must be at least 1");
+        }
+
+        // Validate receipt settings
+        if (settings.getReceiptPrefix() == null || settings.getReceiptPrefix().trim().isEmpty()) {
+            throw new IllegalArgumentException("Receipt prefix cannot be empty");
+        }
+        if (settings.getReceiptStartingNumber() == null || settings.getReceiptStartingNumber() < 1) {
+            throw new IllegalArgumentException("Receipt starting number must be at least 1");
+        }
+        if (settings.getReceiptCurrentNumber() == null || settings.getReceiptCurrentNumber() < 1) {
+            throw new IllegalArgumentException("Receipt current number must be at least 1");
+        }
+    }
+} 

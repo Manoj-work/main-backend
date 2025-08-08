@@ -69,10 +69,26 @@ public class LeadController {
         return LeadMapper.mapToResponseDTO(leadService.createLead(dto), pipelineStageService, employeeService);
     }
 
+
+
     @PutMapping("/{leadId}")
-    public LeadResponseDTO updateLead(@PathVariable String leadId, @Valid @RequestBody LeadRequestDTO dto) {
-        return LeadMapper.mapToResponseDTO(leadService.updateLead(leadId, dto), pipelineStageService, employeeService);
+    public LeadResponseDTO updateLeadJson(@PathVariable String leadId, @Valid @RequestBody LeadRequestDTO dto) {
+        return LeadMapper.mapToResponseDTO(leadService.updateLead(leadId, dto,null), pipelineStageService, employeeService);
     }
+@PutMapping(path = "/semi/{leadId}", consumes = {"multipart/form-data"})
+public LeadResponseDTO updateLead(
+        @PathVariable String leadId,
+        @RequestParam("leadData") String leadDataJson,
+        @RequestParam(value = "floorPlanFile", required = false) MultipartFile floorPlanFile
+) throws Exception {
+    ObjectMapper objectMapper = new ObjectMapper();
+    LeadRequestDTO leadData = objectMapper.readValue(leadDataJson, LeadRequestDTO.class);
+    
+    return LeadMapper.mapToResponseDTO(
+            leadService.updateLead(leadId, leadData, floorPlanFile),
+            pipelineStageService, employeeService
+    );
+}
 
     @GetMapping("/{leadId}")
     public LeadResponseDTO getLeadById(@PathVariable String leadId) {
@@ -89,11 +105,27 @@ public class LeadController {
         return LeadMapper.mapToResponseDTO(leadService.addActivity(leadId, activityDTO, "Public User"), pipelineStageService, employeeService);
     }
 
-    @PutMapping("/{leadId}/activities/{activityId}")
-    public LeadResponseDTO updateActivity(@PathVariable String leadId, @PathVariable String activityId, 
-                                   @RequestBody ActivityDTO activityDTO) {
-        return LeadMapper.mapToResponseDTO(leadService.updateActivity(leadId, activityId, activityDTO, "Public User"), pipelineStageService, employeeService);
-    }
+//    @PutMapping("/{leadId}/activities/{activityId}")
+//    public LeadResponseDTO updateActivity(@PathVariable String leadId, @PathVariable String activityId,
+//                                   @RequestBody ActivityDTO activityDTO) {
+//        return LeadMapper.mapToResponseDTO(leadService.updateActivity(leadId, activityId, activityDTO, "Public User"), pipelineStageService, employeeService);
+//    }
+@PutMapping(path = "/{leadId}/activities/{activityId}", consumes = {"multipart/form-data"})
+public LeadResponseDTO updateActivityWithFile(
+        @PathVariable String leadId,
+        @PathVariable String activityId,
+        @RequestParam("activity") String activityJson,
+        @RequestParam(value = "file", required = false) MultipartFile file
+) throws Exception {
+    ObjectMapper objectMapper = new ObjectMapper();
+    ActivityDTO activityDTO = objectMapper.readValue(activityJson, ActivityDTO.class);
+
+    return LeadMapper.mapToResponseDTO(
+            leadService.updateActivityWithFile(leadId, activityId, activityDTO, file, "Public User"),
+            pipelineStageService, employeeService
+    );
+}
+
 
     @DeleteMapping("/{leadId}/activities/{activityId}")
     public LeadResponseDTO deleteActivity(@PathVariable String leadId, @PathVariable String activityId) {
@@ -149,15 +181,15 @@ public class LeadController {
     public LeadConversionResponseDTO convertLeadWithDocs(
         @PathVariable String leadId,
         @RequestParam(value = "conversionData", required = false) String conversionDataJson,
-        @RequestParam(value = "finalQuotation", required = false) String finalQuotation,
-        @RequestParam(value = "signupAmount", required = false) String signupAmount,
+        @RequestParam(value = "finalQuotation", required = false) Float finalQuotation,
+        @RequestParam(value = "signupAmount", required = false) Float signupAmount,
         @RequestParam(value = "paymentDate", required = false) String paymentDate,
         @RequestParam(value = "paymentMode", required = false) String paymentMode,
         @RequestParam(value = "panNumber", required = false) String panNumber,
-        @RequestParam(value = "discount", required = false) String discount,
+        @RequestParam(value = "discount", required = false) Float discount,
         @RequestParam(value = "conversionNotes", required = false) String conversionNotes,
-        @RequestParam(value = "initialQuote", required = false) String initialQuote,
-        @RequestParam(value = "projectTimeline", required = false) String projectTimeline,
+        @RequestParam(value = "initialQuote", required = false) Float initialQuote,
+        @RequestParam(value = "completionTimeline", required = false) String completionTimeline,
         @RequestParam(value = "paymentDetailsFile", required = false) MultipartFile paymentDetailsFile,
         @RequestParam(value = "bookingFormFile", required = false) MultipartFile bookingFormFile
     ) throws Exception {
@@ -182,13 +214,13 @@ public class LeadController {
             conversionData.setDiscount(discount);
             conversionData.setConversionNotes(conversionNotes);
             conversionData.setInitialQuote(initialQuote);
-            conversionData.setProjectTimeline(projectTimeline);
+            conversionData.setCompletionTimeline(completionTimeline);
             
             // Validate required fields
-            if (finalQuotation == null || finalQuotation.trim().isEmpty()) {
+            if (finalQuotation == null ) {
                 throw new RuntimeException("finalQuotation is required");
             }
-            if (signupAmount == null || signupAmount.trim().isEmpty()) {
+            if (signupAmount == null ) {
                 throw new RuntimeException("signupAmount is required");
             }
         }
@@ -223,7 +255,7 @@ public class LeadController {
         LeadModel lead = leadService.getLeadByLeadId(leadId);
         String fileUrl = minioService.uploadDocumentsImg(file, leadId);
         lead.setPaymentDetailsFileName(fileUrl);
-        leadService.createLead(lead); // Save updated lead
+        leadRepository.save(lead); // Save updated lead
         return LeadMapper.mapToResponseDTO(lead, pipelineStageService, employeeService);
     }
 
@@ -232,7 +264,7 @@ public class LeadController {
         LeadModel lead = leadService.getLeadByLeadId(leadId);
         String fileUrl = minioService.uploadDocumentsImg(file, leadId);
         lead.setBookingFormFileName(fileUrl);
-        leadService.createLead(lead); // Save updated lead
+        leadRepository.save(lead); // Save updated lead
         return LeadMapper.mapToResponseDTO(lead, pipelineStageService, employeeService);
     }
 
@@ -271,7 +303,7 @@ public class LeadController {
                 }
             }
         }
-        leadService.createLead(lead); // Save updated lead
+        leadRepository.save(lead); // Save updated lead
         return LeadMapper.mapToResponseDTO(lead, pipelineStageService, employeeService);
     }
 
@@ -325,9 +357,16 @@ public class LeadController {
         );
     }
 
-    @GetMapping("/kanban-cards")
-    public List<LeadService.KanbanStageGroupDTO> getKanbanLeads() {
-        return leadService.getKanbanLeadsForBoard();
+//    @GetMapping("/kanban-cards")
+//    public List<LeadService.KanbanStageGroupDTO> getKanbanLeads() {
+//        return leadService.getKanbanLeadsForBoard();
+//    }
+
+    @GetMapping("/kanban-cards/{companyId}")
+    public List<LeadService.KanbanStageGroupDTO> getKanbanLeads(
+            @PathVariable String companyId,
+            @RequestParam(value = "assignedSalesRep", required = false) String assignedSalesRep) {
+        return leadService.getKanbanLeadsForBoard(companyId, assignedSalesRep);
     }
 
 

@@ -4,6 +4,7 @@ import com.medhir.rest.dto.EmployeeWithLeaveDetailsDTO;
 import com.medhir.rest.dto.ManagerEmployeeDTO;
 import com.medhir.rest.dto.leave.LeaveWithEmployeeDetails;
 import com.medhir.rest.dto.leave.UpdateLeaveStatusRequest;
+import com.medhir.rest.exception.BadRequestException;
 import com.medhir.rest.exception.ResourceNotFoundException;
 import com.medhir.rest.model.leave.LeaveBalance;
 import com.medhir.rest.model.leave.LeaveModel;
@@ -61,8 +62,19 @@ public class LeaveApplicationService {
     @Autowired
     AttendanceService attendanceService;
 
+    @Autowired
+    private LeaveApplicationValidationService validationService;
+
+    @Autowired
+    private LeaveApprovalAttendanceService leaveApprovalAttendanceService;
+
 
     public LeaveModel applyLeave(LeaveModel request) {
+        // Validate leave dates
+        if (request.getLeaveDates() == null || request.getLeaveDates().isEmpty()) {
+            throw new BadRequestException("Leave dates cannot be empty");
+        }
+
         // Validate employee exists
         Optional<EmployeeWithLeaveDetailsDTO> employeeOpt = employeeService.getEmployeeById(request.getEmployeeId());
         if (employeeOpt.isEmpty()) {
@@ -73,10 +85,8 @@ public class LeaveApplicationService {
         companyService.getCompanyById(request.getCompanyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + request.getCompanyId()));
 
-        // Validate leave dates
-        if (request.getLeaveDates() == null || request.getLeaveDates().isEmpty()) {
-            throw new IllegalArgumentException("Leave dates cannot be empty");
-        }
+        // Validate leave application against freeze rules
+        validationService.validateLeaveApplication(request.getEmployeeId(), request.getLeaveDates());
 
         // Create new leave object
         LeaveModel leave = new LeaveModel();
@@ -109,6 +119,9 @@ public class LeaveApplicationService {
             throw new IllegalArgumentException("Status must be either 'Approved' or 'Rejected'");
         }
 
+        // Validate leave status update against freeze rules
+        validationService.validateLeaveStatusUpdate(leave.getEmployeeId(), leave.getLeaveDates());
+
         leave.setStatus(request.getStatus());
         leave.setRemarks(request.getRemarks());
 
@@ -118,6 +131,9 @@ public class LeaveApplicationService {
             } else if ("Comp-Off".equals(leave.getLeaveName())) {
                 handleCompOffApproval(leave);
             }
+            
+            // Process attendance for past dates
+            leaveApprovalAttendanceService.processLeaveApprovalForPastDates(leave);
         }
 
         return leaveRepository.save(leave);
@@ -127,70 +143,70 @@ public class LeaveApplicationService {
         // Calculate the number of days for this leave
         double leaveDays = calculateLeaveDays(leave);
         
-        // Get current month's leave balance
-        LeaveBalance currentBalance = leaveBalanceService.getCurrentMonthBalance(leave.getEmployeeId());
-        
-        // Update leaves taken
-        currentBalance.setLeavesTakenInThisMonth(currentBalance.getLeavesTakenInThisMonth() + leaveDays);
-        currentBalance.setLeavesTakenThisYear(currentBalance.getLeavesTakenThisYear() + leaveDays);
-        
+//        // Get current month's leave balance
+//        LeaveBalance currentBalance = leaveBalanceService.getCurrentMonthBalance(leave.getEmployeeId());
+//
+//        // Update leaves taken
+//        currentBalance.setLeavesTakenInThisMonth(currentBalance.getLeavesTakenInThisMonth() + leaveDays);
+//        currentBalance.setLeavesTakenThisYear(currentBalance.getLeavesTakenThisYear() + leaveDays);
+//
         // Save the updated balance
-        leaveBalanceRepository.save(currentBalance);
+//        leaveBalanceRepository.save(currentBalance);
 
-       // Prepare dateStatusMap for attendance summary update
-       Map<String, String> dateStatusMap = new HashMap<>();
-       String statusCode;
-
-       String shiftType = leave.getShiftType();
-       if ("FULL_DAY".equalsIgnoreCase(shiftType)) {
-           statusCode = "L"; // Approved Leave
-       } else if ("FIRST_HALF".equalsIgnoreCase(shiftType) || "SECOND_HALF".equalsIgnoreCase(shiftType)) {
-           statusCode = "P/L"; // Half Day
-       } else {
-           throw new IllegalArgumentException("Unknown shift type: " + shiftType);
-       }
-
-       for (LocalDate dateStr : leave.getLeaveDates()) {
-           dateStatusMap.put(String.valueOf(dateStr), statusCode);
-       }
-
-       // Update the attendance summary with approved leave days
-       attendanceService.updateAttendanceSummary(leave.getEmployeeId(), dateStatusMap, leave.getLeaveId());
+//       // Prepare dateStatusMap for attendance summary update
+//       Map<String, String> dateStatusMap = new HashMap<>();
+//       String statusCode;
+//
+//       String shiftType = leave.getShiftType();
+//       if ("FULL_DAY".equalsIgnoreCase(shiftType)) {
+//           statusCode = "L"; // Approved Leave
+//       } else if ("FIRST_HALF".equalsIgnoreCase(shiftType) || "SECOND_HALF".equalsIgnoreCase(shiftType)) {
+//           statusCode = "P/L"; // Half Day
+//       } else {
+//           throw new IllegalArgumentException("Unknown shift type: " + shiftType);
+//       }
+//
+//       for (LocalDate dateStr : leave.getLeaveDates()) {
+//           dateStatusMap.put(String.valueOf(dateStr), statusCode);
+//       }
+//
+//       // Update the attendance summary with approved leave days
+//       attendanceService.updateAttendanceSummary(leave.getEmployeeId(), dateStatusMap, leave.getLeaveId());
     }
 
     private void handleCompOffApproval(LeaveModel leave) {
         // Calculate the number of comp-off days
         double compOffDays = calculateLeaveDays(leave);
-        
+
         // Get current month's leave balance
         LeaveBalance currentBalance = leaveBalanceService.getCurrentMonthBalance(leave.getEmployeeId());
-        
+
         // Update comp-off earned
         currentBalance.setCompOffLeavesEarned(currentBalance.getCompOffLeavesEarned() + compOffDays);
         currentBalance.setTotalCompOffLeavesEarnedSinceJanuary(
             currentBalance.getTotalCompOffLeavesEarnedSinceJanuary() + compOffDays
         );
-        
+
         // Save the updated balance
         leaveBalanceRepository.save(currentBalance);
 
-        // Prepare dateStatusMap for attendance summary update
-        Map<String, String> dateStatusMap = new HashMap<>();
-        String statusCode;
-
-        String shiftType = leave.getShiftType();
-        if ("FULL_DAY".equalsIgnoreCase(shiftType)) {
-            statusCode = "PH"; // Approved Leave
-        } else {
-            throw new IllegalArgumentException("Unknown shift type: " + shiftType);
-        }
-
-        for (LocalDate dateStr : leave.getLeaveDates()) {
-            dateStatusMap.put(String.valueOf(dateStr), statusCode);
-        }
-
-        // Update the attendance summary with approved leave days
-        attendanceService.updateAttendanceSummary(leave.getEmployeeId(), dateStatusMap, leave.getLeaveId());
+//        // Prepare dateStatusMap for attendance summary update
+//        Map<String, String> dateStatusMap = new HashMap<>();
+//        String statusCode;
+//
+//        String shiftType = leave.getShiftType();
+//        if ("FULL_DAY".equalsIgnoreCase(shiftType)) {
+//            statusCode = "PH"; // Approved Leave
+//        } else {
+//            throw new IllegalArgumentException("Unknown shift type: " + shiftType);
+//        }
+//
+//        for (LocalDate dateStr : leave.getLeaveDates()) {
+//            dateStatusMap.put(String.valueOf(dateStr), statusCode);
+//        }
+//
+//        // Update the attendance summary with approved leave days
+//        attendanceService.updateAttendanceSummary(leave.getEmployeeId(), dateStatusMap, leave.getLeaveId());
 
 
     }

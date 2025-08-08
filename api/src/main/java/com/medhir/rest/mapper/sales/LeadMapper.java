@@ -14,11 +14,13 @@ public class LeadMapper {
     public static LeadResponseDTO mapToResponseDTO(LeadModel lead, PipelineStageService pipelineStageService, EmployeeService employeeService) {
         LeadResponseDTO response = new LeadResponseDTO();
         response.setLeadId(lead.getLeadId());
+        response.setCompanyId(lead.getCompanyId());
         response.setName(lead.getName());
         response.setContactNumber(lead.getContactNumber());
         response.setEmail(lead.getEmail());
         response.setProjectType(lead.getProjectType());
-        response.setPropertyType(lead.getPropertyType());
+        response.setRequirements(lead.getRequirements());
+
         response.setAddress(lead.getAddress());
         response.setArea(lead.getArea());
         response.setBudget(lead.getBudget());
@@ -72,8 +74,16 @@ public class LeadMapper {
         response.setPaymentDetailsFileName(lead.getPaymentDetailsFileName());
         response.setBookingFormFileName(lead.getBookingFormFileName());
         response.setInitialQuote(lead.getInitialQuote());
-        response.setProjectTimeline(lead.getProjectTimeline());
+        response.setCompletionTimeline(lead.getCompletionTimeline());
         response.setDateOfCreation(lead.getDateOfCreation());
+        response.setReferralName(lead.getReferralName());
+        response.setAlternateContactNumber(lead.getAlternateContactNumber());
+        response.setFloorPlan(lead.getFloorPlan());
+        response.setFirstMeetingDate(lead.getFirstMeetingDate());
+        response.setConsultationFee(lead.getConsultationFee());
+        response.setProject_name(lead.getProject_name());
+        response.setDesignTimeline(lead.getDesignTimeline());
+
         // Map activities
         if (lead.getActivities() != null) {
             response.setActivities(

@@ -33,6 +33,9 @@ public class CustomerService {
         if (customerRepository.existsByEmail(customerDTO.getEmail())) {
             throw new DuplicateResourceException("Customer with email " + customerDTO.getEmail() + " already exists");
         }
+        if (customerRepository.existsByContactNumber(customerDTO.getEmail())) {
+            throw new DuplicateResourceException("Customer with phone number " + customerDTO.getContactNumber() + " already exists");
+        }
 
         Customer customer = Customer.builder()
                 .customerId("CUS-" + snowflakeIdGenerator.nextId())
@@ -62,6 +65,10 @@ public class CustomerService {
         if (!existingCustomer.getEmail().equals(customerUpdateDTO.getEmail()) && 
             customerRepository.existsByEmail(customerUpdateDTO.getEmail())) {
             throw new DuplicateResourceException("Customer with email " + customerUpdateDTO.getEmail() + " already exists");
+        }
+        if (!existingCustomer.getEmail().equals(customerUpdateDTO.getEmail()) &&
+                customerRepository.existsByContactNumber(customerUpdateDTO.getContactNumber())) {
+            throw new DuplicateResourceException("Customer with phone number " + customerUpdateDTO.getEmail() + " already exists");
         }
 
         // Update the customer fields

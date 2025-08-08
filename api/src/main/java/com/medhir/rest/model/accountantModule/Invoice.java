@@ -32,6 +32,10 @@ public class Invoice {
 
     private String invoiceDate;
     private String dueDate;
+    private String projectType;
+    private Float cgst;
+    private Float sgst;
+    private Float igst;
 
     private List<InvoiceItem> items;
 

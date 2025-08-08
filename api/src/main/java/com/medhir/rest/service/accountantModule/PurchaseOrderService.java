@@ -65,25 +65,33 @@ public class PurchaseOrderService {
             purchaseOrder.setAttachmentUrls(Collections.emptyList());
         }
 
-        // Calculate totals
-        purchaseOrder.setTotalBeforeGST(purchaseOrder.getPurchaseOrderLineItems().stream()
-                .map(PurchaseOrderModel.PurchaseOrderLineItem::getTotalAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add));
+        // Calculate totals with null safety
+        BigDecimal totalBeforeGST = purchaseOrder.getPurchaseOrderLineItems().stream()
+                .map(item -> item.getTotalAmount() != null ? item.getTotalAmount() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        purchaseOrder.setTotalBeforeGST(totalBeforeGST);
 
-        purchaseOrder.setTotalGST(purchaseOrder.getTotalBeforeGST().multiply(purchaseOrder.getPurchaseOrderLineItems().stream()
-                .map(PurchaseOrderModel.PurchaseOrderLineItem::getGstPercent)
-                .reduce(BigDecimal.ZERO, BigDecimal::add).divide(BigDecimal.valueOf(100))));
+        // Calculate total GST with null safety
+        BigDecimal totalGstPercent = purchaseOrder.getPurchaseOrderLineItems().stream()
+                .map(item -> item.getGstPercent() != null ? item.getGstPercent() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        
+        BigDecimal averageGstPercent = totalGstPercent.divide(BigDecimal.valueOf(purchaseOrder.getPurchaseOrderLineItems().size()), 2, BigDecimal.ROUND_HALF_UP);
+        BigDecimal totalGST = totalBeforeGST.multiply(averageGstPercent).divide(BigDecimal.valueOf(100), 2, BigDecimal.ROUND_HALF_UP);
+        purchaseOrder.setTotalGST(totalGST);
 
-        purchaseOrder.setFinalAmount(purchaseOrder.getTotalBeforeGST().add(purchaseOrder.getTotalGST()));
+        // Calculate final amount
+        BigDecimal finalAmount = totalBeforeGST.add(totalGST);
+        purchaseOrder.setFinalAmount(finalAmount);
 
         // Set status to DRAFT
         purchaseOrder.setStatus(PurchaseOrderModel.Status.DRAFT);
 
         return purchaseOrderRepository.save(purchaseOrder);
     }
+    
     public PurchaseOrderModel updatePurchaseOrder(String purchaseOrderId, PurchaseOrderModel updatedPurchaseOrder, MultipartFile attachment) {
         PurchaseOrderModel existingOrder = purchaseOrderRepository.findByPurchaseOrderId(purchaseOrderId)
-
                 .orElseThrow(() -> new ResourceNotFoundException("Purchase Order not found with id: " + purchaseOrderId));
 
         // Update the fields
@@ -99,17 +107,24 @@ public class PurchaseOrderService {
             existingOrder.setAttachmentUrls(Collections.singletonList(url));
         }
 
-        // Recalculate totals
-        existingOrder.setTotalBeforeGST(updatedPurchaseOrder.getPurchaseOrderLineItems().stream()
-                .map(PurchaseOrderModel.PurchaseOrderLineItem::getTotalAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add));
+        // Recalculate totals with null safety
+        BigDecimal totalBeforeGST = updatedPurchaseOrder.getPurchaseOrderLineItems().stream()
+                .map(item -> item.getTotalAmount() != null ? item.getTotalAmount() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        existingOrder.setTotalBeforeGST(totalBeforeGST);
 
-        existingOrder.setTotalGST(existingOrder.getTotalBeforeGST().multiply(updatedPurchaseOrder.getPurchaseOrderLineItems().stream()
-                .map(PurchaseOrderModel.PurchaseOrderLineItem::getGstPercent)
-                .reduce(BigDecimal.ZERO, BigDecimal::add)
-                .divide(BigDecimal.valueOf(100))));
+        // Calculate total GST with null safety
+        BigDecimal totalGstPercent = updatedPurchaseOrder.getPurchaseOrderLineItems().stream()
+                .map(item -> item.getGstPercent() != null ? item.getGstPercent() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        
+        BigDecimal averageGstPercent = totalGstPercent.divide(BigDecimal.valueOf(updatedPurchaseOrder.getPurchaseOrderLineItems().size()), 2, BigDecimal.ROUND_HALF_UP);
+        BigDecimal totalGST = totalBeforeGST.multiply(averageGstPercent).divide(BigDecimal.valueOf(100), 2, BigDecimal.ROUND_HALF_UP);
+        existingOrder.setTotalGST(totalGST);
 
-        existingOrder.setFinalAmount(existingOrder.getTotalBeforeGST().add(existingOrder.getTotalGST()));
+        // Calculate final amount
+        BigDecimal finalAmount = totalBeforeGST.add(totalGST);
+        existingOrder.setFinalAmount(finalAmount);
 
         // Optionally update status
         existingOrder.setStatus(updatedPurchaseOrder.getStatus());

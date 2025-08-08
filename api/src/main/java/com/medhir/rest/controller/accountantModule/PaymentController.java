@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/payments")
@@ -43,6 +44,23 @@ public class PaymentController {
             // "paymentProofUrl", saved.getPaymentProofUrl()
         ));
     }
+    @PutMapping(value = "/{paymentId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> updatePayment(
+            @PathVariable String paymentId,
+            @RequestPart("payment") String paymentJson,
+            @RequestPart(value = "paymentProof", required = false) MultipartFile paymentProof) throws JsonProcessingException {
+
+        ObjectMapper mapper = new ObjectMapper();
+        PaymentModel updatedPayment = mapper.readValue(paymentJson, PaymentModel.class);
+        updatedPayment.setPaymentId(paymentId); // ensure ID consistency
+
+        PaymentModel result = paymentService.updatePayment(updatedPayment, paymentProof);
+
+        return ResponseEntity.ok(Map.of(
+                "message", "Payment updated successfully",
+                "paymentId", result.getPaymentId()
+        ));
+    }
 
     @GetMapping("/vendor-credit/{vendorId}")
     public ResponseEntity<VendorService.VendorCreditInfo> getVendorCreditInfo(@PathVariable String vendorId) {
@@ -55,4 +73,5 @@ public class PaymentController {
         List<PaymentDTO> paymentList =  paymentService.getAllPaymentDTOs();
         return ResponseEntity.ok(paymentList);
     }
+
 } 

@@ -19,7 +19,7 @@ java {
 }
 
 repositories {
-        mavenCentral()
+    mavenCentral()
     maven {
         name = "reposiliteRepositoryReleases"
         url = uri("https://repo.home.medhir.in/releases")

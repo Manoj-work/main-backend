@@ -20,16 +20,7 @@ configurations {
 }
 
 repositories {
-	maven {
-		name = "internalReleasesOnline"
-		url = uri("https://repo.home.medhir.in/releases")
-	}
-	maven {
-		name = "internalReleasesOffline"
-		url = uri("http://10.0.3.90:9021/releases")
-		allowInsecureProtocol = true
-	}
-	mavenCentral()
+    mavenCentral()
 
 }
 

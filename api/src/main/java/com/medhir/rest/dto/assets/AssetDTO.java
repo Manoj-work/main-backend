@@ -1,5 +1,7 @@
 package com.medhir.rest.dto.assets;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -17,6 +19,7 @@ import java.util.List;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class AssetDTO {
     
     private String id;
@@ -73,6 +76,7 @@ public class AssetDTO {
     private String updatedBy;
     
     // Dynamic form data
+    @JsonAlias({"formData", "customFormData"})
     private Map<String, Object> formData;
     
     // Custom form data

@@ -1,5 +1,7 @@
 package com.medhir.rest.dto.assets;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -20,6 +22,7 @@ import java.util.Map;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class AssetCreateRequestDTO {
     
     // Company and category information
@@ -71,6 +74,7 @@ public class AssetCreateRequestDTO {
     private Boolean inputTaxCreditEligible;
     
     // Dynamic form data - this will be populated based on the category's custom form
+    @JsonAlias({"formData", "customFormData"})
     private Map<String, Object> formData;
     
     // Metadata

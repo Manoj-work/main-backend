@@ -1,6 +1,8 @@
 package com.medhir.rest.model.assets;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -18,6 +20,7 @@ import java.util.Map;
 @NoArgsConstructor
 @AllArgsConstructor
 @Document(collection = "assets")
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class Asset {
     
     @JsonIgnore
@@ -78,6 +81,7 @@ public class Asset {
     
     // Dynamic form data - stored as a map
     @Field("formData")
+    @JsonAlias({"formData", "customFormData"})
     private Map<String, Object> formData;
     
     // Legacy custom fields (for backward compatibility)

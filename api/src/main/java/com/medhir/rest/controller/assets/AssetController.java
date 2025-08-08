@@ -237,7 +237,7 @@ public class AssetController {
      * @param invoiceScan Optional invoice scan file
      * @return ResponseEntity with created asset details
      */
-    @PostMapping("/create-enhanced")
+    @PostMapping(value = "/create-enhanced", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Map<String, Object>> createAssetEnhanced(
             @RequestPart("asset") AssetCreateRequestDTO requestDTO,
             @RequestPart(value = "invoiceScan", required = false) MultipartFile invoiceScan) {
@@ -293,7 +293,7 @@ public class AssetController {
      * @param invoiceScan Optional new invoice scan file
      * @return ResponseEntity with updated asset details
      */
-    @PutMapping("/{assetId}/enhanced")
+    @PutMapping(value = "/{assetId}/enhanced", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Map<String, Object>> updateAssetEnhanced(
             @PathVariable String assetId,
             @RequestPart("asset") AssetCreateRequestDTO requestDTO,

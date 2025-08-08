@@ -19,16 +19,7 @@ configurations {
 }
 
 repositories {
-	maven {
-		name = "reposiliteRepositoryReleases"
-		url = uri("https://repo.home.medhir.in/releases")
-	}
-	maven {
-		name = "reposiliteRepositoryReleases"
-		url = uri("http://10.0.3.90:9021/releases")
-		allowInsecureProtocol = true
-	}
-	mavenCentral()
+    mavenCentral()
 
 }
 

@@ -98,8 +98,8 @@ public VendorModel createVendor(VendorModel vendor, MultipartFile gstDocument, M
         if (updatedVendor.getEmail() != null) existingVendor.setEmail(updatedVendor.getEmail());
         if (updatedVendor.getBankDetails() != null) existingVendor.setBankDetails(updatedVendor.getBankDetails());
         if (updatedVendor.getVendorTags() != null) existingVendor.setVendorTags(updatedVendor.getVendorTags());
-
-        // Handle GST document update
+        if( updatedVendor.getTdsPercentage()!= null) existingVendor.setTdsPercentage(updatedVendor.getTdsPercentage());
+//         Handle GST document update
         if (gstDocument != null && !gstDocument.isEmpty()) {
             String gstUrl = minioService.uploadVendorAttachment(gstDocument, existingVendor.getVendorId() + "_GST");
             existingVendor.setGstDocumentUrl(gstUrl);

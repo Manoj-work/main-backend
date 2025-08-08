@@ -1193,35 +1193,6 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         public void setLeads(List<KanbanLeadDTO> leads) { this.leads = leads; }
     }
 
-//    public List<KanbanStageGroupDTO> getKanbanLeadsForBoard() {
-//        List<KanbanLeadProjection> projections = leadRepository.findAllBy(KanbanLeadProjection.class);
-//        // Map to DTOs, but do not include stageId in the lead object
-//        List<KanbanLeadDTO> dtos = projections.stream().map(p -> {
-//            KanbanLeadDTO dto = new KanbanLeadDTO();
-//            dto.setLeadId(p.getLeadId());
-//            dto.setCompanyId(p.getCompanyId());
-//            dto.setName(p.getName());
-//            dto.setSalesRep(p.getSalesRep());
-//            dto.setDesigner(p.getDesigner());
-//            dto.setPriority(p.getPriority());
-//            dto.setDateOfCreation(p.getDateOfCreation());
-//            dto.setBudget(p.getBudget());
-//            return dto;
-//        }).collect(Collectors.toList());
-//        // Group by stageId
-//        return projections.stream()
-//            .map(KanbanLeadProjection::getStageId)
-//            .distinct()
-//            .map(stageId -> new KanbanStageGroupDTO(stageId,
-//                dtos.stream()
-//                    .filter(dto -> projections.stream()
-//                        .filter(p -> p.getLeadId().equals(dto.getLeadId()))
-//                        .findFirst().map(KanbanLeadProjection::getStageId).orElse(null)
-//                        .equals(stageId))
-//                    .collect(Collectors.toList())
-//            ))
-//            .collect(Collectors.toList());
-//    }
 public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String assignedSalesRep) {
     // 1) Fetch projections filtered by companyId and optional assignedSalesRep
     List<KanbanLeadProjection> projections;
@@ -1242,7 +1213,15 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
         dto.setPriority(p.getPriority());
         dto.setDateOfCreation(p.getDateOfCreation());
         dto.setBudget(p.getBudget());
-        dto.setIsFreeze(p.getIsFreeze());
+        // Dynamic isFreeze logic based on finalQuotation
+        if (p.getFinalQuotation() == null) {
+            dto.setIsFreeze(null);
+        } else if (p.getFinalQuotation() > 0) {
+            dto.setIsFreeze(false);
+        } else {
+            dto.setIsFreeze(true); // or false/null depending on your use case
+        }
+
         return dto;
     }).collect(Collectors.toList());
 

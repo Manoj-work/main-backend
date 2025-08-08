@@ -12,4 +12,6 @@ public interface KanbanLeadProjection {
     String getStageId();
     Float getBudget();
     Boolean getIsFreeze();
+    Float getFinalQuotation();
+
 } 

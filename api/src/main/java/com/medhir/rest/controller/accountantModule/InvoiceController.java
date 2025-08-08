@@ -8,6 +8,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -23,6 +25,18 @@ public class InvoiceController {
 
     @PostMapping
     public ResponseEntity<?> createInvoice(@Valid @RequestBody InvoiceCreateDTO request) {
+        // If companyId is not provided, try to derive it from user context
+        if (request.getCompanyId() == null || request.getCompanyId().trim().isEmpty()) {
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            if (authentication != null && authentication.getPrincipal() != null) {
+                // You can extract companyId from user details or JWT token
+                // For now, we'll throw an error asking for companyId
+                return ResponseEntity.badRequest().body(Map.of(
+                    "error", "Company ID is required. Please provide companyId in the request body."
+                ));
+            }
+        }
+        
         Invoice createdInvoice = invoiceService.createInvoice(request);
 
         return ResponseEntity.ok(Map.of(
@@ -47,5 +61,7 @@ public class InvoiceController {
         List<InvoiceResponse> invoices  = invoiceService.getInvoicesByProjectId(projectId);
         return ResponseEntity.ok(invoices);
     }
+
+
 
 }

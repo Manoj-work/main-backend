@@ -23,6 +23,9 @@ public class ReceiptCreateDTO {
     private String customerId;
 
     @NotBlank
+    private String companyId;
+
+    // Receipt number is optional - will be auto-generated if not provided
     private String receiptNumber;
 
     @NotBlank

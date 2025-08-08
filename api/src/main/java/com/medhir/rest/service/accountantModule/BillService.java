@@ -48,6 +48,9 @@ public class BillService {
         } else {
             bill.setAttachmentUrls(null);
         }
+
+        calculateGSTComponents(bill);
+
         return billRepository.save(bill);
     }
 
@@ -86,6 +89,8 @@ public class BillService {
         } else if (updatedBill.getAttachmentUrls() != null) {
             existing.setAttachmentUrls(updatedBill.getAttachmentUrls());
         }
+        calculateGSTComponents(existing);
+
         return billRepository.save(existing);
     }
 
@@ -183,6 +188,10 @@ public class BillService {
                 .paymentStatus(bill.getPaymentStatus() != null ? bill.getPaymentStatus().name() : null)
                 .billLineItems(bill.getBillLineItems() != null ? bill.getBillLineItems().stream().map(this::mapLineItemToDTO).toList() : null)
                 .totalBeforeGST(bill.getTotalBeforeGST())
+                .cgst(bill.getCgst())
+                .sgst(bill.getSgst())
+                .igst(bill.getIgst())
+                .placeOfSupply(bill.getPlaceOfSupply())
                 .totalGST(bill.getTotalGST())
                 .tdsApplied(bill.getTdsApplied())
                 .finalAmount(bill.getFinalAmount())
@@ -259,5 +268,41 @@ public class BillService {
                 .map(this::mapToDTO)
                 .toList();
     }
+
+
+    private BigDecimal calculateGSTAmount(BigDecimal baseAmount, BigDecimal gstPercent) {
+        return baseAmount.multiply(gstPercent).divide(BigDecimal.valueOf(100));
+    }
+
+    private void calculateGSTComponents(BillModel bill) {
+        BigDecimal subtotal = bill.getTotalBeforeGST() != null ? bill.getTotalBeforeGST() : BigDecimal.ZERO;
+        BigDecimal gstPercent = BigDecimal.ZERO;
+
+        // Aggregate GST% from line items
+        if (bill.getBillLineItems() != null && !bill.getBillLineItems().isEmpty()) {
+            gstPercent = bill.getBillLineItems().stream()
+                    .map(item -> item.getGstPercent() != null ? item.getGstPercent() : BigDecimal.ZERO)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add)
+                    .divide(BigDecimal.valueOf(bill.getBillLineItems().size()), 2, BigDecimal.ROUND_HALF_UP);
+        }
+
+        if ("Interstate".equalsIgnoreCase(bill.getPlaceOfSupply())) {
+            BigDecimal igst = calculateGSTAmount(subtotal, gstPercent);
+            bill.setIgst(igst);
+            bill.setCgst(BigDecimal.ZERO);
+            bill.setSgst(BigDecimal.ZERO);
+            bill.setTotalGST(igst);
+        } else if ("Intrastate".equalsIgnoreCase(bill.getPlaceOfSupply())) {
+            BigDecimal halfGst = calculateGSTAmount(subtotal, gstPercent).divide(BigDecimal.valueOf(2), 2, BigDecimal.ROUND_HALF_UP);
+            bill.setCgst(halfGst);
+            bill.setSgst(halfGst);
+            bill.setIgst(BigDecimal.ZERO);
+            bill.setTotalGST(halfGst.multiply(BigDecimal.valueOf(2)));
+        }
+
+        BigDecimal finalAmount = subtotal.add(bill.getTotalGST() != null ? bill.getTotalGST() : BigDecimal.ZERO);
+        bill.setFinalAmount(finalAmount);
+    }
+
 
 }

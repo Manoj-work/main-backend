@@ -28,6 +28,7 @@ public class CustomerUpdateDTO {
     private String contactNumber;
     
     private String address;
+    private String gst;
     
     private AddressDetails addressDetails;
     

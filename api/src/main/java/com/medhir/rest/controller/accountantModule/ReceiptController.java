@@ -56,15 +56,12 @@ public class ReceiptController {
         return ResponseEntity.ok(receiptService.getReceiptsByProjectId(projectId));
     }
 
-//    @GetMapping("/project/{projectName}")
-//    public ResponseEntity<List<ReceiptResponse>> getReceiptsByProject(@PathVariable String projectName) {
-//        return ResponseEntity.ok(receiptService.getReceiptsByProjectName(projectName));
-//    }
-
 
     @GetMapping("/unallocated/project/{projectId}")
     public ResponseEntity<UnallocatedReceiptsResponse> getUnallocatedReceipts(@PathVariable String projectId) {
         return ResponseEntity.ok(receiptService.getUnallocatedReceipts(projectId));
     }
+
+
 
 }

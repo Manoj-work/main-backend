@@ -41,6 +41,7 @@ public class CustomerService {
                 .email(customerDTO.getEmail())
                 .contactNumber(customerDTO.getContactNumber())
                 .address(customerDTO.getAddress())
+                .gst(customerDTO.getGst())
                 .leadId(customerDTO.getLeadId())
                 .addressDetails(customerDTO.getAddressDetails() != null ? 
                     Customer.AddressDetails.builder()
@@ -51,6 +52,7 @@ public class CustomerService {
                 .build();
 
         return customerRepository.save(customer);
+
     }
 
     public Customer updateCustomer(String customerId, CustomerUpdateDTO customerUpdateDTO) {
@@ -69,6 +71,7 @@ public class CustomerService {
         existingCustomer.setContactNumber(customerUpdateDTO.getContactNumber());
         existingCustomer.setAddress(customerUpdateDTO.getAddress());
         existingCustomer.setLeadId(customerUpdateDTO.getLeadId());
+        existingCustomer.setGst(customerUpdateDTO.getGst());
         
         // Update address details
         if (customerUpdateDTO.getAddressDetails() != null) {

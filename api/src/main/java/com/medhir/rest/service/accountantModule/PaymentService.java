@@ -203,7 +203,7 @@ public class PaymentService {
                     gstin = vendor.getGstin();
                 }
             } catch (ResourceNotFoundException e) {
-                // vendorName remains null, gstin remains as in payment
+
             }
         }
         return PaymentDTO.builder()

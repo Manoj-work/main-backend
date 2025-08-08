@@ -367,10 +367,6 @@ public class InvoiceService {
         }).collect(Collectors.toList());
     }
 
-    /**
-     * Get the next invoice number for a company without generating it
-     * This method is used by the controller to pre-populate the invoice number field
-     */
     public String getNextInvoiceNumber(String companyId) {
         try {
             return documentNumberingSettingsService.previewNextInvoiceNumber(companyId);

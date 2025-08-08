@@ -398,10 +398,7 @@ public class ReceiptService {
         return new UnallocatedReceiptsResponse(unallocatedReceipts, totalUnallocated);
     }
 
-    /**
-     * Get the next receipt number for a company without generating it
-     * This method is used by the controller to pre-populate the receipt number field
-     */
+
     public String getNextReceiptNumber(String companyId) {
         try {
             return documentNumberingSettingsService.previewNextReceiptNumber(companyId);

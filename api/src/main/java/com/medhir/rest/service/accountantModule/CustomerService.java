@@ -34,7 +34,7 @@ public class CustomerService {
             throw new DuplicateResourceException("Customer with email " + customerDTO.getEmail() + " already exists");
         }
         if (customerRepository.existsByContactNumber(customerDTO.getContactNumber())) {
-            throw new DuplicateResourceException("Customer with phone number " + customerDTO.getEmail() + " already exists");
+            throw new DuplicateResourceException("Customer with phone number " + customerDTO.getContactNumber() + " already exists");
         }
 
         Customer customer = Customer.builder()
@@ -67,8 +67,8 @@ public class CustomerService {
             throw new DuplicateResourceException("Customer with email " + customerUpdateDTO.getEmail() + " already exists");
         }
         if (!existingCustomer.getContactNumber().equals(customerUpdateDTO.getContactNumber()) &&
-                customerRepository.existsByEmail(customerUpdateDTO.getEmail())) {
-            throw new DuplicateResourceException("Customer with phone number " + customerUpdateDTO.getEmail() + " already exists");
+                customerRepository.existsByContactNumber(customerUpdateDTO.getEmail())) {
+            throw new DuplicateResourceException("Customer with phone number " + customerUpdateDTO.getContactNumber() + " already exists");
         }
 
         // Update the customer fields

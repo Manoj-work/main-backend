@@ -12,14 +12,14 @@ public class LeadConversionResponseDTO {
     private String leadName;
     private String oldStatus;
     private String newStatus;
-    private Float finalQuotation;
+
     private Float signupAmount;
     private String paymentDate;
     private String paymentMode;
     private String panNumber;
     private Float discount;
-    private Float initialQuote;
-    private String completionTimeline;
+
+
     private String conversionNoteId;
     private String conversionNoteContent;
     private String convertedBy;

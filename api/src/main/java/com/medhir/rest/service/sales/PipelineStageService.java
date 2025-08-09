@@ -303,4 +303,8 @@ public class PipelineStageService {
         }
         stage.setUpdatedAt(LocalDateTime.now().toString());
     }
+    public Optional<PipelineStage> findByFormType(FormType formType) {
+        return pipelineStageRepository.findByFormTypeAndIsActiveTrue(formType);
+    }
+
 } 

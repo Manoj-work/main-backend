@@ -316,6 +316,21 @@ public class LeadService {
         
         return leadRepository.save(lead);
     }
+    public LeadModel updateLeadStageByFormType(String leadId, FormType formType) {
+        LeadModel lead = getLeadByLeadId(leadId);
+
+        // Find the stage that matches the given formType and is active
+        PipelineStage stage = pipelineStageService.findByFormType(formType)
+                .orElseThrow(() -> new RuntimeException("No stage found with formType: " + formType));
+
+        String oldStageId = lead.getStageId();
+        lead.setStageId(stage.getStageId());
+
+        logStageChange(lead, oldStageId, stage.getStageId(), lead.getSubmittedBy() != null ? lead.getSubmittedBy() : "System");
+
+        return leadRepository.save(lead);
+    }
+
 
     public void logStageChange(LeadModel lead, String oldStageId, String newStageId, String user) {
         Map<String, Object> metadata = new HashMap<>();
@@ -428,26 +443,21 @@ public class LeadService {
         
         // Email is optional for conversion - removed validation
         
-        // Validate conversion data
-        if (conversionData.getFinalQuotation() == null || conversionData.getFinalQuotation() <=0 ) {
 
-            throw new RuntimeException(" Final quotation is required for conversion");
 
-        }
         
         if (conversionData.getSignupAmount() == null || conversionData.getSignupAmount() <=0 ) {
             throw new RuntimeException("Sign-up amount is required for conversion");
         }
         
         // Update lead with conversion data
-        lead.setFinalQuotation(conversionData.getFinalQuotation());
+
         lead.setSignupAmount(conversionData.getSignupAmount());
         lead.setPaymentDate(conversionData.getPaymentDate());
         lead.setPaymentMode(conversionData.getPaymentMode());
         lead.setPanNumber(conversionData.getPanNumber());
         lead.setDiscount(conversionData.getDiscount());
-        lead.setInitialQuote(conversionData.getInitialQuote());
-        lead.setCompletionTimeline(conversionData.getCompletionTimeline());
+
         
         // Change stageId to CONVERTED
         lead.setStageId(convertedStageId);
@@ -975,14 +985,11 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         LeadConversionResponseDTO response = new LeadConversionResponseDTO();
         response.setLeadId(convertedLead.getLeadId());
         response.setLeadName(convertedLead.getName());
-        response.setFinalQuotation(convertedLead.getFinalQuotation());
         response.setSignupAmount(convertedLead.getSignupAmount());
         response.setPaymentDate(convertedLead.getPaymentDate());
         response.setPaymentMode(convertedLead.getPaymentMode());
         response.setPanNumber(convertedLead.getPanNumber());
         response.setDiscount(convertedLead.getDiscount());
-        response.setInitialQuote(convertedLead.getInitialQuote());
-        response.setCompletionTimeline(convertedLead.getCompletionTimeline());
         response.setConversionNoteId(findConversionNoteId(convertedLead));
         response.setConversionTimestamp(LocalDateTime.now().toString());
         response.setConvertedBy(user);
@@ -1135,14 +1142,11 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         LeadConversionResponseDTO response = new LeadConversionResponseDTO();
         response.setLeadId(convertedLead.getLeadId());
         response.setLeadName(convertedLead.getName());
-        response.setFinalQuotation(convertedLead.getFinalQuotation());
         response.setSignupAmount(convertedLead.getSignupAmount());
         response.setPaymentDate(convertedLead.getPaymentDate());
         response.setPaymentMode(convertedLead.getPaymentMode());
         response.setPanNumber(convertedLead.getPanNumber());
         response.setDiscount(convertedLead.getDiscount());
-        response.setInitialQuote(convertedLead.getInitialQuote());
-        response.setCompletionTimeline(convertedLead.getCompletionTimeline());
         response.setConversionNoteId(findConversionNoteId(convertedLead));
         response.setConversionTimestamp(LocalDateTime.now().toString());
         response.setConvertedBy(user);

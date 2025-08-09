@@ -11,8 +11,8 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class ConvertLeadRequestDTO {
     
-    @NotBlank(message = "Final Quotation is required")
-    private Float finalQuotation;
+
+
     
     @NotBlank(message = "Sign-up Amount is required")
     private Float signupAmount;
@@ -30,11 +30,11 @@ public class ConvertLeadRequestDTO {
     
     private Float discount;
     
-    @NotBlank(message = "Initial Quote is required")
-    private Float initialQuote;
+
+
     
-    @NotBlank(message = "Project Timeline is required")
-    private String completionTimeline;
+
+
     
     private String paymentDetailsFileName;
     private String bookingFormFileName;

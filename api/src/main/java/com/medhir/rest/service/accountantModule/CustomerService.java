@@ -24,16 +24,13 @@ public class CustomerService {
     @Autowired
     private SnowflakeIdGenerator snowflakeIdGenerator;
 
-    public Customer createCustomer(Customer customer) {
-        return customerRepository.save(customer);
-    }
 
     public Customer createCustomerFromDTO(CustomerCreateDTO customerDTO) {
         // Check if customer with same email already exists
         if (customerRepository.existsByEmail(customerDTO.getEmail())) {
             throw new DuplicateResourceException("Customer with email " + customerDTO.getEmail() + " already exists");
         }
-        if (customerRepository.existsByContactNumber(customerDTO.getEmail())) {
+        if (customerRepository.existsByContactNumber(customerDTO.getContactNumber())) {
             throw new DuplicateResourceException("Customer with phone number " + customerDTO.getContactNumber() + " already exists");
         }
 
@@ -66,9 +63,9 @@ public class CustomerService {
             customerRepository.existsByEmail(customerUpdateDTO.getEmail())) {
             throw new DuplicateResourceException("Customer with email " + customerUpdateDTO.getEmail() + " already exists");
         }
-        if (!existingCustomer.getEmail().equals(customerUpdateDTO.getEmail()) &&
+        if (!existingCustomer.getContactNumber().equals(customerUpdateDTO.getContactNumber()) &&
                 customerRepository.existsByContactNumber(customerUpdateDTO.getContactNumber())) {
-            throw new DuplicateResourceException("Customer with phone number " + customerUpdateDTO.getEmail() + " already exists");
+            throw new DuplicateResourceException("Customer with phone number " + customerUpdateDTO.getContactNumber() + " already exists");
         }
 
         // Update the customer fields
@@ -109,15 +106,6 @@ public class CustomerService {
         return customerRepository.findByLeadId(leadId);
     }
 
-    // New method to search customers by name
-    public List<Customer> searchCustomersByName(String customerName) {
-        return customerRepository.findByCustomerNameContainingIgnoreCase(customerName);
-    }
-
-    // New method to search customers by email
-    public List<Customer> searchCustomersByEmail(String email) {
-        return customerRepository.findByEmailContainingIgnoreCase(email);
-    }
 
     // New method to get customer by email
     public Customer getCustomerByEmail(String email) {

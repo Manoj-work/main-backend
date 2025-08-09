@@ -58,38 +58,11 @@ public class CustomerController {
         return ResponseEntity.ok(responses);
     }
 
-    // New endpoint to search customers by name
-    @GetMapping("/search/name")
-    public ResponseEntity<List<CustomerResponse>> searchCustomersByName(@RequestParam String customerName) {
-        List<Customer> customers = service.searchCustomersByName(customerName);
-        List<CustomerResponse> responses = customers.stream()
-                .map(service::mapToResponse)
-                .collect(Collectors.toList());
-        return ResponseEntity.ok(responses);
-    }
 
-    // New endpoint to search customers by email
-    @GetMapping("/search/email")
-    public ResponseEntity<List<CustomerResponse>> searchCustomersByEmail(@RequestParam String email) {
-        List<Customer> customers = service.searchCustomersByEmail(email);
-        List<CustomerResponse> responses = customers.stream()
-                .map(service::mapToResponse)
-                .collect(Collectors.toList());
-        return ResponseEntity.ok(responses);
-    }
-
-    // New endpoint to get customer by email
     @GetMapping("/email/{email}")
     public ResponseEntity<CustomerResponse> getCustomerByEmail(@PathVariable String email) {
         Customer customer = service.getCustomerByEmail(email);
         return ResponseEntity.ok(service.mapToResponse(customer));
-    }
-
-    // New endpoint to check if customer exists by email
-    @GetMapping("/exists/email/{email}")
-    public ResponseEntity<Boolean> customerExistsByEmail(@PathVariable String email) {
-        boolean exists = service.customerExistsByEmail(email);
-        return ResponseEntity.ok(exists);
     }
 
 }

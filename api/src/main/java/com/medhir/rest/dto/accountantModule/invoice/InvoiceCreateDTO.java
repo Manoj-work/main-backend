@@ -44,7 +44,7 @@ public class InvoiceCreateDTO {
     @NotNull(message = "Total amount is required")
     private Float totalAmount;
 
-    private String projectType;
+
     private Float cgst;
     private Float sgst;
     private Float igst;

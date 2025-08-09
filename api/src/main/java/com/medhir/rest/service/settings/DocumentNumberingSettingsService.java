@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.Objects;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -70,17 +71,45 @@ public class DocumentNumberingSettingsService {
         validateDocumentNumberingSettings(settings);
 
         // Update fields
+        // Invoice
         existingSettings.setInvoicePrefix(settings.getInvoicePrefix());
+        boolean invoiceStartingChanged = !Objects.equals(
+                existingSettings.getInvoiceStartingNumber(),
+                settings.getInvoiceStartingNumber()
+        );
         existingSettings.setInvoiceStartingNumber(settings.getInvoiceStartingNumber());
-        existingSettings.setInvoiceCurrentNumber(settings.getInvoiceCurrentNumber());
-        
+        if (invoiceStartingChanged) {
+            // Align current to starting when starting number changes
+            existingSettings.setInvoiceCurrentNumber(settings.getInvoiceStartingNumber());
+        } else {
+            existingSettings.setInvoiceCurrentNumber(settings.getInvoiceCurrentNumber());
+        }
+
+        // Purchase Order
         existingSettings.setPurchaseOrderPrefix(settings.getPurchaseOrderPrefix());
+        boolean poStartingChanged = !Objects.equals(
+                existingSettings.getPurchaseOrderStartingNumber(),
+                settings.getPurchaseOrderStartingNumber()
+        );
         existingSettings.setPurchaseOrderStartingNumber(settings.getPurchaseOrderStartingNumber());
-        existingSettings.setPurchaseOrderCurrentNumber(settings.getPurchaseOrderCurrentNumber());
-        
+        if (poStartingChanged) {
+            existingSettings.setPurchaseOrderCurrentNumber(settings.getPurchaseOrderStartingNumber());
+        } else {
+            existingSettings.setPurchaseOrderCurrentNumber(settings.getPurchaseOrderCurrentNumber());
+        }
+
+        // Receipt
         existingSettings.setReceiptPrefix(settings.getReceiptPrefix());
+        boolean receiptStartingChanged = !Objects.equals(
+                existingSettings.getReceiptStartingNumber(),
+                settings.getReceiptStartingNumber()
+        );
         existingSettings.setReceiptStartingNumber(settings.getReceiptStartingNumber());
-        existingSettings.setReceiptCurrentNumber(settings.getReceiptCurrentNumber());
+        if (receiptStartingChanged) {
+            existingSettings.setReceiptCurrentNumber(settings.getReceiptStartingNumber());
+        } else {
+            existingSettings.setReceiptCurrentNumber(settings.getReceiptCurrentNumber());
+        }
         
         existingSettings.setUpdatedAt(LocalDateTime.now().toString());
 

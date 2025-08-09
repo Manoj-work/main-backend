@@ -32,11 +32,17 @@ public class DailyAttendanceProcessingService {
     @Autowired
     private AttendanceProcessingService attendanceProcessingService;
 
-    /**
-     * Daily scheduled job to process attendance for all employees
-     * Runs at 11:59 PM every day
-     */
-    @Scheduled(cron = "0 59 23 * * ?")
+    @Autowired
+    private com.medhir.Attendance.repository.PublicHolidayRepository publicHolidayRepository;
+
+    @Autowired
+    private com.medhir.Attendance.repository.DepartmentRepository departmentRepository;
+
+    @Autowired
+    private com.medhir.Attendance.repository.LeaveRepository leaveRepository;
+
+
+    @Scheduled(cron = "0 0 6 * * ?") // Runs every day at 6:00 AM
     public void processDailyAttendance() {
         try {
             LocalDate yesterday = LocalDate.now().minusDays(1);
@@ -44,7 +50,6 @@ public class DailyAttendanceProcessingService {
             
             // Get all employees
             List<Employee> allEmployees = employeeRepository.findAll();
-            log.info("Found {} employees to process", allEmployees.size());
             
             int processedCount = 0;
             int errorCount = 0;
@@ -75,58 +80,88 @@ public class DailyAttendanceProcessingService {
      */
     public boolean processEmployeeAttendance(String employeeId, LocalDate date) {
         try {
-            log.debug("Processing attendance for employee {} on date {}", employeeId, date);
+            log.info("Processing attendance for employee {} on date {}", employeeId, date);
             
-            // Get daily attendance record
-            long dateEpoch = date.atStartOfDay(ZoneId.of("Asia/Kolkata")).toEpochSecond();
-            Optional<DailyAttendance> dailyAttendanceOpt = 
-                dailyAttendanceRepository.findByEmployeeIdAndDateEpoch(employeeId, dateEpoch);
-            
-            if (dailyAttendanceOpt.isEmpty()) {
-                log.debug("No daily attendance record found for employee {} on date {}", employeeId, date);
-                return false;
-            }
-            
-            DailyAttendance dailyAttendance = dailyAttendanceOpt.get();
-            
-            // Extract first checkin and last checkout
-            Long firstCheckIn = null;
-            Long lastCheckOut = null;
-            float totalWorkingHours = 0.0f;
-            
-            if (dailyAttendance.getLogs() != null && !dailyAttendance.getLogs().isEmpty()) {
-                // Find first checkin
-                firstCheckIn = dailyAttendance.getLogs().stream()
-                    .filter(log -> "checkin".equals(log.getType()))
-                    .mapToLong(CheckInOut::getTimestampEpoch)
-                    .min()
-                    .orElse(0L);
-                
-                // Find last checkout
-                lastCheckOut = dailyAttendance.getLogs().stream()
-                    .filter(log -> "checkout".equals(log.getType()))
-                    .mapToLong(CheckInOut::getTimestampEpoch)
-                    .max()
-                    .orElse(0L);
-                
-                // Calculate working hours from consecutive checkins and checkouts
-                totalWorkingHours = calculateWorkingHoursFromLogs(dailyAttendance.getLogs());
-            }
-            
-            // Create or update date-wise attendance
-            DateWiseAttendance.EmployeeAttendance employeeAttendance = 
-                createEmployeeAttendance(firstCheckIn, lastCheckOut, totalWorkingHours, employeeId, date);
-            
-            // Save to date-wise attendance
             int year = date.getYear();
             int month = date.getMonthValue();
             int day = date.getDayOfMonth();
             
+            // First, check if there's already a DateWiseAttendance record for this employee
+            Optional<DateWiseAttendance.EmployeeAttendance> existingAttendanceOpt = 
+                dateWiseAttendanceService.getEmployeeAttendance(year, month, day, employeeId);
+            
+            DateWiseAttendance.EmployeeAttendance employeeAttendance;
+            
+            if (existingAttendanceOpt.isPresent()) {
+                // Use existing attendance record
+                employeeAttendance = existingAttendanceOpt.get();
+                log.info("Found existing attendance record for employee {} on date {}", employeeId, date);
+                
+                // Check if there are activities - use latest activity hours if available
+                if (employeeAttendance.getActivity() != null && !employeeAttendance.getActivity().isEmpty()) {
+                    DateWiseAttendance.Activity latestActivity = employeeAttendance.getActivity()
+                        .get(employeeAttendance.getActivity().size() - 1);
+                    float activityHours = latestActivity.getHours();
+                    log.info("Employee {} has activities, using latest activity hours: {}", employeeId, activityHours);
+                    
+                    // Update working hours from latest activity
+                    employeeAttendance.setWorkingHours(activityHours);
+                    
+                    // Process holiday and leave status based on activity hours
+                    processAttendanceStatus(employeeId, date, employeeAttendance, activityHours);
+                } else {
+                    // No activities, use existing workingHours
+                    float existingHours = employeeAttendance.getWorkingHours();
+                    log.info("Employee {} has no activities, using existing working hours: {}", employeeId, existingHours);
+                    
+                    // Process holiday and leave status based on existing hours
+                    processAttendanceStatus(employeeId, date, employeeAttendance, existingHours);
+                }
+            } else {
+                // No existing record, create new one from DailyAttendance
+                log.info("No existing attendance record found for employee {} on date {}, creating new one", employeeId, date);
+                
+                // Get daily attendance record
+                long dateEpoch = date.atStartOfDay(ZoneId.of("Asia/Kolkata")).toEpochSecond();
+                Optional<DailyAttendance> dailyAttendanceOpt = 
+                    dailyAttendanceRepository.findByEmployeeIdAndDateEpoch(employeeId, dateEpoch);
+                
+                Long firstCheckIn = null;
+                Long lastCheckOut = null;
+                float totalWorkingHours = 0.0f;
+                
+                if (dailyAttendanceOpt.isPresent()) {
+                    DailyAttendance dailyAttendance = dailyAttendanceOpt.get();
+                    
+                    if (dailyAttendance.getLogs() != null && !dailyAttendance.getLogs().isEmpty()) {
+                        // Find first checkin
+                        firstCheckIn = dailyAttendance.getLogs().stream()
+                            .filter(log -> "checkin".equals(log.getType()))
+                            .mapToLong(CheckInOut::getTimestampEpoch)
+                            .min()
+                            .orElse(0L);
+                        
+                        // Find last checkout
+                        lastCheckOut = dailyAttendance.getLogs().stream()
+                            .filter(log -> "checkout".equals(log.getType()))
+                            .mapToLong(CheckInOut::getTimestampEpoch)
+                            .max()
+                            .orElse(0L);
+                        
+                        // Calculate working hours from consecutive checkins and checkouts
+                        totalWorkingHours = calculateWorkingHoursFromLogs(dailyAttendance.getLogs());
+                    }
+                }
+                
+                // Create new employee attendance
+                employeeAttendance = createEmployeeAttendance(firstCheckIn, lastCheckOut, totalWorkingHours, employeeId, date);
+            }
+            
+            // Save to date-wise attendance
             dateWiseAttendanceService.createOrUpdateAttendance(year, month, day, employeeId, employeeAttendance);
             
-            log.info("Successfully processed attendance for employee {} on date {}: " +
-                     "First checkin: {}, Last checkout: {}, Working hours: {}", 
-                     employeeId, date, firstCheckIn, lastCheckOut, totalWorkingHours);
+            log.info("Processed attendance for employee {} on date {} - Working hours: {}, Holiday: {}, LeaveUtilized: {}", 
+                     employeeId, date, employeeAttendance.getWorkingHours(), employeeAttendance.isHoliday(), employeeAttendance.getLeaveUtilized());
             
             return true;
             
@@ -181,8 +216,19 @@ public class DailyAttendanceProcessingService {
         employeeAttendance.setHoliday(false);
         
         // Process holiday and leave status
+        processAttendanceStatus(employeeId, date, employeeAttendance, workingHours);
+        
+        return employeeAttendance;
+    }
+
+    /**
+     * Process attendance status (holiday and leave utilization) based on working hours
+     */
+    private void processAttendanceStatus(String employeeId, LocalDate date, 
+                                      DateWiseAttendance.EmployeeAttendance employeeAttendance, 
+                                      float workingHours) {
         try {
-            // Check if it's a holiday - we'll implement this logic directly since the method is private
+            // Check if it's a holiday
             boolean isHoliday = checkHolidayStatus(employeeId, date);
             employeeAttendance.setHoliday(isHoliday);
             
@@ -204,8 +250,6 @@ public class DailyAttendanceProcessingService {
             log.error("Error processing holiday/leave status for employee {} on date {}: {}", 
                      employeeId, date, e.getMessage());
         }
-        
-        return employeeAttendance;
     }
 
     /**
@@ -242,7 +286,6 @@ public class DailyAttendanceProcessingService {
                 return true;
             }
 
-            log.info("Date {} is not a holiday for employee {}", date, employeeId);
             return false;
 
         } catch (Exception e) {
@@ -257,12 +300,23 @@ public class DailyAttendanceProcessingService {
      */
     private boolean checkPublicHoliday(String companyId, LocalDate date) {
         try {
-            // This would need to be implemented with actual PublicHolidayRepository
-            // For now, return false as placeholder
-            log.debug("Checking public holiday for company {} on date {}", companyId, date);
-            return false;
+            // Find public holidays for the company on the specific date
+            List<com.medhir.Attendance.model.PublicHolidayModel> publicHolidays = 
+                publicHolidayRepository.findByCompanyIdAndDateBetween(companyId, date, date);
+            
+            boolean isPublicHoliday = !publicHolidays.isEmpty();
+            
+            if (isPublicHoliday) {
+                log.info("Found public holiday(s) for company {} on date {}: {}", 
+                         companyId, date, publicHolidays.stream()
+                             .map(com.medhir.Attendance.model.PublicHolidayModel::getHolidayName)
+                             .toList());
+            }
+            
+            return isPublicHoliday;
         } catch (Exception e) {
-            log.error("Error checking public holiday: {}", e.getMessage());
+            log.error("Error checking public holiday for company {} on date {}: {}", 
+                     companyId, date, e.getMessage());
             return false;
         }
     }
@@ -272,12 +326,36 @@ public class DailyAttendanceProcessingService {
      */
     private boolean checkWeeklyHoliday(String departmentId, LocalDate date) {
         try {
-            // This would need to be implemented with actual DepartmentRepository
-            // For now, return false as placeholder
-            log.debug("Checking weekly holiday for department {} on date {}", departmentId, date);
+            // Find department and check its weekly holidays
+            Optional<com.medhir.Attendance.model.DepartmentModel> departmentOpt = 
+                departmentRepository.findByDepartmentId(departmentId);
+            
+            if (departmentOpt.isPresent()) {
+                com.medhir.Attendance.model.DepartmentModel department = departmentOpt.get();
+                List<String> weeklyHolidays = department.getWeeklyHolidays();
+                
+                if (weeklyHolidays != null && !weeklyHolidays.isEmpty()) {
+                    String dayOfWeek = date.getDayOfWeek().getDisplayName(
+                        java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH);
+                    boolean isWeeklyHoliday = weeklyHolidays.contains(dayOfWeek);
+                    
+                    if (isWeeklyHoliday) {
+                        log.info("Date {} is a weekly holiday ({}) for department {} ({})", 
+                                 date, dayOfWeek, departmentId, department.getName());
+                    }
+                    
+                    return isWeeklyHoliday;
+                } else {
+                    log.info("Department {} has no weekly holidays configured", departmentId);
+                }
+            } else {
+                log.warn("Department not found with ID: {}", departmentId);
+            }
+            
             return false;
         } catch (Exception e) {
-            log.error("Error checking weekly holiday: {}", e.getMessage());
+            log.error("Error checking weekly holiday for department {} on date {}: {}", 
+                     departmentId, date, e.getMessage());
             return false;
         }
     }
@@ -288,15 +366,13 @@ public class DailyAttendanceProcessingService {
     private void processAbsentStatus(String employeeId, LocalDate date, 
                                    DateWiseAttendance.EmployeeAttendance employeeAttendance) {
         try {
-            log.info("Processing absent status for employee {} on date {}", employeeId, date);
-            
-            // For now, set leaveUtilized to 0.0 as placeholder
-            // This would need to be implemented with actual leave balance service
-            employeeAttendance.setLeaveUtilized(0.0f);
-            log.info("Employee {} has no approved leave for date {}, set leaveUtilized to 0.0", employeeId, date);
+            // Check for approved leaves on this date
+            float leaveUtilized = checkApprovedLeaveForDate(employeeId, date);
+            employeeAttendance.setLeaveUtilized(leaveUtilized);
             
         } catch (Exception e) {
             log.error("Error processing absent status for employee {}: {}", employeeId, e.getMessage());
+            employeeAttendance.setLeaveUtilized(0.0f);
         }
     }
 
@@ -307,16 +383,13 @@ public class DailyAttendanceProcessingService {
                                     DateWiseAttendance.EmployeeAttendance employeeAttendance, 
                                     float currentLeaveUtilized) {
         try {
-            log.info("Processing half-day status for employee {} on date {} with current leaveUtilized: {}", 
-                     employeeId, date, currentLeaveUtilized);
-            
-            // For now, set leaveUtilized to 0.0 as placeholder
-            // This would need to be implemented with actual leave balance service
-            employeeAttendance.setLeaveUtilized(0.0f);
-            log.info("Employee {} has no approved leave for date {}, set leaveUtilized to 0.0", employeeId, date);
+            // Check for approved leaves on this date
+            float leaveUtilized = checkApprovedLeaveForDate(employeeId, date);
+            employeeAttendance.setLeaveUtilized(leaveUtilized);
             
         } catch (Exception e) {
             log.error("Error processing half-day status for employee {}: {}", employeeId, e.getMessage());
+            employeeAttendance.setLeaveUtilized(0.0f);
         }
     }
 
@@ -327,13 +400,9 @@ public class DailyAttendanceProcessingService {
                                     DateWiseAttendance.EmployeeAttendance employeeAttendance, 
                                     float currentLeaveUtilized) {
         try {
-            log.info("Processing present status for employee {} in {}-{} with current leaveUtilized: {}", 
-                     employeeId, year, month, currentLeaveUtilized);
-            
             if (currentLeaveUtilized > 0.0f) {
                 // Reduce leave balance by the amount that was utilized
                 employeeAttendance.setLeaveUtilized(0.0f);
-                log.info("Reduced leave balance for employee {} by {}", employeeId, currentLeaveUtilized);
             }
             
         } catch (Exception e) {
@@ -370,6 +439,117 @@ public class DailyAttendanceProcessingService {
             
         } catch (Exception e) {
             log.error("Error in manual attendance processing for date {}: {}", date, e.getMessage());
+        }
+    }
+
+    /**
+     * Process attendance for all employees of a specific company for a given month
+     */
+    public void processCompanyAttendanceForMonth(String companyId, int year, int month) {
+        try {
+            log.info("Processing attendance for company {} for month {}-{}", companyId, year, month);
+            
+            // Get all employees for the specific company
+            List<Employee> companyEmployees = employeeRepository.findByCompanyId(companyId);
+            
+            if (companyEmployees.isEmpty()) {
+                log.warn("No employees found for company: {}", companyId);
+                return;
+            }
+            
+            log.info("Found {} employees for company: {}", companyEmployees.size(), companyId);
+            
+            int totalDays = getDaysInMonth(year, month);
+            int totalProcessed = 0;
+            int totalErrors = 0;
+            
+            // Process each day of the month
+            for (int day = 1; day <= totalDays; day++) {
+                LocalDate currentDate = LocalDate.of(year, month, day);
+                
+                int dayProcessed = 0;
+                int dayErrors = 0;
+                
+                // Process each employee for this day
+                for (Employee employee : companyEmployees) {
+                    try {
+                        boolean processed = processEmployeeAttendance(employee.getEmployeeId(), currentDate);
+                        if (processed) {
+                            dayProcessed++;
+                            totalProcessed++;
+                        }
+                    } catch (Exception e) {
+                        log.error("Error processing attendance for employee {} on date {}: {}", 
+                                 employee.getEmployeeId(), currentDate, e.getMessage());
+                        dayErrors++;
+                        totalErrors++;
+                    }
+                }
+            }
+            
+            log.info("Company attendance processing completed for company {} month {}-{}. " +
+                     "Total processed: {}, Total errors: {}", companyId, year, month, totalProcessed, totalErrors);
+            
+        } catch (Exception e) {
+            log.error("Error processing company attendance for company {} month {}-{}: {}", 
+                     companyId, year, month, e.getMessage());
+        }
+    }
+
+    /**
+     * Get the number of days in a specific month
+     */
+    private int getDaysInMonth(int year, int month) {
+        return LocalDate.of(year, month, 1).lengthOfMonth();
+    }
+
+    /**
+     * Check for approved leave on a specific date and return leave utilization
+     */
+    private float checkApprovedLeaveForDate(String employeeId, LocalDate date) {
+        try {
+            // Get all approved leaves for the employee
+            List<com.medhir.Attendance.model.LeaveModel> approvedLeaves = 
+                leaveRepository.findByEmployeeIdAndStatusApproved(employeeId);
+            
+            if (approvedLeaves.isEmpty()) {
+                return 0.0f;
+            }
+            
+            // Check if any approved leave contains the target date
+            for (com.medhir.Attendance.model.LeaveModel leave : approvedLeaves) {
+                if (leave.getLeaveDates() != null && leave.getLeaveDates().contains(date)) {
+                    // Calculate leave utilization based on shift type
+                    float utilization = calculateLeaveUtilization(leave, date);
+                    log.info("Employee {} has approved leave {} for date {}, utilization: {}", 
+                             employeeId, leave.getLeaveId(), date, utilization);
+                    return utilization;
+                }
+            }
+            
+            return 0.0f;
+            
+        } catch (Exception e) {
+            log.error("Error checking approved leave for employee {} on date {}: {}", 
+                     employeeId, date, e.getMessage());
+            return 0.0f;
+        }
+    }
+
+    /**
+     * Calculate leave utilization based on shift type
+     */
+    private float calculateLeaveUtilization(com.medhir.Attendance.model.LeaveModel leave, LocalDate date) {
+        String shiftType = leave.getShiftType();
+        
+        if ("FULL_DAY".equalsIgnoreCase(shiftType)) {
+            return 1.0f; // Full day leave
+        } else if ("FIRST_HALF".equalsIgnoreCase(shiftType) || "SECOND_HALF".equalsIgnoreCase(shiftType)) {
+            return 0.5f; // Half day leave
+        } else {
+            log.warn("Unknown shift type {} for leave {}, defaulting to full day", 
+                     shiftType, leave.getLeaveId());
+            return 1.0f; // Default to full day
         }
     }
 } 

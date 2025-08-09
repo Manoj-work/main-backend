@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/purchase-orders")
@@ -49,6 +50,20 @@ public class PurchaseOrderController {
         PurchaseOrderModel result = purchaseOrderService.updatePurchaseOrder(id, updatedOrder, attachment);
         return ResponseEntity.ok(result);
     }
+
+    /**
+     * Get the next auto-generated purchase order number for a company
+     * This endpoint can be used by frontend to pre-populate the purchase order number field
+     */
+//    @GetMapping("/next-number/company/{companyId}")
+//    public ResponseEntity<Map<String, String>> getNextPurchaseOrderNumber(@PathVariable String companyId) {
+//        try {
+//            String nextNumber = purchaseOrderService.getNextPurchaseOrderNumber(companyId);
+//            return ResponseEntity.ok(Map.of("nextPurchaseOrderNumber", nextNumber));
+//        } catch (Exception e) {
+//            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+//        }
+//    }
 
     @GetMapping("/{id}")
     public ResponseEntity<PurchaseOrderModel> getPurchaseOrderById(@PathVariable String id) {

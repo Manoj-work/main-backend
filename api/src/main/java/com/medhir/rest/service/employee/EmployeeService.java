@@ -1237,7 +1237,16 @@ public class EmployeeService {
         EmployeeLeavePolicyWeeklyOffsDTO dto = new EmployeeLeavePolicyWeeklyOffsDTO();
         dto.setEmployeeId(employee.getEmployeeId());
         dto.setEmployeeName(employee.getName());
-        dto.setWeeklyOffs(employee.getWeeklyOffs());
+
+        if (employee.getDepartment() != null) {
+            DepartmentModel departmentModel = departmentService.getDepartmentById(employee.getDepartment());
+            dto.setWeeklyOffs(departmentModel.getWeeklyHolidays());
+        } else {
+            dto.setWeeklyOffs(Collections.emptyList()); // or null, based on your logic
+        }
+
+        dto.setEmployeeId(employee.getEmployeeId());
+        dto.setEmployeeName(employee.getName());
 
         if (employee.getLeavePolicyId() != null) {
             try {

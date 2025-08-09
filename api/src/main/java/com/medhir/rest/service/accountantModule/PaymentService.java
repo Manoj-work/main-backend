@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -29,65 +30,141 @@ public class PaymentService {
 
     public PaymentModel createPayment(PaymentModel payment, MultipartFile paymentProof) {
         payment.setPaymentId("PAY" + snowflakeIdGenerator.nextId());
-        
-        // Handle vendor credit adjustment if adjustedAmountFromCredits is provided
-        if (payment.getAdjustedAmountFromCredits() != null && 
-            payment.getAdjustedAmountFromCredits().compareTo(BigDecimal.ZERO) > 0) {
-            
-            // Validate that adjusted amount doesn't exceed total payment amount
-            // if (payment.getTotalAmount() != null && 
-            //     payment.getAdjustedAmountFromCredits().compareTo(payment.getTotalAmount()) > 0) {
-            //     throw new IllegalArgumentException("Adjusted amount from credits cannot exceed total payment amount. " +
-            //         "Total: " + payment.getTotalAmount() + ", Adjusted: " + payment.getAdjustedAmountFromCredits());
-            // }
-            
+
+        // Normalize credit input scale to 4 decimal places
+        BigDecimal adjustedCredits = payment.getAdjustedAmountFromCredits() != null
+                ? payment.getAdjustedAmountFromCredits().setScale(4, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
+
+        // Handle vendor credit adjustment if applicable
+        if (adjustedCredits.compareTo(BigDecimal.ZERO) > 0) {
+
             // Validate vendor exists
             VendorModel vendor = vendorService.getVendorById(payment.getVendorId());
-            
-            // Check if vendor has sufficient credits
-            if (vendor.getTotalCredit() == null || 
-                vendor.getTotalCredit().compareTo(payment.getAdjustedAmountFromCredits()) < 0) {
-                throw new IllegalArgumentException("Insufficient vendor credits. Available: " + 
-                    (vendor.getTotalCredit() != null ? vendor.getTotalCredit() : BigDecimal.ZERO) + 
-                    ", Requested: " + payment.getAdjustedAmountFromCredits());
+
+            // Normalize vendor's total credit
+            BigDecimal totalVendorCredit = vendor.getTotalCredit() != null
+                    ? vendor.getTotalCredit().setScale(4, RoundingMode.HALF_UP)
+                    : BigDecimal.ZERO;
+
+            // Check if vendor has sufficient credit
+            if (totalVendorCredit.compareTo(adjustedCredits) < 0) {
+                throw new IllegalArgumentException("Insufficient vendor credits. Available: " +
+                        totalVendorCredit + ", Requested: " + adjustedCredits);
             }
-            
-            // Create new adjusted payment entry
+
+            // Create and attach adjusted payment entry
             VendorModel.AdjustedPayments adjustedPayment = new VendorModel.AdjustedPayments();
-            adjustedPayment.setAdjustedAmount(payment.getAdjustedAmountFromCredits().toString());
+            adjustedPayment.setAdjustedAmount(adjustedCredits.toPlainString());
             adjustedPayment.setAdjustedDate(payment.getPaymentDate());
             adjustedPayment.setAdjustedPaymentId(payment.getPaymentId());
-            
-            // Get existing adjusted payments or create new list
+
             List<VendorModel.AdjustedPayments> existingAdjustedPayments = vendor.getAdjustedPayments();
             if (existingAdjustedPayments == null) {
                 existingAdjustedPayments = new ArrayList<>();
             }
             existingAdjustedPayments.add(adjustedPayment);
             vendor.setAdjustedPayments(existingAdjustedPayments);
-            
-            // Update vendor's total credit by subtracting the adjusted amount
-            BigDecimal newTotalCredit = vendor.getTotalCredit().subtract(payment.getAdjustedAmountFromCredits());
+
+            // Update vendor's total credit
+            BigDecimal newTotalCredit = totalVendorCredit.subtract(adjustedCredits);
             vendor.setTotalCredit(newTotalCredit);
-            
+
             // Save updated vendor
             vendorService.updateVendorCreditsFromPayment(vendor);
         }
-        
+
         // Handle payment proof upload
         if (paymentProof != null && !paymentProof.isEmpty()) {
             String url = minioService.uploadPaymentProof(paymentProof, payment.getPaymentId());
             payment.setPaymentProofUrl(url);
         }
-        
+
         // Update each bill with paid amount and status
         if (payment.getBillPayments() != null) {
             for (PaymentModel.BillPaymentDetail detail : payment.getBillPayments()) {
-                billService.updateBillPaymentDetails(detail.getBillId(), detail.getPaidAmount(), payment.getPaymentId());
+                billService.updateBillPaymentDetails(
+                        detail.getBillId(),
+                        detail.getPaidAmount(),
+                        payment.getPaymentId()
+                );
             }
         }
-        
+
+        // Save payment to DB
         return paymentRepository.save(payment);
+    }
+    public PaymentModel updatePayment(PaymentModel updatedPayment, MultipartFile paymentProof) {
+        PaymentModel existing = paymentRepository.findByPaymentId(updatedPayment.getPaymentId())
+                .orElseThrow(() -> new ResourceNotFoundException("Payment not found with id: " + updatedPayment.getPaymentId()));
+
+        // Update basic fields
+        existing.setPaymentMethod(updatedPayment.getPaymentMethod());
+        existing.setBankAccount(updatedPayment.getBankAccount());
+        existing.setPaymentTransactionId(updatedPayment.getPaymentTransactionId());
+        existing.setPaymentDate(updatedPayment.getPaymentDate());
+        existing.setTotalAmount(updatedPayment.getTotalAmount());
+        existing.setTdsApplied(updatedPayment.isTdsApplied());
+        existing.setNotes(updatedPayment.getNotes());
+        existing.setVendorId(updatedPayment.getVendorId());
+        // Normalize adjusted credit amount
+        BigDecimal adjustedCredits = updatedPayment.getAdjustedAmountFromCredits() != null
+                ? updatedPayment.getAdjustedAmountFromCredits().setScale(4, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
+
+        existing.setAdjustedAmountFromCredits(adjustedCredits);
+
+        // Handle vendor credit adjustment if applicable
+        if (adjustedCredits.compareTo(BigDecimal.ZERO) > 0) {
+
+            VendorModel vendor = vendorService.getVendorById(updatedPayment.getVendorId());
+
+            BigDecimal totalVendorCredit = vendor.getTotalCredit() != null
+                    ? vendor.getTotalCredit().setScale(4, RoundingMode.HALF_UP)
+                    : BigDecimal.ZERO;
+
+            if (totalVendorCredit.compareTo(adjustedCredits) < 0) {
+                throw new IllegalArgumentException("Insufficient vendor credits. Available: " +
+                        totalVendorCredit + ", Requested: " + adjustedCredits);
+            }
+
+            VendorModel.AdjustedPayments adjustedPayment = new VendorModel.AdjustedPayments();
+            adjustedPayment.setAdjustedAmount(adjustedCredits.toPlainString());
+            adjustedPayment.setAdjustedDate(updatedPayment.getPaymentDate());
+            adjustedPayment.setAdjustedPaymentId(updatedPayment.getPaymentId());
+
+            List<VendorModel.AdjustedPayments> existingAdjustedPayments = vendor.getAdjustedPayments();
+            if (existingAdjustedPayments == null) {
+                existingAdjustedPayments = new ArrayList<>();
+            }
+            existingAdjustedPayments.add(adjustedPayment);
+            vendor.setAdjustedPayments(existingAdjustedPayments);
+
+            BigDecimal newTotalCredit = totalVendorCredit.subtract(adjustedCredits);
+            vendor.setTotalCredit(newTotalCredit);
+
+            vendorService.updateVendorCreditsFromPayment(vendor);
+        }
+
+        // Update bill payments if present
+        if (updatedPayment.getBillPayments() != null) {
+            existing.setBillPayments(updatedPayment.getBillPayments());
+            for (PaymentModel.BillPaymentDetail detail : updatedPayment.getBillPayments()) {
+                billService.updateBillPaymentDetails(
+                        detail.getBillId(),
+                        detail.getPaidAmount(),
+                        updatedPayment.getPaymentId()
+                );
+            }
+        }
+
+        // Upload payment proof if provided
+        if (paymentProof != null && !paymentProof.isEmpty()) {
+            String url = minioService.uploadPaymentProof(paymentProof, updatedPayment.getPaymentId());
+            existing.setPaymentProofUrl(url);
+        }
+
+        return paymentRepository.save(existing);
     }
 
     public List<PaymentModel> getAllPayments() {
@@ -126,7 +203,7 @@ public class PaymentService {
                     gstin = vendor.getGstin();
                 }
             } catch (ResourceNotFoundException e) {
-                // vendorName remains null, gstin remains as in payment
+
             }
         }
         return PaymentDTO.builder()

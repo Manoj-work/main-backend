@@ -33,6 +33,9 @@ public class CustomerService {
         if (customerRepository.existsByEmail(customerDTO.getEmail())) {
             throw new DuplicateResourceException("Customer with email " + customerDTO.getEmail() + " already exists");
         }
+        if (customerRepository.existsByContactNumber(customerDTO.getContactNumber())) {
+            throw new DuplicateResourceException("Customer with phone number " + customerDTO.getContactNumber() + " already exists");
+        }
 
         Customer customer = Customer.builder()
                 .customerId("CUS-" + snowflakeIdGenerator.nextId())
@@ -41,6 +44,7 @@ public class CustomerService {
                 .email(customerDTO.getEmail())
                 .contactNumber(customerDTO.getContactNumber())
                 .address(customerDTO.getAddress())
+                .gst(customerDTO.getGst())
                 .leadId(customerDTO.getLeadId())
                 .addressDetails(customerDTO.getAddressDetails() != null ? 
                     Customer.AddressDetails.builder()
@@ -51,6 +55,7 @@ public class CustomerService {
                 .build();
 
         return customerRepository.save(customer);
+
     }
 
     public Customer updateCustomer(String customerId, CustomerUpdateDTO customerUpdateDTO) {
@@ -61,6 +66,10 @@ public class CustomerService {
             customerRepository.existsByEmail(customerUpdateDTO.getEmail())) {
             throw new DuplicateResourceException("Customer with email " + customerUpdateDTO.getEmail() + " already exists");
         }
+        if (!existingCustomer.getContactNumber().equals(customerUpdateDTO.getContactNumber()) &&
+                customerRepository.existsByContactNumber(customerUpdateDTO.getEmail())) {
+            throw new DuplicateResourceException("Customer with phone number " + customerUpdateDTO.getContactNumber() + " already exists");
+        }
 
         // Update the customer fields
         existingCustomer.setCustomerName(customerUpdateDTO.getCustomerName());
@@ -69,6 +78,7 @@ public class CustomerService {
         existingCustomer.setContactNumber(customerUpdateDTO.getContactNumber());
         existingCustomer.setAddress(customerUpdateDTO.getAddress());
         existingCustomer.setLeadId(customerUpdateDTO.getLeadId());
+        existingCustomer.setGst(customerUpdateDTO.getGst());
         
         // Update address details
         if (customerUpdateDTO.getAddressDetails() != null) {

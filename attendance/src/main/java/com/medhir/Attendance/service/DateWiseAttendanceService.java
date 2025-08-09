@@ -589,29 +589,36 @@ public class DateWiseAttendanceService {
             log.info("Processing attendance for employee {} in {}-{} up to day {}", 
                      employeeId, year, month, lastDayToProcess);
             
-            // Process only days that have actual attendance records
-            for (DateWiseAttendance dayAttendance : monthlyAttendance) {
-                int day = dayAttendance.getDay();
+            // Process all days up to lastDayToProcess
+            for (int day = 1; day <= lastDayToProcess; day++) {
+                final int currentDay = day; // Make effectively final for lambda
+                LocalDate dayDate = LocalDate.of(year, month, day);
+                String dayStr = String.valueOf(day);
                 
-                // Skip if day is beyond current date
-                if (day > lastDayToProcess) {
-                    continue;
-                }
-                
-                // Check if this employee has attendance for this day
-                if (dayAttendance.getEmployeeAttendance() != null && 
-                    dayAttendance.getEmployeeAttendance().containsKey(employeeId)) {
-                    
-                    String dayStr = String.valueOf(day);
-                    String statusCode = determineDayStatus(dayAttendance, employeeId, year, month, day);
-                    
-                    // Add to days map only if we have actual data
+                // First check if date is before joining date
+                if (isBeforeJoiningDate(employeeId, dayDate)) {
+                    String statusCode = "NA";
                     days.put(dayStr, new EmployeeMonthlyAttendanceResponse.DayAttendanceStatus(statusCode));
-                    
-                    // Update status counts
                     statusCounts.put(statusCode, statusCounts.get(statusCode) + 1.0);
+                    log.debug("Day {} is before joining date for employee {}, status: NA", day, employeeId);
+                } else {
+                    // Find attendance record for this day
+                    DateWiseAttendance dayAttendance = monthlyAttendance.stream()
+                        .filter(attendance -> attendance.getDay() == currentDay)
+                        .findFirst()
+                        .orElse(null);
                     
-                    log.info("Added attendance for day {} with status {}", day, statusCode);
+                    // Only add status if attendance record exists
+                    if (dayAttendance != null && dayAttendance.getEmployeeAttendance() != null && 
+                        dayAttendance.getEmployeeAttendance().containsKey(employeeId)) {
+                        
+                        String statusCode = determineDayStatus(dayAttendance, employeeId, year, month, day);
+                        days.put(dayStr, new EmployeeMonthlyAttendanceResponse.DayAttendanceStatus(statusCode));
+                        statusCounts.put(statusCode, statusCounts.get(statusCode) + 1.0);
+                        log.debug("Day {} for employee {} has status: {}", day, employeeId, statusCode);
+                    } else {
+                        log.debug("Day {} for employee {} has no attendance record, not returning status", day, employeeId);
+                    }
                 }
             }
             
@@ -669,37 +676,45 @@ public class DateWiseAttendanceService {
                 Map<String, CompanyMonthlyAttendanceResponse.DayAttendanceStatus> days = new HashMap<>();
                 int paidDays = 0;
                 
-                // Process only days that have actual attendance records for this employee
-                for (DateWiseAttendance dayAttendance : monthlyAttendance) {
-                    int day = dayAttendance.getDay();
+                // Process all days up to lastDayToProcess for this employee
+                for (int day = 1; day <= lastDayToProcess; day++) {
+                    final int currentDay = day; // Make effectively final for lambda
+                    LocalDate dayDate = LocalDate.of(year, month, day);
+                    String dayStr = String.valueOf(day);
                     
-                    // Skip if day is beyond current date
-                    if (day > lastDayToProcess) {
-                        continue;
-                    }
-                    
-                    // Check if this employee has attendance for this day
-                    if (dayAttendance.getEmployeeAttendance() != null && 
-                        dayAttendance.getEmployeeAttendance().containsKey(employeeId)) {
-                        
-                        String dayStr = String.valueOf(day);
-                        String statusCode = determineDayStatus(dayAttendance, employeeId, year, month, day);
-                        
-                        // Create day attendance status
+                    // First check if date is before joining date
+                    if (isBeforeJoiningDate(employeeId, dayDate)) {
+                        String statusCode = "NA";
                         CompanyMonthlyAttendanceResponse.DayAttendanceStatus dayStatus = 
                             new CompanyMonthlyAttendanceResponse.DayAttendanceStatus(statusCode);
-
-                        
-                        // Add to days map only if we have actual data
                         days.put(dayStr, dayStatus);
+                        log.debug("Day {} is before joining date for employee {}, status: NA", day, employeeId);
+                    } else {
+                        // Find attendance record for this day
+                        DateWiseAttendance dayAttendance = monthlyAttendance.stream()
+                            .filter(attendance -> attendance.getDay() == currentDay)
+                            .findFirst()
+                            .orElse(null);
                         
-                        // Count paid days (P, P/A, P/L, L)
-                        if ("P".equals(statusCode) || "P/A".equals(statusCode) || 
-                            "P/L".equals(statusCode) || "L".equals(statusCode)) {
-                            paidDays++;
+                        // Only add status if attendance record exists
+                        if (dayAttendance != null && dayAttendance.getEmployeeAttendance() != null && 
+                            dayAttendance.getEmployeeAttendance().containsKey(employeeId)) {
+                            
+                            String statusCode = determineDayStatus(dayAttendance, employeeId, year, month, day);
+                            CompanyMonthlyAttendanceResponse.DayAttendanceStatus dayStatus = 
+                                new CompanyMonthlyAttendanceResponse.DayAttendanceStatus(statusCode);
+                            days.put(dayStr, dayStatus);
+                            
+                            // Count paid days (P, P/A, P/L, L, H) - NA is not paid
+                            if ("P".equals(statusCode) || "P/A".equals(statusCode) || 
+                                "P/L".equals(statusCode) || "L".equals(statusCode) || "H".equals(statusCode)) {
+                                paidDays++;
+                            }
+                            
+                            log.debug("Added attendance for employee {} day {} with status {}", employeeId, day, statusCode);
+                        } else {
+                            log.debug("Day {} for employee {} has no attendance record, not returning status", day, employeeId);
                         }
-                        
-                        log.debug("Added attendance for employee {} day {} with status {}", employeeId, day, statusCode);
                     }
                 }
                 
@@ -794,36 +809,45 @@ public class DateWiseAttendanceService {
                 Map<String, ManagerMonthlyAttendanceResponse.DayAttendanceStatus> days = new HashMap<>();
                 int paidDays = 0;
                 
-                // Process only days that have actual attendance records for this employee
-                for (DateWiseAttendance dayAttendance : monthlyAttendance) {
-                    int day = dayAttendance.getDay();
+                // Process all days up to lastDayToProcess for this employee
+                for (int day = 1; day <= lastDayToProcess; day++) {
+                    final int currentDay = day; // Make effectively final for lambda
+                    LocalDate dayDate = LocalDate.of(year, month, day);
+                    String dayStr = String.valueOf(day);
                     
-                    // Skip if day is beyond current date
-                    if (day > lastDayToProcess) {
-                        continue;
-                    }
-                    
-                    // Check if this employee has attendance for this day
-                    if (dayAttendance.getEmployeeAttendance() != null && 
-                        dayAttendance.getEmployeeAttendance().containsKey(employeeId)) {
-                        
-                        String dayStr = String.valueOf(day);
-                        String statusCode = determineDayStatus(dayAttendance, employeeId, year, month, day);
-                        
-                        // Create day attendance status
+                    // First check if date is before joining date
+                    if (isBeforeJoiningDate(employeeId, dayDate)) {
+                        String statusCode = "NA";
                         ManagerMonthlyAttendanceResponse.DayAttendanceStatus dayStatus = 
                             new ManagerMonthlyAttendanceResponse.DayAttendanceStatus(statusCode);
-                        
-                        // Add to days map only if we have actual data
                         days.put(dayStr, dayStatus);
+                        log.debug("Day {} is before joining date for employee {}, status: NA", day, employeeId);
+                    } else {
+                        // Find attendance record for this day
+                        DateWiseAttendance dayAttendance = monthlyAttendance.stream()
+                            .filter(attendance -> attendance.getDay() == currentDay)
+                            .findFirst()
+                            .orElse(null);
                         
-                        // Count paid days (P, P/A, P/L, L)
-                        if ("P".equals(statusCode) || "P/A".equals(statusCode) || 
-                            "P/L".equals(statusCode) || "L".equals(statusCode)) {
-                            paidDays++;
+                        // Only add status if attendance record exists
+                        if (dayAttendance != null && dayAttendance.getEmployeeAttendance() != null && 
+                            dayAttendance.getEmployeeAttendance().containsKey(employeeId)) {
+                            
+                            String statusCode = determineDayStatus(dayAttendance, employeeId, year, month, day);
+                            ManagerMonthlyAttendanceResponse.DayAttendanceStatus dayStatus = 
+                                new ManagerMonthlyAttendanceResponse.DayAttendanceStatus(statusCode);
+                            days.put(dayStr, dayStatus);
+                            
+                            // Count paid days (P, P/A, P/L, L, H) - NA is not paid
+                            if ("P".equals(statusCode) || "P/A".equals(statusCode) || 
+                                "P/L".equals(statusCode) || "L".equals(statusCode) || "H".equals(statusCode)) {
+                                paidDays++;
+                            }
+                            
+                            log.debug("Added attendance for employee {} day {} with status {}", employeeId, day, statusCode);
+                        } else {
+                            log.debug("Day {} for employee {} has no attendance record, not returning status", day, employeeId);
                         }
-                        
-                        log.debug("Added attendance for employee {} day {} with status {}", employeeId, day, statusCode);
                     }
                 }
                 
@@ -869,23 +893,10 @@ public class DateWiseAttendanceService {
 
 
     /**
-     * Determine the status code for a specific day
+     * Determine the status code for a specific day (assumes attendance record exists)
      */
     private String determineDayStatus(DateWiseAttendance dayAttendance, String employeeId, int year, int month, int day) {
         try {
-            LocalDate date = LocalDate.of(year, month, day);
-            
-            // Check if it's before joining date (NA)
-            if (isBeforeJoiningDate(employeeId, date)) {
-                return "NA";
-            }
-            
-            // If no attendance record exists for this day
-            if (dayAttendance == null || dayAttendance.getEmployeeAttendance() == null || 
-                !dayAttendance.getEmployeeAttendance().containsKey(employeeId)) {
-                return "A"; // Absent
-            }
-            
             DateWiseAttendance.EmployeeAttendance employeeAttendance = 
                 dayAttendance.getEmployeeAttendance().get(employeeId);
             

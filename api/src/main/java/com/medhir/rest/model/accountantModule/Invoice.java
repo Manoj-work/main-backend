@@ -82,6 +82,14 @@ public class Invoice {
         private double gstPercentage;
         private double total;        // Total for this line item
     }
+    @Data
+    @Builder
+    @AllArgsConstructor
+    @NoArgsConstructor
+    public static class InvoiceType{
+        private boolean project;
+        private boolean nonProject;
+    }
 
     public static enum Status {
         PENDING, PAID,PARTIALLYPAID

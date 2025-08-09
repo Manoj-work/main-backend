@@ -163,6 +163,9 @@ public class PipelineStageService {
             else if ("High Potential".equals(stageName)) {
                 isForm = true;
                 formType = FormType.HIGHPOTENTIAL;
+            }else if ("New".equals(stageName)) {
+                isForm = true;
+                formType = FormType.NEW;
             }
             PipelineStage stage = new PipelineStage(
                 stageName,

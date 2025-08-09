@@ -7,8 +7,8 @@ public enum FormType {
     SEMI("SEMI", "SemiForm", "For onboarding forms - Generic onboarding form type"),
     CUSTOM("CUSTOM", "CustomForm", "For custom forms - Generic custom form type"),
     POTENTIAL("POTENTIAL", "PotentialForm", "For approval forms - Generic approval form type"),
-    HIGHPOTENTIAL("HIGH POTENTIAL", "HighPotentialForm", "For approval forms - Generic approval form type");
-
+    HIGHPOTENTIAL("HIGH POTENTIAL", "HighPotentialForm", "For approval forms - Generic approval form type"),
+    NEW("NEW", "NewForm", "For approval forms - Generic approval form type");
 
     private final String value;
     private final String modalName;

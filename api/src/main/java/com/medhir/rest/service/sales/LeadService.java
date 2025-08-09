@@ -22,6 +22,9 @@ import org.springframework.web.multipart.MultipartFile;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 
 @Service
 public class LeadService {
@@ -1198,16 +1201,90 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         public void setLeads(List<KanbanLeadDTO> leads) { this.leads = leads; }
     }
 
+//public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String assignedSalesRep) {
+//    // 1) Fetch projections filtered by companyId and optional assignedSalesRep
+//    List<KanbanLeadProjection> projections;
+//    if (assignedSalesRep != null && !assignedSalesRep.trim().isEmpty()) {
+//        projections = leadRepository.findByCompanyIdAndSalesRep(companyId, assignedSalesRep, KanbanLeadProjection.class);
+//    } else {
+//        projections = leadRepository.findByCompanyId(companyId, KanbanLeadProjection.class);
+//    }
+//
+//    // 2) Map projections to DTO (same as you had)
+//    List<KanbanLeadDTO> dtos = projections.stream().map(p -> {
+//        KanbanLeadDTO dto = new KanbanLeadDTO();
+//        dto.setLeadId(p.getLeadId());
+//        dto.setCompanyId(p.getCompanyId());
+//        dto.setName(p.getName());
+//        dto.setSalesRep(p.getSalesRep());
+//        dto.setDesigner(p.getDesigner());
+//        dto.setPriority(p.getPriority());
+//        dto.setDateOfCreation(p.getDateOfCreation());
+//        dto.setBudget(p.getBudget());
+//        // Dynamic isFreeze logic based on finalQuotation
+//        if (p.getFinalQuotation() == null) {
+//            dto.setIsFreeze(null);
+//        } else if (p.getFinalQuotation() > 0) {
+//            dto.setIsFreeze(false);
+//        } else {
+//            dto.setIsFreeze(true); // or false/null depending on your use case
+//        }
+//
+//        return dto;
+//    }).toList();
+//
+//
+//// 3) Extract unique stageIds
+//    Set<String> stageIds = projections.stream()
+//            .map(KanbanLeadProjection::getStageId)
+//            .collect(Collectors.toSet());
+//
+//// 4) Fetch stages
+//    List<PipelineStage> stages = pipelineStageRepository.findByStageIdIn(new ArrayList<>(stageIds));
+//
+//// 5) Map stageId -> formType/orderIndex
+//    Map<String, FormType> stageToFormType = stages.stream()
+//            .collect(Collectors.toMap(PipelineStage::getStageId, PipelineStage::getFormType));
+//
+//    Map<String, Integer> stageToOrderIndex = stages.stream()
+//            .collect(Collectors.toMap(PipelineStage::getStageId, PipelineStage::getOrderIndex));
+//
+//// 6) Group leads by stageId
+//    Map<String, List<KanbanLeadDTO>> grouped = dtos.stream()
+//            .collect(Collectors.groupingBy(dto -> projections.stream()
+//                    .filter(p -> p.getLeadId().equals(dto.getLeadId()))
+//                    .findFirst()
+//                    .map(KanbanLeadProjection::getStageId)
+//                    .orElse("UNKNOWN_STAGE")));
+//
+//// 7) Build final list
+//    return grouped.entrySet().stream()
+//            .map(e -> new KanbanStageGroupDTO(
+//                    e.getKey(),
+//                    stageToFormType.getOrDefault(e.getKey(),null),
+//                    stageToOrderIndex.getOrDefault(e.getKey(),0),
+//                    e.getValue()
+//            ))
+//            .collect(Collectors.toList());
+//}
 public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String assignedSalesRep) {
-    // 1) Fetch projections filtered by companyId and optional assignedSalesRep
-    List<KanbanLeadProjection> projections;
-    if (assignedSalesRep != null && !assignedSalesRep.trim().isEmpty()) {
-        projections = leadRepository.findByCompanyIdAndSalesRep(companyId, assignedSalesRep, KanbanLeadProjection.class);
-    } else {
-        projections = leadRepository.findByCompanyId(companyId, KanbanLeadProjection.class);
-    }
 
-    // 2) Map projections to DTO (same as you had)
+    System.out.println("=== Kanban Leads Request ===");
+    System.out.println("companyId: " + companyId);
+    System.out.println("assignedSalesRep: " + assignedSalesRep);
+
+    // 1) Fetch leads safely
+    List<KanbanLeadProjection> projections =
+            (assignedSalesRep != null && !assignedSalesRep.trim().isEmpty())
+                    ? leadRepository.findByCompanyIdAndSalesRep(companyId, assignedSalesRep, KanbanLeadProjection.class)
+                    : leadRepository.findByCompanyId(companyId, KanbanLeadProjection.class);
+
+    if (projections == null) {
+        projections = Collections.emptyList();
+    }
+    System.out.println("Projections found: " + projections.size());
+
+    // 2) Map projections -> DTOs
     List<KanbanLeadDTO> dtos = projections.stream().map(p -> {
         KanbanLeadDTO dto = new KanbanLeadDTO();
         dto.setLeadId(p.getLeadId());
@@ -1218,69 +1295,75 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
         dto.setPriority(p.getPriority());
         dto.setDateOfCreation(p.getDateOfCreation());
         dto.setBudget(p.getBudget());
-        // Dynamic isFreeze logic based on finalQuotation
+
         if (p.getFinalQuotation() == null) {
             dto.setIsFreeze(null);
         } else if (p.getFinalQuotation() > 0) {
             dto.setIsFreeze(false);
         } else {
-            dto.setIsFreeze(true); // or false/null depending on your use case
+            dto.setIsFreeze(true);
         }
-
         return dto;
     }).toList();
 
-//    // 3) Build a map leadId -> stageId for quick lookup
-//    Map<String, String> leadToStage = projections.stream()
-//            .collect(Collectors.toMap(KanbanLeadProjection::getLeadId, KanbanLeadProjection::getStageId, (a, b) -> a));
-//    Map<String, FormType> stageToFormType = projections.stream()
-//            .collect(Collectors.toMap(KanbanLeadProjection::getStageId, KanbanLeadProjection::getFormType, (a, b) -> a));
-//
-//    Map<String, Integer> stageToOrderIndex = projections.stream()
-//            .collect(Collectors.toMap(KanbanLeadProjection::getStageId, KanbanLeadProjection::getOrderIndex, (a, b) -> a));
-//
-//    // 4) Group DTOs by their stageId using the map
-//    Map<String, List<KanbanLeadDTO>> grouped = dtos.stream()
-//            .collect(Collectors.groupingBy(dto -> leadToStage.getOrDefault(dto.getLeadId(), "UNKNOWN_STAGE")));
-//
-//    // 5) Convert to list of KanbanStageGroupDTO (preserve some ordering if needed)
-//    List<KanbanStageGroupDTO> groups = grouped.entrySet().stream()
-//            .map(e -> new KanbanStageGroupDTO(e.getKey(),stageToFormType.get(e.getKey()),
-//                    stageToOrderIndex.get(e.getKey()) ,e.getValue()))
-//            .collect(Collectors.toList());
-// 3) Extract unique stageIds
+    // 3) Collect non-null stage IDs
     Set<String> stageIds = projections.stream()
             .map(KanbanLeadProjection::getStageId)
+            .filter(Objects::nonNull)
             .collect(Collectors.toSet());
 
-// 4) Fetch stages
-    List<PipelineStage> stages = pipelineStageRepository.findByStageIdIn(new ArrayList<>(stageIds));
+    if (stageIds.isEmpty()) {
+        System.out.println("⚠ No stageIds found for these leads");
+    }
 
-// 5) Map stageId -> formType/orderIndex
+    // 4) Fetch stages safely
+    List<PipelineStage> stages = stageIds.isEmpty()
+            ? Collections.emptyList()
+            : Optional.ofNullable(pipelineStageRepository.findByStageIdIn(new ArrayList<>(stageIds)))
+            .orElse(Collections.emptyList());
+
+    System.out.println("Stages found: " + stages.size());
+
+    // 5) Build maps without null keys
     Map<String, FormType> stageToFormType = stages.stream()
-            .collect(Collectors.toMap(PipelineStage::getStageId, PipelineStage::getFormType));
+            .filter(s -> s.getStageId() != null)
+            .collect(Collectors.toMap(
+                    PipelineStage::getStageId,
+                    PipelineStage::getFormType,
+                    (a, b) -> a
+            ));
 
     Map<String, Integer> stageToOrderIndex = stages.stream()
-            .collect(Collectors.toMap(PipelineStage::getStageId, PipelineStage::getOrderIndex));
+            .filter(s -> s.getStageId() != null)
+            .collect(Collectors.toMap(
+                    PipelineStage::getStageId,
+                    s -> Optional.ofNullable(s.getOrderIndex()).orElse(0),
+                    (a, b) -> a
+            ));
 
-// 6) Group leads by stageId
-    Map<String, List<KanbanLeadDTO>> grouped = dtos.stream()
-            .collect(Collectors.groupingBy(dto -> projections.stream()
-                    .filter(p -> p.getLeadId().equals(dto.getLeadId()))
-                    .findFirst()
-                    .map(KanbanLeadProjection::getStageId)
-                    .orElse("UNKNOWN_STAGE")));
+    // 6) Group leads by stageId (null-safe comparison)
+    Map<String, List<KanbanLeadDTO>> grouped = new HashMap<>();
+    for (KanbanLeadDTO dto : dtos) {
+        String stageId = projections.stream()
+                .filter(p -> Objects.equals(p.getLeadId(), dto.getLeadId()))
+                .findFirst()
+                .map(KanbanLeadProjection::getStageId)
+                .orElse("UNKNOWN_STAGE");
 
-// 7) Build final list
+        grouped.computeIfAbsent(stageId, k -> new ArrayList<>()).add(dto);
+    }
+
+    // 7) Final response
     return grouped.entrySet().stream()
             .map(e -> new KanbanStageGroupDTO(
                     e.getKey(),
-                    stageToFormType.getOrDefault(e.getKey(),null),
-                    stageToOrderIndex.getOrDefault(e.getKey(),0),
+                    stageToFormType.getOrDefault(e.getKey(),FormType.CUSTOM ),
+                    stageToOrderIndex.getOrDefault(e.getKey(), -1),
                     e.getValue()
             ))
-            .collect(Collectors.toList());
+            .toList();
 }
+
 
 
 

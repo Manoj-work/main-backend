@@ -286,8 +286,8 @@ public class PayrollServiceImpl implements PayrollService {
         // Calculate net pay including reimbursements
         double netPay = calculationResult.getNetPay() + fuelReimbursementThisMonth + phoneReimbursementThisMonth;
 
-        // Round off all values to integers
-        int roundedPaidDays = (int) Math.round(paidDaysResult.getPaidDays());
+        // Keep paid days as float (no rounding)
+        float paidDays = paidDaysResult.getPaidDays();
         int roundedMonthlyCTC = (int) Math.round(monthlyCTC);
         int roundedBasicPerMonth = (int) Math.round(calculationResult.getBasicPerMonth());
         int roundedHraPerMonth = (int) Math.round(calculationResult.getHraPerMonth());
@@ -326,7 +326,7 @@ public class PayrollServiceImpl implements PayrollService {
                 .employeeId(employeeId)
                 .year(year)
                 .month(month)
-                .paidDays(roundedPaidDays)
+                .paidDays(paidDays)
                 .monthlyCTC(roundedMonthlyCTC)
                 
                 // Per month amounts
@@ -417,11 +417,11 @@ public class PayrollServiceImpl implements PayrollService {
         log.info("Employee: {}, Joining Date: {}, Year: {}, Month: {}, Days in Month: {}", 
                 employeeId, joiningDate, year, month, daysInMonth);
         
-        double presentDays = 0.0;
-        double halfDays = 0.0;
-        double absentDays = 0.0;
-        double holidayDays = 0.0;
-        double naDays = 0.0;
+        float presentDays = 0.0f;
+        float halfDays = 0.0f;
+        float absentDays = 0.0f;
+        float holidayDays = 0.0f;
+        float naDays = 0.0f;
         
         // Calculate NA days before joining date
         if (joiningDate != null) {
@@ -431,7 +431,7 @@ public class PayrollServiceImpl implements PayrollService {
             
             // Count days from month start to joining date (exclusive)
             for (LocalDate date = monthStart; date.isBefore(joiningDate) && !date.isAfter(monthEnd); date = date.plusDays(1)) {
-                naDays += 1.0;
+                naDays += 1.0f;
             }
             
             log.info("Employee: {}, NA Days calculated: {} (from {} to {})", 
@@ -485,33 +485,33 @@ public class PayrollServiceImpl implements PayrollService {
                 // Determine attendance status based on new rules
                 if (isHoliday) {
                     // Holiday = paid day
-                    holidayDays += 1.0;
+                    holidayDays += 1.0f;
                     log.debug("Employee: {}, Day: {}, Status: Holiday", employeeId, day);
                 } else if (leaveUtilized == 1.0f) {
                     // Full day leave = paid day
-                    presentDays += 1.0;
+                    presentDays += 1.0f;
                     log.debug("Employee: {}, Day: {}, Status: Present (Full Day Leave)", employeeId, day);
                 } else if (leaveUtilized == 0.5f) {
                     if (workingHours >= 4.0f && workingHours < 8.0f) {
                         // Present with half day leave = paid day
-                        presentDays += 1.0;
+                        presentDays += 1.0f;
                         log.debug("Employee: {}, Day: {}, Status: Present (Half Day Leave)", employeeId, day);
                     } else {
                         // Half day leave without sufficient hours = half day
-                        halfDays += 0.5;
+                        halfDays += 0.5f;
                         log.debug("Employee: {}, Day: {}, Status: Half Day (Leave)", employeeId, day);
                     }
                 } else if (workingHours >= 8.0f) {
                     // Present = paid day
-                    presentDays += 1.0;
+                    presentDays += 1.0f;
                     log.debug("Employee: {}, Day: {}, Status: Present", employeeId, day);
                 } else if (workingHours >= 4.0f && workingHours < 8.0f) {
                     // Half day = half paid day
-                    halfDays += 0.5;
+                    halfDays += 0.5f;
                     log.debug("Employee: {}, Day: {}, Status: Half Day", employeeId, day);
                 } else {
                     // Absent = unpaid day
-                    absentDays += 1.0;
+                    absentDays += 1.0f;
                     log.debug("Employee: {}, Day: {}, Status: Absent", employeeId, day);
                 }
             } else {
@@ -527,8 +527,8 @@ public class PayrollServiceImpl implements PayrollService {
             return null;
         }
         
-        double totalPaidDays = presentDays + halfDays + holidayDays;
-        double totalAbsentDays = absentDays + naDays + halfDays; // P/A counts as both paid and absent
+        float totalPaidDays = presentDays + halfDays + holidayDays;
+        float totalAbsentDays = absentDays + naDays + halfDays; // P/A counts as both paid and absent
         
         // Validate calculation
         boolean isValid = Math.abs((totalPaidDays + totalAbsentDays) - daysInMonth) < 0.01;
@@ -837,8 +837,8 @@ public class PayrollServiceImpl implements PayrollService {
         double professionalTax = calculateProfessionalTaxFromCompanySettings(monthlyCTC, companySettings);
 
         // Calculate other allowances
-        double otherAllowancesPerMonth = monthlyCTC - (basicPerMonth + hraPerMonth + employeePFPerMonth + employerPFPerMonth - professionalTax);
-        double otherAllowancesThisMonth = thisMonthSalary -(basicThisMonth + hraThisMonth+ employeePFThisMonth + employerPFThisMonth - professionalTax);
+        double otherAllowancesPerMonth = monthlyCTC - (basicPerMonth + hraPerMonth + employeePFPerMonth + employerPFPerMonth + professionalTax);
+        double otherAllowancesThisMonth = thisMonthSalary -(basicThisMonth + hraThisMonth+ employeePFThisMonth + employerPFThisMonth + professionalTax);
         
 
         // Calculate net pay
@@ -886,18 +886,18 @@ public class PayrollServiceImpl implements PayrollService {
      * Helper class to hold paid days calculation results
      */
     private static class PaidDaysResult {
-        private final double paidDays;
-        private final double absentDays;
+        private final float paidDays;
+        private final float absentDays;
         private final boolean isValid;
 
-        public PaidDaysResult(double paidDays, double absentDays, boolean isValid) {
+        public PaidDaysResult(float paidDays, float absentDays, boolean isValid) {
             this.paidDays = paidDays;
             this.absentDays = absentDays;
             this.isValid = isValid;
         }
 
-        public double getPaidDays() { return paidDays; }
-        public double getAbsentDays() { return absentDays; }
+        public float getPaidDays() { return paidDays; }
+        public float getAbsentDays() { return absentDays; }
         public boolean isValid() { return isValid; }
     }
 

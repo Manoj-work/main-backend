@@ -27,7 +27,7 @@ public class PayrollModel {
     private int year;
     private int month;
 
-    private int paidDays;
+    private float paidDays;
     private int monthlyCTC;
     
     // Per month amounts

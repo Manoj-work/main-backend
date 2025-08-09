@@ -27,7 +27,7 @@ public class LeaveBalanceService {
     private final LeavePolicyService leavePolicyService;
     private final LeaveTypeService leaveTypeService;
 
-    private double calculateMonthlyLeaves(String employeeId) {
+    public double calculateMonthlyLeaves(String employeeId) {
         // Get employee's department
         Optional<EmployeeWithLeaveDetailsDTO> employeeOpt = employeeService.getEmployeeById(employeeId);
         if (employeeOpt.isEmpty()) {

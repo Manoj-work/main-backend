@@ -7,12 +7,15 @@ import com.medhir.rest.exception.PayrollGenerationException;
 import com.medhir.rest.mapper.payroll.PayrollMapper;
 import com.medhir.rest.model.attendance.DateWiseAttendance;
 import com.medhir.rest.model.employee.EmployeeModel;
+import com.medhir.rest.model.leave.LeaveBalance;
 import com.medhir.rest.model.payroll.PayrollModel;
 import com.medhir.rest.model.settings.CompanyPayrollSettingsModel;
 import com.medhir.rest.repository.attendance.DateWiseAttendanceRepository;
 import com.medhir.rest.repository.employee.EmployeeRepository;
+import com.medhir.rest.repository.leave.LeaveBalanceRepository;
 import com.medhir.rest.repository.payroll.PayrollRepository;
 import com.medhir.rest.repository.settings.CompanyPayrollSettingsRepository;
+import com.medhir.rest.service.leave.LeaveBalanceService;
 import com.medhir.rest.repository.payroll.PayrollGenerationStatusRepository;
 import com.medhir.rest.model.payroll.PayrollGenerationStatusModel;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +39,8 @@ public class PayrollServiceImpl implements PayrollService {
     private final PayrollMapper payrollMapper;
     private final EmployeeRepository employeeRepository;
     private final DateWiseAttendanceRepository dateWiseAttendanceRepository;
+    private final LeaveBalanceRepository leaveBalanceRepository;
+    private final LeaveBalanceService leaveBalanceService;
     private final CompanyPayrollSettingsRepository companyPayrollSettingsRepository;
     private final PayrollGenerationStatusRepository payrollGenerationStatusRepository;
 
@@ -80,8 +85,12 @@ public class PayrollServiceImpl implements PayrollService {
                 PayrollModel payrollModel = calculateEmployeePayroll(employee, requestDTO.getYear(), requestDTO.getMonth());
                 if (payrollModel != null) {
                     payrollRepository.save(payrollModel);
+                    
+                    // Generate leave balances for current and next month
+                    generateLeaveBalances(employee.getEmployeeId(), requestDTO.getYear(), requestDTO.getMonth());
+                    
                     successfulGenerations++;
-                    log.info("Generated payroll for employee: {}", employee.getEmployeeId());
+                    log.info("Generated payroll and leave balances for employee: {}", employee.getEmployeeId());
                 } else {
                     failedEmployeeIds.add(employee.getEmployeeId());
                     failureReasons.add("No attendance records found for the month");
@@ -529,6 +538,250 @@ public class PayrollServiceImpl implements PayrollService {
         
         return new PaidDaysResult(totalPaidDays, totalAbsentDays, isValid);
     }
+
+    /**
+     * Generate leave balances for current payroll month and next month
+     */
+    private void generateLeaveBalances(String employeeId, int year, int month) {
+        try {
+            log.info("Generating leave balances for employee: {} for month: {}-{} and next month", 
+                    employeeId, year, month);
+
+            // 1. Generate leave balance for current payroll month
+            generateCurrentMonthLeaveBalance(employeeId, year, month);
+
+            // 2. Generate leave balance for next month
+            generateNextMonthLeaveBalance(employeeId, year, month);
+
+            log.info("Successfully generated leave balances for employee: {}", employeeId);
+
+        } catch (Exception e) {
+            log.error("Error generating leave balances for employee: {} in month {}-{}: {}", 
+                    employeeId, year, month, e.getMessage());
+        }
+    }
+
+    /**
+     * Generate leave balance for current payroll month
+     */
+    private void generateCurrentMonthLeaveBalance(String employeeId, int year, int month) {
+        try {
+            String monthName = getMonthName(month);
+            
+            // Calculate total leave utilized from attendance records
+            double totalLeaveUtilized = calculateTotalLeaveUtilized(employeeId, year, month);
+            
+            log.info("Employee: {}, Total leave utilized in {}-{}: {}", 
+                    employeeId, year, month, totalLeaveUtilized);
+
+            // Check if leave balance already exists
+            LeaveBalance existingBalance = leaveBalanceRepository
+                    .findByEmployeeIdAndMonthAndYear(employeeId, monthName, year)
+                    .orElse(null);
+
+            if (existingBalance != null) {
+                // Update existing balance - replace leaves taken
+                existingBalance.setLeavesTakenInThisMonth(totalLeaveUtilized);
+                leaveBalanceRepository.save(existingBalance);
+                log.info("Updated existing leave balance for employee: {} in {}-{}", 
+                        employeeId, year, month);
+            } else {
+                // Create new leave balance
+                LeaveBalance newBalance = new LeaveBalance();
+                newBalance.setEmployeeId(employeeId);
+                newBalance.setMonth(monthName);
+                newBalance.setNumericMonth(month);
+                newBalance.setYear(year);
+                
+                // Calculate monthly leaves
+                double earnedLeaves = leaveBalanceService.calculateMonthlyLeaves(employeeId);
+                newBalance.setLeavesEarnedInThisMonth(earnedLeaves);
+                newBalance.setCompOffEarnedInThisMonth(0.0);
+                newBalance.setLeavesTakenInThisMonth(totalLeaveUtilized);
+                
+                // Set carry forward from previous month
+                setCarryForwardFromPreviousMonth(newBalance, employeeId, year, month);
+                
+                leaveBalanceRepository.save(newBalance);
+                log.info("Created new leave balance for employee: {} in {}-{}", 
+                        employeeId, year, month);
+            }
+
+        } catch (Exception e) {
+            log.error("Error generating current month leave balance for employee: {} in {}-{}: {}", 
+                    employeeId, year, month, e.getMessage());
+        }
+    }
+
+    /**
+     * Generate leave balance for next month
+     */
+    private void generateNextMonthLeaveBalance(String employeeId, int year, int month) {
+        try {
+            // Calculate next month and year
+            int nextMonth = month + 1;
+            int nextYear;
+            if (nextMonth > 12) {
+                nextMonth = 1;
+                nextYear = year + 1;
+            } else {
+                nextYear = year;
+            }
+
+            String nextMonthName = getMonthName(nextMonth);
+            
+            log.info("Generating next month leave balance for employee: {} for {}-{}", 
+                    employeeId, nextYear, nextMonth);
+
+            // Delete existing balance if it exists and create new one
+            leaveBalanceRepository.findByEmployeeIdAndMonthAndYear(employeeId, nextMonthName, nextYear)
+                    .ifPresent(existingBalance -> {
+                        leaveBalanceRepository.delete(existingBalance);
+                        log.info("Deleted existing leave balance for employee: {} in {}-{}", 
+                                employeeId, nextYear, nextMonthName);
+                    });
+
+            // Create new leave balance for next month
+            LeaveBalance newBalance = new LeaveBalance();
+            newBalance.setEmployeeId(employeeId);
+            newBalance.setMonth(nextMonthName);
+            newBalance.setNumericMonth(nextMonth);
+            newBalance.setYear(nextYear);
+            
+            // Calculate monthly leaves
+            double earnedLeaves = leaveBalanceService.calculateMonthlyLeaves(employeeId);
+            newBalance.setLeavesEarnedInThisMonth(earnedLeaves);
+            newBalance.setCompOffEarnedInThisMonth(0.0);
+            newBalance.setLeavesTakenInThisMonth(0.0);
+            
+            // Set carry forward from current month (which acts as previous month for next month)
+            setCarryForwardFromPreviousMonth(newBalance, employeeId, nextYear, nextMonth);
+            
+            leaveBalanceRepository.save(newBalance);
+            log.info("Created new leave balance for employee: {} in {}-{}", 
+                    employeeId, nextYear, nextMonth);
+
+        } catch (Exception e) {
+            log.error("Error generating next month leave balance for employee: {} from {}-{}: {}", 
+                    employeeId, year, month, e.getMessage());
+        }
+    }
+
+    /**
+     * Calculate total leave utilized from attendance records for a month
+     */
+    private double calculateTotalLeaveUtilized(String employeeId, int year, int month) {
+        try {
+            List<DateWiseAttendance> monthlyAttendance = dateWiseAttendanceRepository.findByYearAndMonth(year, month);
+            
+            double totalLeaveUtilized = 0.0;
+            
+            for (DateWiseAttendance attendance : monthlyAttendance) {
+                if (attendance.getEmployeeAttendance() != null && 
+                    attendance.getEmployeeAttendance().containsKey(employeeId)) {
+                    
+                    DateWiseAttendance.EmployeeAttendance employeeAttendance = 
+                        attendance.getEmployeeAttendance().get(employeeId);
+                    
+                    totalLeaveUtilized += employeeAttendance.getLeaveUtilized();
+                }
+            }
+            
+            log.debug("Employee: {}, Month: {}-{}, Total leave utilized: {}", 
+                    employeeId, year, month, totalLeaveUtilized);
+            
+            return totalLeaveUtilized;
+            
+        } catch (Exception e) {
+            log.error("Error calculating total leave utilized for employee: {} in {}-{}: {}", 
+                    employeeId, year, month, e.getMessage());
+            return 0.0;
+        }
+    }
+
+    /**
+     * Set carry forward amounts from previous month
+     */
+    private void setCarryForwardFromPreviousMonth(LeaveBalance newBalance, String employeeId, int year, int month) {
+        try {
+            // Calculate previous month and year
+            int prevMonth = month - 1;
+            int prevYear = year;
+            if (prevMonth < 1) {
+                prevMonth = 12;
+                prevYear = year - 1;
+            }
+            
+            String prevMonthName = getMonthName(prevMonth);
+            
+            // Get previous month balance
+            LeaveBalance previousBalance = leaveBalanceRepository
+                    .findByEmployeeIdAndMonthAndYear(employeeId, prevMonthName, prevYear)
+                    .orElse(null);
+            
+            if (previousBalance == null) {
+                // Case 1: No previous balance exists
+                newBalance.setLeavesCarryForwardedFromPreviousMonth(0.0);
+                newBalance.setCompOffCarryForwardedFromPreviousMonth(0.0);
+                log.debug("Employee: {}, No previous balance found, setting carry forward to 0", employeeId);
+            } else {
+                // Case 2: Previous balance exists - Calculate carry forward
+                double totalCompOff = previousBalance.getCompOffEarnedInThisMonth() + 
+                                    previousBalance.getCompOffCarryForwardedFromPreviousMonth();
+                double totalAnnual = previousBalance.getLeavesEarnedInThisMonth() + 
+                                   previousBalance.getLeavesCarryForwardedFromPreviousMonth();
+                double leavesTaken = previousBalance.getLeavesTakenInThisMonth();
+                
+                log.debug("Employee: {}, Previous balance - CompOff: {}, Annual: {}, Taken: {}", 
+                        employeeId, totalCompOff, totalAnnual, leavesTaken);
+
+                // First deduct from comp-off
+                if (leavesTaken <= totalCompOff) {
+                    // All leaves taken from comp-off
+                    newBalance.setCompOffCarryForwardedFromPreviousMonth(totalCompOff - leavesTaken);
+                    newBalance.setLeavesCarryForwardedFromPreviousMonth(totalAnnual);
+                    log.debug("Employee: {}, Leaves deducted from comp-off. Carry forward - CompOff: {}, Annual: {}", 
+                            employeeId, totalCompOff - leavesTaken, totalAnnual);
+                } else {
+                    // Comp-off fully used, remaining from annual
+                    newBalance.setCompOffCarryForwardedFromPreviousMonth(0.0);
+                    newBalance.setLeavesCarryForwardedFromPreviousMonth(totalAnnual - (leavesTaken - totalCompOff));
+                    log.debug("Employee: {}, Comp-off exhausted. Carry forward - CompOff: 0, Annual: {}", 
+                            employeeId, totalAnnual - (leavesTaken - totalCompOff));
+                }
+            }
+            
+        } catch (Exception e) {
+            log.error("Error setting carry forward for employee: {} in {}-{}: {}", 
+                    employeeId, year, month, e.getMessage());
+            // Set defaults in case of error
+            newBalance.setLeavesCarryForwardedFromPreviousMonth(0.0);
+            newBalance.setCompOffCarryForwardedFromPreviousMonth(0.0);
+        }
+    }
+
+    /**
+     * Convert numeric month to month name
+     */
+    private String getMonthName(int month) {
+        switch (month) {
+            case 1: return "JANUARY";
+            case 2: return "FEBRUARY";
+            case 3: return "MARCH";
+            case 4: return "APRIL";
+            case 5: return "MAY";
+            case 6: return "JUNE";
+            case 7: return "JULY";
+            case 8: return "AUGUST";
+            case 9: return "SEPTEMBER";
+            case 10: return "OCTOBER";
+            case 11: return "NOVEMBER";
+            case 12: return "DECEMBER";
+            default: throw new IllegalArgumentException("Invalid month: " + month);
+        }
+    }
+
+
     /**
      * Calculate salary components based on monthly CTC and paid days
      */
@@ -580,14 +833,14 @@ public class PayrollServiceImpl implements PayrollService {
         if (employerPFThisMonth > pfCap) {
             employerPFThisMonth = pfCap;
         }
-        
-        // Calculate other allowances
-        double otherAllowancesPerMonth = monthlyCTC - (basicPerMonth + hraPerMonth + employeePFPerMonth + employerPFPerMonth);
-        double otherAllowancesThisMonth = thisMonthSalary -(basicThisMonth + hraThisMonth+ employeePFThisMonth + employerPFThisMonth);
-        
         // Calculate professional tax using company settings
         double professionalTax = calculateProfessionalTaxFromCompanySettings(monthlyCTC, companySettings);
+
+        // Calculate other allowances
+        double otherAllowancesPerMonth = monthlyCTC - (basicPerMonth + hraPerMonth + employeePFPerMonth + employerPFPerMonth - professionalTax);
+        double otherAllowancesThisMonth = thisMonthSalary -(basicThisMonth + hraThisMonth+ employeePFThisMonth + employerPFThisMonth - professionalTax);
         
+
         // Calculate net pay
         double advanceAdjusted = 0.0; // TODO: Fetch from advance records
         double otherDeductions = 0.0; // TODO: Fetch from other deduction records

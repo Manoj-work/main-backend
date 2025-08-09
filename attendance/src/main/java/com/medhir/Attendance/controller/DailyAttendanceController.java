@@ -1,6 +1,7 @@
 package com.medhir.Attendance.controller;
 
 import com.medhir.Attendance.service.DailyAttendanceProcessingService;
+import com.medhir.Attendance.service.HolidayAttendanceProcessingService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +17,9 @@ public class DailyAttendanceController {
 
     @Autowired
     private DailyAttendanceProcessingService dailyAttendanceProcessingService;
+
+    @Autowired
+    private HolidayAttendanceProcessingService holidayAttendanceProcessingService;
 
     /**
      * Manually trigger daily attendance processing for a specific date
@@ -84,8 +88,6 @@ public class DailyAttendanceController {
         }
     }
 
-
-
     /**
      * Process attendance for all employees of a specific company for a given month
      */
@@ -114,6 +116,39 @@ public class DailyAttendanceController {
                      companyId, year, month, e.getMessage());
             return ResponseEntity.internalServerError()
                 .body("Error processing company attendance: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Process holiday attendance for all employees of a specific company for a given month
+     */
+    @PostMapping("/process-holiday-attendance/{companyId}/{year}/{month}")
+    public ResponseEntity<String> processHolidayAttendance(
+            @PathVariable String companyId,
+            @PathVariable int year,
+            @PathVariable int month) {
+        try {
+            log.info("Processing holiday attendance for company {} for month {}-{}", companyId, year, month);
+            
+            // Validate month
+            if (month < 1 || month > 12) {
+                return ResponseEntity.badRequest()
+                    .body("Invalid month. Month must be between 1 and 12.");
+            }
+
+            HolidayAttendanceProcessingService.HolidayProcessingResult result = 
+                holidayAttendanceProcessingService.processHolidayAttendance(companyId, year, month);
+            
+            String responseMessage = String.format("Holiday attendance processing completed for company %s. %s", 
+                companyId, result.getMessage());
+            
+            return ResponseEntity.ok(responseMessage);
+            
+        } catch (Exception e) {
+            log.error("Error processing holiday attendance for company {} month {}-{}: {}", 
+                     companyId, year, month, e.getMessage());
+            return ResponseEntity.internalServerError()
+                .body("Error processing holiday attendance: " + e.getMessage());
         }
     }
 } 

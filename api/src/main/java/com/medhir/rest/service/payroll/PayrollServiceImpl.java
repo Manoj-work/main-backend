@@ -5,36 +5,27 @@ import com.medhir.rest.dto.payroll.PayrollResponseDTO;
 import com.medhir.rest.dto.payroll.PayrollGenerationResponseDTO;
 import com.medhir.rest.exception.PayrollGenerationException;
 import com.medhir.rest.mapper.payroll.PayrollMapper;
-import com.medhir.rest.model.attendance.AttendanceSummaryModel;
+import com.medhir.rest.model.attendance.DateWiseAttendance;
 import com.medhir.rest.model.employee.EmployeeModel;
 import com.medhir.rest.model.leave.LeaveBalance;
 import com.medhir.rest.model.payroll.PayrollModel;
 import com.medhir.rest.model.settings.CompanyPayrollSettingsModel;
-import com.medhir.rest.model.settings.DepartmentModel;
-import com.medhir.rest.model.settings.ProfessionalTaxSettingsModel;
-import com.medhir.rest.model.settings.PublicHolidayModel;
-import com.medhir.rest.repository.attendance.AttendanceRepository;
+import com.medhir.rest.repository.attendance.DateWiseAttendanceRepository;
 import com.medhir.rest.repository.employee.EmployeeRepository;
 import com.medhir.rest.repository.leave.LeaveBalanceRepository;
-import com.medhir.rest.repository.leave.LeaveRepository;
 import com.medhir.rest.repository.payroll.PayrollRepository;
 import com.medhir.rest.repository.settings.CompanyPayrollSettingsRepository;
-import com.medhir.rest.repository.settings.DepartmentRepository;
-import com.medhir.rest.repository.settings.ProfessionalTaxSettingsRepository;
-import com.medhir.rest.repository.settings.PublicHolidayRepository;
+import com.medhir.rest.service.leave.LeaveBalanceService;
 import com.medhir.rest.repository.payroll.PayrollGenerationStatusRepository;
 import com.medhir.rest.model.payroll.PayrollGenerationStatusModel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.ArrayList;
 import com.medhir.rest.exception.IncompletePayrollException;
@@ -47,12 +38,9 @@ public class PayrollServiceImpl implements PayrollService {
     private final PayrollRepository payrollRepository;
     private final PayrollMapper payrollMapper;
     private final EmployeeRepository employeeRepository;
-    private final AttendanceRepository attendanceRepository;
+    private final DateWiseAttendanceRepository dateWiseAttendanceRepository;
     private final LeaveBalanceRepository leaveBalanceRepository;
-    private final LeaveRepository leaveRepository;
-    private final DepartmentRepository departmentRepository;
-    private final PublicHolidayRepository publicHolidayRepository;
-    private final ProfessionalTaxSettingsRepository professionalTaxSettingsRepository;
+    private final LeaveBalanceService leaveBalanceService;
     private final CompanyPayrollSettingsRepository companyPayrollSettingsRepository;
     private final PayrollGenerationStatusRepository payrollGenerationStatusRepository;
 
@@ -97,12 +85,16 @@ public class PayrollServiceImpl implements PayrollService {
                 PayrollModel payrollModel = calculateEmployeePayroll(employee, requestDTO.getYear(), requestDTO.getMonth());
                 if (payrollModel != null) {
                     payrollRepository.save(payrollModel);
+                    
+                    // Generate leave balances for current and next month
+                    generateLeaveBalances(employee.getEmployeeId(), requestDTO.getYear(), requestDTO.getMonth());
+                    
                     successfulGenerations++;
-                    log.info("Generated payroll for employee: {}", employee.getEmployeeId());
+                    log.info("Generated payroll and leave balances for employee: {}", employee.getEmployeeId());
                 } else {
                     failedEmployeeIds.add(employee.getEmployeeId());
-                    failureReasons.add("Invalid attendance calculation - paid days validation failed");
-                    log.warn("Skipped payroll generation for employee: {} due to calculation validation failure", employee.getEmployeeId());
+                    failureReasons.add("No attendance records found for the month");
+                    log.warn("Skipped payroll generation for employee: {} due to missing attendance records", employee.getEmployeeId());
                 }
             } catch (Exception e) {
                 failedEmployeeIds.add(employee.getEmployeeId());
@@ -252,6 +244,13 @@ public class PayrollServiceImpl implements PayrollService {
 
         // Calculate paid days
         PaidDaysResult paidDaysResult = calculatePaidDays(employee, year, month, daysInMonth);
+        
+        // If no attendance records found, return null to indicate failure
+        if (paidDaysResult == null) {
+            log.error("Employee: {}, No attendance records found for month {}-{}, skipping payroll generation", 
+                    employeeId, year, month);
+            return null;
+        }
         
         if (!paidDaysResult.isValid()) {
             log.error("Employee: {}, Invalid paid days calculation. Paid: {}, Absent: {}, Total: {}, Days in month: {}", 
@@ -409,7 +408,7 @@ public class PayrollServiceImpl implements PayrollService {
     }
 
     /**
-     * Calculate paid days from attendance, holidays, and approved leaves
+     * Calculate paid days from DateWiseAttendance, holidays, and approved leaves
      */
     private PaidDaysResult calculatePaidDays(EmployeeModel employee, int year, int month, int daysInMonth) {
         String employeeId = employee.getEmployeeId();
@@ -439,141 +438,326 @@ public class PayrollServiceImpl implements PayrollService {
                     employeeId, naDays, monthStart, joiningDate.minusDays(1));
         }
         
-        // Get attendance summary for the employee
-        AttendanceSummaryModel attendanceSummary = attendanceRepository.findByEmployeeId(employeeId)
-                .orElse(null);
+        // Get all DateWiseAttendance records for the month
+        List<DateWiseAttendance> monthlyAttendance = dateWiseAttendanceRepository.findByYearAndMonth(year, month);
         
-        if (attendanceSummary != null && attendanceSummary.getYears() != null) {
-            String yearKey = String.valueOf(year);
-            String monthKey = String.valueOf(month);
+        // Check if employee has any attendance records for the month
+        boolean hasAnyAttendanceRecord = false;
+        
+        // Process each day of the month
+        for (int day = 1; day <= daysInMonth; day++) {
+            LocalDate currentDate = LocalDate.of(year, month, day);
             
-            AttendanceSummaryModel.YearAttendance yearAttendance = attendanceSummary.getYears().get(yearKey);
-            if (yearAttendance != null && yearAttendance.getMonths() != null) {
-                AttendanceSummaryModel.MonthAttendance monthAttendance = yearAttendance.getMonths().get(monthKey);
-                if (monthAttendance != null && monthAttendance.getDays() != null) {
-                    // Count days from attendance
-                    for (Map.Entry<String, AttendanceSummaryModel.DayAttendanceMeta> entry : monthAttendance.getDays().entrySet()) {
-                        String dayKey = entry.getKey();
-                        AttendanceSummaryModel.DayAttendanceMeta dayMeta = entry.getValue();
-                        String statusCode = dayMeta.getStatusCode();
-                        LocalDate attendanceDate = LocalDate.of(year, month, Integer.parseInt(dayKey));
-
-                        // Check if date is before joining date
-                        if (joiningDate != null && attendanceDate.isBefore(joiningDate)) {
-                            // This should not happen as we already calculated NA days above
-                            // But if there's attendance data before joining date, we'll count it as NA
-                            // Don't add to naDays again as it's already calculated above
-                        } else {
-                            switch (statusCode) {
-                                case "P":
-                                    presentDays += 1.0;
-                                    break;
-                                case "P/A":
-                                    halfDays += 0.5;
-                                    break;
-                                case "A":
-                                    absentDays += 1.0;
-                                    break;
-                                case "H":
-                                    // Don't count H from attendance, we'll calculate holidays separately
-                                    break;
-                                default:
-                                    // Unknown status, count as absent
-                                    absentDays += 1.0;
-                                    break;
-                            }
-                        }
+            // Skip if date is before joining date
+            if (joiningDate != null && currentDate.isBefore(joiningDate)) {
+                continue;
+            }
+            
+            // Find attendance record for this day
+            DateWiseAttendance.EmployeeAttendance employeeAttendance = null;
+            for (DateWiseAttendance attendance : monthlyAttendance) {
+                if (attendance.getDay() == day) {
+                    if (attendance.getEmployeeAttendance() != null && 
+                        attendance.getEmployeeAttendance().containsKey(employeeId)) {
+                        employeeAttendance = attendance.getEmployeeAttendance().get(employeeId);
+                        hasAnyAttendanceRecord = true;
+                        break;
                     }
                 }
             }
+            
+            if (employeeAttendance != null) {
+                // Calculate working hours - check activities first, then fallback to workingHours
+                float workingHours = 0.0f;
+                if (employeeAttendance.getActivity() != null && !employeeAttendance.getActivity().isEmpty()) {
+                    // Use the latest activity hours
+                    DateWiseAttendance.Activity latestActivity = employeeAttendance.getActivity()
+                        .getLast();
+                    workingHours = latestActivity.getHours();
+                } else {
+                    // Fallback to main workingHours
+                    workingHours = employeeAttendance.getWorkingHours();
+                }
+                
+                float leaveUtilized = employeeAttendance.getLeaveUtilized();
+                boolean isHoliday = employeeAttendance.isHoliday();
+                
+                // Determine attendance status based on new rules
+                if (isHoliday) {
+                    // Holiday = paid day
+                    holidayDays += 1.0;
+                    log.debug("Employee: {}, Day: {}, Status: Holiday", employeeId, day);
+                } else if (leaveUtilized == 1.0f) {
+                    // Full day leave = paid day
+                    presentDays += 1.0;
+                    log.debug("Employee: {}, Day: {}, Status: Present (Full Day Leave)", employeeId, day);
+                } else if (leaveUtilized == 0.5f) {
+                    if (workingHours >= 4.0f && workingHours < 8.0f) {
+                        // Present with half day leave = paid day
+                        presentDays += 1.0;
+                        log.debug("Employee: {}, Day: {}, Status: Present (Half Day Leave)", employeeId, day);
+                    } else {
+                        // Half day leave without sufficient hours = half day
+                        halfDays += 0.5;
+                        log.debug("Employee: {}, Day: {}, Status: Half Day (Leave)", employeeId, day);
+                    }
+                } else if (workingHours >= 8.0f) {
+                    // Present = paid day
+                    presentDays += 1.0;
+                    log.debug("Employee: {}, Day: {}, Status: Present", employeeId, day);
+                } else if (workingHours >= 4.0f && workingHours < 8.0f) {
+                    // Half day = half paid day
+                    halfDays += 0.5;
+                    log.debug("Employee: {}, Day: {}, Status: Half Day", employeeId, day);
+                } else {
+                    // Absent = unpaid day
+                    absentDays += 1.0;
+                    log.debug("Employee: {}, Day: {}, Status: Absent", employeeId, day);
+                }
+            } else {
+                // No attendance record found for this day
+                log.debug("Employee: {}, Day: {}, Status: No Record", employeeId, day);
+            }
         }
         
-        // Calculate holidays from department weekly holidays and public holidays
-        holidayDays = calculateHolidays(employee, year, month, joiningDate);
+        // If employee has no attendance records at all, return null to indicate failure
+        if (!hasAnyAttendanceRecord) {
+            log.warn("Employee: {} has no attendance records for month {}-{}, skipping payroll generation", 
+                    employeeId, year, month);
+            return null;
+        }
         
-        // Add approved leaves for the month from LeaveBalance
-        double approvedLeaveDays = getApprovedLeaveDaysFromBalance(employeeId, year, month);
-        
-        double totalPaidDays = presentDays + halfDays + holidayDays + approvedLeaveDays;
+        double totalPaidDays = presentDays + halfDays + holidayDays;
         double totalAbsentDays = absentDays + naDays + halfDays; // P/A counts as both paid and absent
         
         // Validate calculation
         boolean isValid = Math.abs((totalPaidDays + totalAbsentDays) - daysInMonth) < 0.01;
         
-        log.info("Employee: {}, Days calculation - Present: {}, Half: {}, Holiday: {}, Leaves: {}, Absent: {}, NA: {}, Total Paid: {}, Total Absent: {}, Days in Month: {}, Valid: {}", 
-                employeeId, presentDays, halfDays, holidayDays, approvedLeaveDays, absentDays, naDays, totalPaidDays, totalAbsentDays, daysInMonth, isValid);
+        log.info("Employee: {}, Days calculation - Present: {}, Half: {}, Holiday: {}, Absent: {}, NA: {}, Total Paid: {}, Total Absent: {}, Days in Month: {}, Valid: {}", 
+                employeeId, presentDays, halfDays, holidayDays, absentDays, naDays, totalPaidDays, totalAbsentDays, daysInMonth, isValid);
         
         return new PaidDaysResult(totalPaidDays, totalAbsentDays, isValid);
     }
 
     /**
-     * Calculate holidays from department weekly holidays and public holidays
+     * Generate leave balances for current payroll month and next month
      */
-    private double calculateHolidays(EmployeeModel employee, int year, int month, LocalDate joiningDate) {
-        double holidayDays = 0.0;
-        YearMonth yearMonth = YearMonth.of(year, month);
-        LocalDate monthStart = yearMonth.atDay(1);
-        LocalDate monthEnd = yearMonth.atEndOfMonth();
-        
-        // Get department weekly holidays using departmentId
-        DepartmentModel department = departmentRepository.findByDepartmentId(employee.getDepartment())
-                .orElse(null);
-        
-        List<String> weeklyHolidays = department != null ? department.getWeeklyHolidays() : List.of();
-        
-        // Get public holidays for the company
-        List<PublicHolidayModel> publicHolidays = publicHolidayRepository.findByCompanyId(employee.getCompanyId());
-        
-        log.info("Employee: {}, Joining Date: {}, Month Start: {}, Month End: {}", 
-                employee.getEmployeeId(), joiningDate, monthStart, monthEnd);
-        
-        // Calculate holidays for each day of the month
-        for (LocalDate date = monthStart; !date.isAfter(monthEnd); date = date.plusDays(1)) {
-            // Skip if date is before joining date
-            if (joiningDate != null && date.isBefore(joiningDate)) {
-                continue;
-            }
-            
-            // Check if it's a weekly holiday - convert to proper case
-            DayOfWeek dayOfWeek = date.getDayOfWeek();
-            String dayName = dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH);
-            boolean isWeeklyHoliday = weeklyHolidays.contains(dayName);
-            
-            // Check if it's a public holiday
-            final LocalDate currentDate = date;
-            boolean isPublicHoliday = publicHolidays.stream()
-                    .anyMatch(holiday -> holiday.getDate().equals(currentDate));
-            
-            if (isWeeklyHoliday || isPublicHoliday) {
-                holidayDays += 1.0;
-            }
+    private void generateLeaveBalances(String employeeId, int year, int month) {
+        try {
+            log.info("Generating leave balances for employee: {} for month: {}-{} and next month", 
+                    employeeId, year, month);
+
+            // 1. Generate leave balance for current payroll month
+            generateCurrentMonthLeaveBalance(employeeId, year, month);
+
+            // 2. Generate leave balance for next month
+            generateNextMonthLeaveBalance(employeeId, year, month);
+
+            log.info("Successfully generated leave balances for employee: {}", employeeId);
+
+        } catch (Exception e) {
+            log.error("Error generating leave balances for employee: {} in month {}-{}: {}", 
+                    employeeId, year, month, e.getMessage());
         }
-        
-        log.info("Employee: {}, Department: {}, Weekly Holidays: {}, Total Holiday Days: {}", 
-                employee.getEmployeeId(), employee.getDepartment(), weeklyHolidays, holidayDays);
-        
-        return holidayDays;
     }
 
     /**
-     * Get approved leave days for the specified month from LeaveBalance
+     * Generate leave balance for current payroll month
      */
-    private double getApprovedLeaveDaysFromBalance(String employeeId, int year, int month) {
-        // Convert numeric month to string month name for LeaveBalance lookup
-        String monthName = getMonthName(month);
-        
-        // Find leave balance for the specific month and year
-        LeaveBalance leaveBalance = leaveBalanceRepository.findByEmployeeIdAndMonthAndYear(employeeId, monthName, year)
-                .orElse(null);
-        
-        if (leaveBalance != null) {
-            double leavesTaken = leaveBalance.getLeavesTakenInThisMonth();
-            log.info("Employee: {}, Leaves taken in {} {}: {}", employeeId, monthName, year, leavesTaken);
-            return leavesTaken;
+    private void generateCurrentMonthLeaveBalance(String employeeId, int year, int month) {
+        try {
+            String monthName = getMonthName(month);
+            
+            // Calculate total leave utilized from attendance records
+            double totalLeaveUtilized = calculateTotalLeaveUtilized(employeeId, year, month);
+            
+            log.info("Employee: {}, Total leave utilized in {}-{}: {}", 
+                    employeeId, year, month, totalLeaveUtilized);
+
+            // Check if leave balance already exists
+            LeaveBalance existingBalance = leaveBalanceRepository
+                    .findByEmployeeIdAndMonthAndYear(employeeId, monthName, year)
+                    .orElse(null);
+
+            if (existingBalance != null) {
+                // Update existing balance - replace leaves taken
+                existingBalance.setLeavesTakenInThisMonth(totalLeaveUtilized);
+                leaveBalanceRepository.save(existingBalance);
+                log.info("Updated existing leave balance for employee: {} in {}-{}", 
+                        employeeId, year, month);
+            } else {
+                // Create new leave balance
+                LeaveBalance newBalance = new LeaveBalance();
+                newBalance.setEmployeeId(employeeId);
+                newBalance.setMonth(monthName);
+                newBalance.setNumericMonth(month);
+                newBalance.setYear(year);
+                
+                // Calculate monthly leaves
+                double earnedLeaves = leaveBalanceService.calculateMonthlyLeaves(employeeId);
+                newBalance.setLeavesEarnedInThisMonth(earnedLeaves);
+                newBalance.setCompOffEarnedInThisMonth(0.0);
+                newBalance.setLeavesTakenInThisMonth(totalLeaveUtilized);
+                
+                // Set carry forward from previous month
+                setCarryForwardFromPreviousMonth(newBalance, employeeId, year, month);
+                
+                leaveBalanceRepository.save(newBalance);
+                log.info("Created new leave balance for employee: {} in {}-{}", 
+                        employeeId, year, month);
+            }
+
+        } catch (Exception e) {
+            log.error("Error generating current month leave balance for employee: {} in {}-{}: {}", 
+                    employeeId, year, month, e.getMessage());
         }
-        
-        log.info("Employee: {}, No leave balance found for {} {}", employeeId, monthName, year);
-        return 0.0;
+    }
+
+    /**
+     * Generate leave balance for next month
+     */
+    private void generateNextMonthLeaveBalance(String employeeId, int year, int month) {
+        try {
+            // Calculate next month and year
+            int nextMonth = month + 1;
+            int nextYear;
+            if (nextMonth > 12) {
+                nextMonth = 1;
+                nextYear = year + 1;
+            } else {
+                nextYear = year;
+            }
+
+            String nextMonthName = getMonthName(nextMonth);
+            
+            log.info("Generating next month leave balance for employee: {} for {}-{}", 
+                    employeeId, nextYear, nextMonth);
+
+            // Delete existing balance if it exists and create new one
+            leaveBalanceRepository.findByEmployeeIdAndMonthAndYear(employeeId, nextMonthName, nextYear)
+                    .ifPresent(existingBalance -> {
+                        leaveBalanceRepository.delete(existingBalance);
+                        log.info("Deleted existing leave balance for employee: {} in {}-{}", 
+                                employeeId, nextYear, nextMonthName);
+                    });
+
+            // Create new leave balance for next month
+            LeaveBalance newBalance = new LeaveBalance();
+            newBalance.setEmployeeId(employeeId);
+            newBalance.setMonth(nextMonthName);
+            newBalance.setNumericMonth(nextMonth);
+            newBalance.setYear(nextYear);
+            
+            // Calculate monthly leaves
+            double earnedLeaves = leaveBalanceService.calculateMonthlyLeaves(employeeId);
+            newBalance.setLeavesEarnedInThisMonth(earnedLeaves);
+            newBalance.setCompOffEarnedInThisMonth(0.0);
+            newBalance.setLeavesTakenInThisMonth(0.0);
+            
+            // Set carry forward from current month (which acts as previous month for next month)
+            setCarryForwardFromPreviousMonth(newBalance, employeeId, nextYear, nextMonth);
+            
+            leaveBalanceRepository.save(newBalance);
+            log.info("Created new leave balance for employee: {} in {}-{}", 
+                    employeeId, nextYear, nextMonth);
+
+        } catch (Exception e) {
+            log.error("Error generating next month leave balance for employee: {} from {}-{}: {}", 
+                    employeeId, year, month, e.getMessage());
+        }
+    }
+
+    /**
+     * Calculate total leave utilized from attendance records for a month
+     */
+    private double calculateTotalLeaveUtilized(String employeeId, int year, int month) {
+        try {
+            List<DateWiseAttendance> monthlyAttendance = dateWiseAttendanceRepository.findByYearAndMonth(year, month);
+            
+            double totalLeaveUtilized = 0.0;
+            
+            for (DateWiseAttendance attendance : monthlyAttendance) {
+                if (attendance.getEmployeeAttendance() != null && 
+                    attendance.getEmployeeAttendance().containsKey(employeeId)) {
+                    
+                    DateWiseAttendance.EmployeeAttendance employeeAttendance = 
+                        attendance.getEmployeeAttendance().get(employeeId);
+                    
+                    totalLeaveUtilized += employeeAttendance.getLeaveUtilized();
+                }
+            }
+            
+            log.debug("Employee: {}, Month: {}-{}, Total leave utilized: {}", 
+                    employeeId, year, month, totalLeaveUtilized);
+            
+            return totalLeaveUtilized;
+            
+        } catch (Exception e) {
+            log.error("Error calculating total leave utilized for employee: {} in {}-{}: {}", 
+                    employeeId, year, month, e.getMessage());
+            return 0.0;
+        }
+    }
+
+    /**
+     * Set carry forward amounts from previous month
+     */
+    private void setCarryForwardFromPreviousMonth(LeaveBalance newBalance, String employeeId, int year, int month) {
+        try {
+            // Calculate previous month and year
+            int prevMonth = month - 1;
+            int prevYear = year;
+            if (prevMonth < 1) {
+                prevMonth = 12;
+                prevYear = year - 1;
+            }
+            
+            String prevMonthName = getMonthName(prevMonth);
+            
+            // Get previous month balance
+            LeaveBalance previousBalance = leaveBalanceRepository
+                    .findByEmployeeIdAndMonthAndYear(employeeId, prevMonthName, prevYear)
+                    .orElse(null);
+            
+            if (previousBalance == null) {
+                // Case 1: No previous balance exists
+                newBalance.setLeavesCarryForwardedFromPreviousMonth(0.0);
+                newBalance.setCompOffCarryForwardedFromPreviousMonth(0.0);
+                log.debug("Employee: {}, No previous balance found, setting carry forward to 0", employeeId);
+            } else {
+                // Case 2: Previous balance exists - Calculate carry forward
+                double totalCompOff = previousBalance.getCompOffEarnedInThisMonth() + 
+                                    previousBalance.getCompOffCarryForwardedFromPreviousMonth();
+                double totalAnnual = previousBalance.getLeavesEarnedInThisMonth() + 
+                                   previousBalance.getLeavesCarryForwardedFromPreviousMonth();
+                double leavesTaken = previousBalance.getLeavesTakenInThisMonth();
+                
+                log.debug("Employee: {}, Previous balance - CompOff: {}, Annual: {}, Taken: {}", 
+                        employeeId, totalCompOff, totalAnnual, leavesTaken);
+
+                // First deduct from comp-off
+                if (leavesTaken <= totalCompOff) {
+                    // All leaves taken from comp-off
+                    newBalance.setCompOffCarryForwardedFromPreviousMonth(totalCompOff - leavesTaken);
+                    newBalance.setLeavesCarryForwardedFromPreviousMonth(totalAnnual);
+                    log.debug("Employee: {}, Leaves deducted from comp-off. Carry forward - CompOff: {}, Annual: {}", 
+                            employeeId, totalCompOff - leavesTaken, totalAnnual);
+                } else {
+                    // Comp-off fully used, remaining from annual
+                    newBalance.setCompOffCarryForwardedFromPreviousMonth(0.0);
+                    newBalance.setLeavesCarryForwardedFromPreviousMonth(totalAnnual - (leavesTaken - totalCompOff));
+                    log.debug("Employee: {}, Comp-off exhausted. Carry forward - CompOff: 0, Annual: {}", 
+                            employeeId, totalAnnual - (leavesTaken - totalCompOff));
+                }
+            }
+            
+        } catch (Exception e) {
+            log.error("Error setting carry forward for employee: {} in {}-{}: {}", 
+                    employeeId, year, month, e.getMessage());
+            // Set defaults in case of error
+            newBalance.setLeavesCarryForwardedFromPreviousMonth(0.0);
+            newBalance.setCompOffCarryForwardedFromPreviousMonth(0.0);
+        }
     }
 
     /**
@@ -596,6 +780,7 @@ public class PayrollServiceImpl implements PayrollService {
             default: throw new IllegalArgumentException("Invalid month: " + month);
         }
     }
+
 
     /**
      * Calculate salary components based on monthly CTC and paid days
@@ -648,14 +833,14 @@ public class PayrollServiceImpl implements PayrollService {
         if (employerPFThisMonth > pfCap) {
             employerPFThisMonth = pfCap;
         }
-        
-        // Calculate other allowances
-        double otherAllowancesPerMonth = monthlyCTC - (basicPerMonth + hraPerMonth + employeePFPerMonth + employerPFPerMonth);
-        double otherAllowancesThisMonth = thisMonthSalary -(basicThisMonth + hraThisMonth+ employeePFThisMonth + employerPFThisMonth);
-        
         // Calculate professional tax using company settings
         double professionalTax = calculateProfessionalTaxFromCompanySettings(monthlyCTC, companySettings);
+
+        // Calculate other allowances
+        double otherAllowancesPerMonth = monthlyCTC - (basicPerMonth + hraPerMonth + employeePFPerMonth + employerPFPerMonth - professionalTax);
+        double otherAllowancesThisMonth = thisMonthSalary -(basicThisMonth + hraThisMonth+ employeePFThisMonth + employerPFThisMonth - professionalTax);
         
+
         // Calculate net pay
         double advanceAdjusted = 0.0; // TODO: Fetch from advance records
         double otherDeductions = 0.0; // TODO: Fetch from other deduction records

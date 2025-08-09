@@ -1,9 +1,8 @@
 package com.medhir.rest.service.leave;
 
-import com.medhir.rest.model.DateWiseAttendance;
+import com.medhir.rest.model.attendance.DateWiseAttendance;
 import com.medhir.rest.model.leave.LeaveModel;
-import com.medhir.rest.repository.DateWiseAttendanceRepository;
-import com.medhir.rest.service.leave.LeaveBalanceService;
+import com.medhir.rest.repository.attendance.DateWiseAttendanceRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -111,6 +110,7 @@ public class LeaveApprovalAttendanceService {
         }
     }
 
+
     /**
      * Create new attendance record for past date
      */
@@ -135,11 +135,10 @@ public class LeaveApprovalAttendanceService {
             dateWiseAttendanceRepository.save(attendance);
             log.info("Created new attendance record for employee: {} on past date: {}", employeeId, leaveDate);
 
-            // Update leave balance for new attendance records
+            // Only update leaveUtilized field, don't update leave balance
             float leaveUtilized = employeeAttendance.getLeaveUtilized();
             if (leaveUtilized > 0) {
-                updateLeaveBalance(employeeId, leaveDate.getYear(), leaveDate.getMonthValue(), leaveUtilized, true);
-                log.info("Updated leave balance for employee: {} on past date: {} by {}", 
+                log.info("Set leaveUtilized for employee: {} on past date: {} to {}", 
                          employeeId, leaveDate, leaveUtilized);
             }
 
@@ -164,11 +163,10 @@ public class LeaveApprovalAttendanceService {
             dateWiseAttendanceRepository.save(attendance);
             log.info("Created new employee attendance for employee: {} on past date: {}", employeeId, leaveDate);
 
-            // Update leave balance for new employee attendance records
+            // Only update leaveUtilized field, don't update leave balance
             float leaveUtilized = employeeAttendance.getLeaveUtilized();
             if (leaveUtilized > 0) {
-                updateLeaveBalance(employeeId, leaveDate.getYear(), leaveDate.getMonthValue(), leaveUtilized, true);
-                log.info("Updated leave balance for employee: {} on past date: {} by {}", 
+                log.info("Set leaveUtilized for employee: {} on past date: {} to {}", 
                          employeeId, leaveDate, leaveUtilized);
             }
 
@@ -278,26 +276,23 @@ public class LeaveApprovalAttendanceService {
                 if ("FULL_DAY".equals(shiftType)) {
                     // Full day leave approved, but employee worked half day
                     newLeaveUtilized = 0.5f;
-                    leaveBalanceChange = 0.5f;
                     log.info("Employee {} worked half day but has full day leave, set leave utilized to 0.5", employeeId);
                 } else if ("FIRST_HALF".equals(shiftType) || "SECOND_HALF".equals(shiftType)) {
                     // Half day leave approved, matches working hours
                     newLeaveUtilized = 0.5f;
-                    leaveBalanceChange = 0.5f;
                     log.info("Employee {} has half day leave approved, set leave utilized to 0.5", employeeId);
                 }
             }
 
-            // Update leave utilized and balance
+            // Update leave utilized only, don't update leave balance
             if (newLeaveUtilized != currentLeaveUtilized) {
                 employeeAttendance.setLeaveUtilized(newLeaveUtilized);
-                updateLeaveBalance(employeeId, leaveDate.getYear(), leaveDate.getMonthValue(), leaveBalanceChange, true);
                 
                 // Add activity log
                 addActivityLog(employeeAttendance, "leave_approval", newLeaveUtilized);
                 
-                log.info("Updated employee {} leave utilized to {} and balance by {}", 
-                         employeeId, newLeaveUtilized, leaveBalanceChange);
+                log.info("Updated employee {} leave utilized to {}", 
+                         employeeId, newLeaveUtilized);
             }
 
         } catch (Exception e) {
@@ -329,7 +324,6 @@ public class LeaveApprovalAttendanceService {
                 if ("FULL_DAY".equals(shiftType)) {
                     // Half day leave was utilized, but full day leave is approved
                     newLeaveUtilized = 0.5f; // Keep at 0.5 since only 0.5 more is needed
-                    leaveBalanceChange = 0.5f;
                     log.info("Employee {} had 0.5 leave utilized, full day leave approved, adding 0.5 more", employeeId);
                 } else if ("FIRST_HALF".equals(shiftType) || "SECOND_HALF".equals(shiftType)) {
                     // Half day leave approved, matches current utilization
@@ -342,26 +336,23 @@ public class LeaveApprovalAttendanceService {
                 if ("FULL_DAY".equals(shiftType)) {
                     // Full day leave approved for absent employee
                     newLeaveUtilized = 1.0f;
-                    leaveBalanceChange = 1.0f;
                     log.info("Employee {} was absent, full day leave approved, set leave utilized to 1.0", employeeId);
                 } else if ("FIRST_HALF".equals(shiftType) || "SECOND_HALF".equals(shiftType)) {
                     // Half day leave approved for absent employee
                     newLeaveUtilized = 0.5f;
-                    leaveBalanceChange = 0.5f;
                     log.info("Employee {} was absent, half day leave approved, set leave utilized to 0.5", employeeId);
                 }
             }
 
-            // Update leave utilized and balance
+            // Update leave utilized only, don't update leave balance
             if (newLeaveUtilized != currentLeaveUtilized) {
                 employeeAttendance.setLeaveUtilized(newLeaveUtilized);
-                updateLeaveBalance(employeeId, leaveDate.getYear(), leaveDate.getMonthValue(), leaveBalanceChange, true);
                 
                 // Add activity log
                 addActivityLog(employeeAttendance, "leave_approval", newLeaveUtilized);
                 
-                log.info("Updated employee {} leave utilized to {} and balance by {}", 
-                         employeeId, newLeaveUtilized, leaveBalanceChange);
+                log.info("Updated employee {} leave utilized to {}", 
+                         employeeId, newLeaveUtilized);
             }
 
         } catch (Exception e) {
@@ -369,21 +360,7 @@ public class LeaveApprovalAttendanceService {
         }
     }
 
-    /**
-     * Update leave balance for the employee
-     */
-    private void updateLeaveBalance(String employeeId, int year, int month, float amount, boolean isAdding) {
-        try {
-            if (amount > 0) {
-                leaveBalanceService.updateLeaveBalance(employeeId, year, month, amount, isAdding);
-                log.info("Updated leave balance for employee: {} in {}-{} by {} (adding: {})", 
-                         employeeId, year, month, amount, isAdding);
-            }
-        } catch (Exception e) {
-            log.error("Error updating leave balance for employee: {} in {}-{}: {}", 
-                     employeeId, year, month, e.getMessage());
-        }
-    }
+
 
     /**
      * Add activity log to employee attendance

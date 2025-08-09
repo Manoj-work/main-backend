@@ -29,7 +29,7 @@ public class InvoiceCreateDTO {
     @NotBlank(message = "Invoice date is required")
     private String invoiceDate; // String is fine if you're parsing elsewhere
 
-    @NotBlank(message = "Due date is required")
+
     private String dueDate;
 
     @NotEmpty(message = "At least one invoice item is required")

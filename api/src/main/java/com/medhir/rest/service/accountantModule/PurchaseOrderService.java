@@ -75,7 +75,7 @@ public class PurchaseOrderService {
         BigDecimal totalGstPercent = purchaseOrder.getPurchaseOrderLineItems().stream()
                 .map(item -> item.getGstPercent() != null ? item.getGstPercent() : BigDecimal.ZERO)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        
+
         BigDecimal averageGstPercent = totalGstPercent.divide(BigDecimal.valueOf(purchaseOrder.getPurchaseOrderLineItems().size()), 2, BigDecimal.ROUND_HALF_UP);
         BigDecimal totalGST = totalBeforeGST.multiply(averageGstPercent).divide(BigDecimal.valueOf(100), 2, BigDecimal.ROUND_HALF_UP);
         purchaseOrder.setTotalGST(totalGST);
@@ -89,7 +89,7 @@ public class PurchaseOrderService {
 
         return purchaseOrderRepository.save(purchaseOrder);
     }
-    
+
     public PurchaseOrderModel updatePurchaseOrder(String purchaseOrderId, PurchaseOrderModel updatedPurchaseOrder, MultipartFile attachment) {
         PurchaseOrderModel existingOrder = purchaseOrderRepository.findByPurchaseOrderId(purchaseOrderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Purchase Order not found with id: " + purchaseOrderId));
@@ -117,7 +117,7 @@ public class PurchaseOrderService {
         BigDecimal totalGstPercent = updatedPurchaseOrder.getPurchaseOrderLineItems().stream()
                 .map(item -> item.getGstPercent() != null ? item.getGstPercent() : BigDecimal.ZERO)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        
+
         BigDecimal averageGstPercent = totalGstPercent.divide(BigDecimal.valueOf(updatedPurchaseOrder.getPurchaseOrderLineItems().size()), 2, BigDecimal.ROUND_HALF_UP);
         BigDecimal totalGST = totalBeforeGST.multiply(averageGstPercent).divide(BigDecimal.valueOf(100), 2, BigDecimal.ROUND_HALF_UP);
         existingOrder.setTotalGST(totalGST);
@@ -151,4 +151,4 @@ public class PurchaseOrderService {
             throw new ResourceNotFoundException("Document numbering settings not found for company: " + companyId + ". Please configure document numbering settings first.");
         }
     }
-} 
+}

@@ -49,7 +49,7 @@ public class LeadResponseDTO {
     private String designerName;
     private String submittedBy;
     private String submittedByName;
-    private Float quotedAmount;
+
     private Float finalQuotation;
     private Float signupAmount;
     private String paymentDate;

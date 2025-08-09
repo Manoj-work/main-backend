@@ -56,7 +56,6 @@ public class LeadRequestDTO {
     )
     private String nextCall;
 
-    private Float quotedAmount;
     private Float finalQuotation;
     private Float signupAmount;
 

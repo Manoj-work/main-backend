@@ -30,7 +30,9 @@ public interface PipelineStageRepository extends MongoRepository<PipelineStage, 
     
     // Find by custom Snowflake stageId
     Optional<PipelineStage> findByStageId(String stageId);
-    
+    List<PipelineStage> findByStageIdIn(List<String> stageIds);
+
+
     // Add existence check by Snowflake stageId
     boolean existsByStageId(String stageId);
 } 

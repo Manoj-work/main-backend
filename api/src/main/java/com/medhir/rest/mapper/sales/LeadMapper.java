@@ -62,7 +62,7 @@ public class LeadMapper {
                 response.setSubmittedByName(submittedByDetails.getName());
             }
         }
-        response.setQuotedAmount(lead.getQuotedAmount());
+
         response.setFinalQuotation(lead.getFinalQuotation());
         response.setSignupAmount(lead.getSignupAmount());
         response.setPaymentDate(lead.getPaymentDate());

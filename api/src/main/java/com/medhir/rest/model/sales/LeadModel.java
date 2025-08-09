@@ -64,7 +64,7 @@ public class LeadModel {
     private String salesRep;
     @Indexed
     private String designer;
-    private Float quotedAmount;
+
     private Float finalQuotation;
     private Float signupAmount;
 

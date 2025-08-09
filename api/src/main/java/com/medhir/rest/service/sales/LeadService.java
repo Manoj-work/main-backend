@@ -2,17 +2,15 @@ package com.medhir.rest.service.sales;
 
 import com.medhir.rest.dto.sales.lead.*;
 import com.medhir.rest.model.accountantModule.Customer;
+import com.medhir.rest.model.sales.*;
 import com.medhir.rest.repository.accountantModule.CustomerRepository;
 import com.medhir.rest.repository.employee.EmployeeRepository;
 import com.medhir.rest.dto.sales.activity.ActivityDTO;
 import com.medhir.rest.dto.sales.activity.ActivityLogRequestDTO;
 import com.medhir.rest.dto.sales.activity.NoteDTO;
-import com.medhir.rest.model.sales.Activity;
-import com.medhir.rest.model.sales.ActivityLog;
-import com.medhir.rest.model.sales.LeadModel;
-import com.medhir.rest.model.sales.Note;
 import com.medhir.rest.repository.sales.KanbanLeadProjection;
 import com.medhir.rest.repository.sales.LeadRepository;
+import com.medhir.rest.repository.sales.PipelineStageRepository;
 import com.medhir.rest.service.employee.EmployeeService;
 import com.medhir.rest.utils.GeneratedId;
 import com.medhir.rest.utils.MinioService;
@@ -22,11 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -56,6 +50,9 @@ public class LeadService {
 
     @Autowired
     private GeneratedId generatedId;
+    @Autowired
+    private  PipelineStageRepository pipelineStageRepository;
+
 
     public List<LeadModel> getAllLeads() {
         return leadRepository.findAll();
@@ -104,7 +101,7 @@ public class LeadService {
             }
             lead.setDesigner(dto.getDesigner());
         }
-        if (dto.getQuotedAmount() != null) lead.setQuotedAmount(dto.getQuotedAmount());
+
         if (dto.getFinalQuotation() != null) lead.setFinalQuotation(dto.getFinalQuotation());
         if (dto.getSignupAmount() != null) lead.setSignupAmount(dto.getSignupAmount());
         if (dto.getPaymentDate() != null) lead.setPaymentDate(dto.getPaymentDate());
@@ -1182,13 +1179,21 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
 
     public static class KanbanStageGroupDTO {
         private String stageId;
+        private FormType formType;
+        private int orderIndex;
         private List<KanbanLeadDTO> leads;
-        public KanbanStageGroupDTO(String stageId, List<KanbanLeadDTO> leads) {
+        public KanbanStageGroupDTO(String stageId,FormType formType,int orderIndex, List<KanbanLeadDTO> leads) {
             this.stageId = stageId;
+            this.formType = formType;
+            this.orderIndex = orderIndex;
             this.leads = leads;
         }
         public String getStageId() { return stageId; }
         public void setStageId(String stageId) { this.stageId = stageId; }
+        public FormType getFormType() { return formType; }
+        public void setFormType(FormType formType) { this.formType = formType; }
+        public int getOrderIndex() { return orderIndex; }
+        public void setOrderIndex(int orderIndex) { this.orderIndex = orderIndex; }
         public List<KanbanLeadDTO> getLeads() { return leads; }
         public void setLeads(List<KanbanLeadDTO> leads) { this.leads = leads; }
     }
@@ -1223,22 +1228,58 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
         }
 
         return dto;
-    }).collect(Collectors.toList());
+    }).toList();
 
-    // 3) Build a map leadId -> stageId for quick lookup
-    Map<String, String> leadToStage = projections.stream()
-            .collect(Collectors.toMap(KanbanLeadProjection::getLeadId, KanbanLeadProjection::getStageId, (a, b) -> a));
+//    // 3) Build a map leadId -> stageId for quick lookup
+//    Map<String, String> leadToStage = projections.stream()
+//            .collect(Collectors.toMap(KanbanLeadProjection::getLeadId, KanbanLeadProjection::getStageId, (a, b) -> a));
+//    Map<String, FormType> stageToFormType = projections.stream()
+//            .collect(Collectors.toMap(KanbanLeadProjection::getStageId, KanbanLeadProjection::getFormType, (a, b) -> a));
+//
+//    Map<String, Integer> stageToOrderIndex = projections.stream()
+//            .collect(Collectors.toMap(KanbanLeadProjection::getStageId, KanbanLeadProjection::getOrderIndex, (a, b) -> a));
+//
+//    // 4) Group DTOs by their stageId using the map
+//    Map<String, List<KanbanLeadDTO>> grouped = dtos.stream()
+//            .collect(Collectors.groupingBy(dto -> leadToStage.getOrDefault(dto.getLeadId(), "UNKNOWN_STAGE")));
+//
+//    // 5) Convert to list of KanbanStageGroupDTO (preserve some ordering if needed)
+//    List<KanbanStageGroupDTO> groups = grouped.entrySet().stream()
+//            .map(e -> new KanbanStageGroupDTO(e.getKey(),stageToFormType.get(e.getKey()),
+//                    stageToOrderIndex.get(e.getKey()) ,e.getValue()))
+//            .collect(Collectors.toList());
+// 3) Extract unique stageIds
+    Set<String> stageIds = projections.stream()
+            .map(KanbanLeadProjection::getStageId)
+            .collect(Collectors.toSet());
 
-    // 4) Group DTOs by their stageId using the map
+// 4) Fetch stages
+    List<PipelineStage> stages = pipelineStageRepository.findByStageIdIn(new ArrayList<>(stageIds));
+
+// 5) Map stageId -> formType/orderIndex
+    Map<String, FormType> stageToFormType = stages.stream()
+            .collect(Collectors.toMap(PipelineStage::getStageId, PipelineStage::getFormType));
+
+    Map<String, Integer> stageToOrderIndex = stages.stream()
+            .collect(Collectors.toMap(PipelineStage::getStageId, PipelineStage::getOrderIndex));
+
+// 6) Group leads by stageId
     Map<String, List<KanbanLeadDTO>> grouped = dtos.stream()
-            .collect(Collectors.groupingBy(dto -> leadToStage.getOrDefault(dto.getLeadId(), "UNKNOWN_STAGE")));
+            .collect(Collectors.groupingBy(dto -> projections.stream()
+                    .filter(p -> p.getLeadId().equals(dto.getLeadId()))
+                    .findFirst()
+                    .map(KanbanLeadProjection::getStageId)
+                    .orElse("UNKNOWN_STAGE")));
 
-    // 5) Convert to list of KanbanStageGroupDTO (preserve some ordering if needed)
-    List<KanbanStageGroupDTO> groups = grouped.entrySet().stream()
-            .map(e -> new KanbanStageGroupDTO(e.getKey(), e.getValue()))
+// 7) Build final list
+    return grouped.entrySet().stream()
+            .map(e -> new KanbanStageGroupDTO(
+                    e.getKey(),
+                    stageToFormType.getOrDefault(e.getKey(),null),
+                    stageToOrderIndex.getOrDefault(e.getKey(),0),
+                    e.getValue()
+            ))
             .collect(Collectors.toList());
-
-    return groups;
 }
 
 

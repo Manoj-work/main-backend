@@ -1,8 +1,6 @@
 package com.medhir.Attendance.service;
 
-import com.medhir.Attendance.model.LeaveBalance;
 import com.medhir.Attendance.model.LeaveModel;
-import com.medhir.Attendance.repository.LeaveBalanceRepository;
 import com.medhir.Attendance.repository.LeaveRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,92 +11,13 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
-import java.util.Optional;
 
 @Service
 @Slf4j
 public class AttendanceLeaveBalanceService {
 
     @Autowired
-    private LeaveBalanceRepository leaveBalanceRepository;
-    
-    @Autowired
     private LeaveRepository leaveRepository;
-
-    /**
-     * Update leave balance for attendance processing
-     * @param employeeId Employee ID
-     * @param year Year
-     * @param month Month (1-12)
-     * @param amount Amount to add/subtract
-     * @param isAdding true to add, false to subtract
-     */
-    public void updateLeaveBalance(String employeeId, int year, int month, float amount, boolean isAdding) {
-        try {
-            // Find or create leave balance for the month
-            LeaveBalance leaveBalance = getOrCreateLeaveBalance(employeeId, year, month);
-            
-            double currentLeavesTaken = leaveBalance.getLeavesTakenInThisMonth();
-            
-            if (isAdding) {
-                leaveBalance.setLeavesTakenInThisMonth(currentLeavesTaken + amount);
-                log.info("Added {} leaves to balance for employee {} in {}-{} (new total: {})", 
-                         amount, employeeId, year, month, leaveBalance.getLeavesTakenInThisMonth());
-            } else {
-                leaveBalance.setLeavesTakenInThisMonth(currentLeavesTaken - amount);
-                log.info("Subtracted {} leaves from balance for employee {} in {}-{} (new total: {})", 
-                         amount, employeeId, year, month, leaveBalance.getLeavesTakenInThisMonth());
-            }
-            
-            leaveBalanceRepository.save(leaveBalance);
-            
-        } catch (Exception e) {
-            log.error("Error updating leave balance for employee {} in {}-{}: {}", 
-                     employeeId, year, month, e.getMessage());
-            throw new RuntimeException("Failed to update leave balance", e);
-        }
-    }
-
-    /**
-     * Get or create leave balance for a specific month
-     */
-    private LeaveBalance getOrCreateLeaveBalance(String employeeId, int year, int month) {
-        try {
-            // Try to find existing balance
-            Optional<LeaveBalance> existingBalance = leaveBalanceRepository.findByEmployeeIdAndNumericMonthAndYear(
-                employeeId, month, year);
-            
-            if (existingBalance.isPresent()) {
-                return existingBalance.get();
-            }
-            
-            // Create new balance if not exists
-            LeaveBalance newBalance = new LeaveBalance();
-            newBalance.setEmployeeId(employeeId);
-            newBalance.setNumericMonth(month);
-            newBalance.setYear(year);
-            newBalance.setMonth(getMonthName(month));
-            
-            // Initialize with default values
-            newBalance.setAnnualLeavesEarned(0.0);
-            newBalance.setCompOffLeavesEarned(0.0);
-            newBalance.setAnnualLeavesCarryForwarded(0.0);
-            newBalance.setCompOffLeavesCarryForwarded(0.0);
-            newBalance.setLeavesTakenInThisMonth(0.0);
-            newBalance.setTotalAnnualLeavesEarnedSinceJanuary(0.0);
-            newBalance.setTotalCompOffLeavesEarnedSinceJanuary(0.0);
-            newBalance.setLeavesTakenThisYear(0.0);
-            newBalance.setLeavesCarriedFromPreviousYear(0.0);
-            
-            log.info("Created new leave balance for employee {} in {}-{}", employeeId, year, month);
-            return leaveBalanceRepository.save(newBalance);
-            
-        } catch (Exception e) {
-            log.error("Error getting/creating leave balance for employee {} in {}-{}: {}", 
-                     employeeId, year, month, e.getMessage());
-            throw new RuntimeException("Failed to get/create leave balance", e);
-        }
-    }
 
     /**
      * Check if employee has approved leave for a specific date
@@ -180,13 +99,7 @@ public class AttendanceLeaveBalanceService {
         }
     }
 
-    /**
-     * Get current month's leave balance
-     */
-    public LeaveBalance getCurrentMonthBalance(String employeeId) {
-        LocalDate now = LocalDate.now();
-        return getOrCreateLeaveBalance(employeeId, now.getYear(), now.getMonthValue());
-    }
+
 
     /**
      * Get approved leave details for an employee on a specific date
@@ -250,14 +163,5 @@ public class AttendanceLeaveBalanceService {
         }
     }
 
-    /**
-     * Helper method to convert month number to month name
-     */
-    private String getMonthName(int month) {
-        String[] monthNames = {
-            "January", "February", "March", "April", "May", "June",
-            "July", "August", "September", "October", "November", "December"
-        };
-        return monthNames[month - 1];
-    }
+
 } 

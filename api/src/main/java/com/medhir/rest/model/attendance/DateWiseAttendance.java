@@ -1,4 +1,4 @@
-package com.medhir.rest.model;
+package com.medhir.rest.model.attendance;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.AllArgsConstructor;
@@ -56,4 +56,4 @@ public class DateWiseAttendance {
     public void setIdFromDate() {
         this.id = generateId(this.year, this.month, this.day);
     }
-}
+} 

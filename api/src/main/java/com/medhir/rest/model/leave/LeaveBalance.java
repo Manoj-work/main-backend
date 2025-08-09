@@ -21,22 +21,20 @@ public class LeaveBalance {
     private int numericMonth; // For sorting (1-12)
     private int year;
 
-    // Monthly earned leaves
-    private double annualLeavesEarned;
-    private double compOffLeavesEarned;
+    // Leaves earned in this month
+    private double leavesEarnedInThisMonth;
+    
+    // Comp-off earned in this month
+    private double compOffEarnedInThisMonth;
 
-    // Carry forward from previous month
-    private double annualLeavesCarryForwarded;
-    private double compOffLeavesCarryForwarded;
+    // Leaves carry forwarded from previous month
+    private double leavesCarryForwardedFromPreviousMonth;
+    
+    // Comp-off carry forwarded from previous month
+    private double compOffCarryForwardedFromPreviousMonth;
 
-    // Leaves taken in current month
+    // Leaves taken in this month
     private double leavesTakenInThisMonth;
-
-    // Yearly totals (since January)
-    private double totalAnnualLeavesEarnedSinceJanuary;
-    private double totalCompOffLeavesEarnedSinceJanuary;
-    private double leavesTakenThisYear;
-    private double leavesCarriedFromPreviousYear;
 
     @CreatedDate
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "Asia/Kolkata")
@@ -48,8 +46,8 @@ public class LeaveBalance {
 
     // Computed field for total available balance
     public double getTotalAvailableBalance() {
-        double totalEarned = annualLeavesEarned + compOffLeavesEarned;
-        double totalCarryForwarded = annualLeavesCarryForwarded + compOffLeavesCarryForwarded;
+        double totalEarned = leavesEarnedInThisMonth + compOffEarnedInThisMonth;
+        double totalCarryForwarded = leavesCarryForwardedFromPreviousMonth + compOffCarryForwardedFromPreviousMonth;
         return totalEarned + totalCarryForwarded - leavesTakenInThisMonth;
     }
 } 

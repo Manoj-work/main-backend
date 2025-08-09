@@ -41,11 +41,8 @@ public class DailyAttendanceProcessingService {
     @Autowired
     private com.medhir.Attendance.repository.LeaveRepository leaveRepository;
 
-    /**
-     * Daily scheduled job to process attendance for all employees
-     * Runs at 11:59 PM every day
-     */
-    @Scheduled(cron = "0 59 23 * * ?")
+
+    @Scheduled(cron = "0 0 6 * * ?") // Runs every day at 6:00 AM
     public void processDailyAttendance() {
         try {
             LocalDate yesterday = LocalDate.now().minusDays(1);
@@ -85,51 +82,86 @@ public class DailyAttendanceProcessingService {
         try {
             log.info("Processing attendance for employee {} on date {}", employeeId, date);
             
-            // Get daily attendance record
-            long dateEpoch = date.atStartOfDay(ZoneId.of("Asia/Kolkata")).toEpochSecond();
-            Optional<DailyAttendance> dailyAttendanceOpt = 
-                dailyAttendanceRepository.findByEmployeeIdAndDateEpoch(employeeId, dateEpoch);
-            
-            Long firstCheckIn = null;
-            Long lastCheckOut = null;
-            float totalWorkingHours = 0.0f;
-            
-            if (dailyAttendanceOpt.isPresent()) {
-                DailyAttendance dailyAttendance = dailyAttendanceOpt.get();
-                
-                if (dailyAttendance.getLogs() != null && !dailyAttendance.getLogs().isEmpty()) {
-                    // Find first checkin
-                    firstCheckIn = dailyAttendance.getLogs().stream()
-                        .filter(log -> "checkin".equals(log.getType()))
-                        .mapToLong(CheckInOut::getTimestampEpoch)
-                        .min()
-                        .orElse(0L);
-                    
-                    // Find last checkout
-                    lastCheckOut = dailyAttendance.getLogs().stream()
-                        .filter(log -> "checkout".equals(log.getType()))
-                        .mapToLong(CheckInOut::getTimestampEpoch)
-                        .max()
-                        .orElse(0L);
-                    
-                    // Calculate working hours from consecutive checkins and checkouts
-                    totalWorkingHours = calculateWorkingHoursFromLogs(dailyAttendance.getLogs());
-                }
-            }
-            
-            // Create or update date-wise attendance (even if no daily attendance exists)
-            DateWiseAttendance.EmployeeAttendance employeeAttendance = 
-                createEmployeeAttendance(firstCheckIn, lastCheckOut, totalWorkingHours, employeeId, date);
-            
-            // Save to date-wise attendance
             int year = date.getYear();
             int month = date.getMonthValue();
             int day = date.getDayOfMonth();
             
+            // First, check if there's already a DateWiseAttendance record for this employee
+            Optional<DateWiseAttendance.EmployeeAttendance> existingAttendanceOpt = 
+                dateWiseAttendanceService.getEmployeeAttendance(year, month, day, employeeId);
+            
+            DateWiseAttendance.EmployeeAttendance employeeAttendance;
+            
+            if (existingAttendanceOpt.isPresent()) {
+                // Use existing attendance record
+                employeeAttendance = existingAttendanceOpt.get();
+                log.info("Found existing attendance record for employee {} on date {}", employeeId, date);
+                
+                // Check if there are activities - use latest activity hours if available
+                if (employeeAttendance.getActivity() != null && !employeeAttendance.getActivity().isEmpty()) {
+                    DateWiseAttendance.Activity latestActivity = employeeAttendance.getActivity()
+                        .get(employeeAttendance.getActivity().size() - 1);
+                    float activityHours = latestActivity.getHours();
+                    log.info("Employee {} has activities, using latest activity hours: {}", employeeId, activityHours);
+                    
+                    // Update working hours from latest activity
+                    employeeAttendance.setWorkingHours(activityHours);
+                    
+                    // Process holiday and leave status based on activity hours
+                    processAttendanceStatus(employeeId, date, employeeAttendance, activityHours);
+                } else {
+                    // No activities, use existing workingHours
+                    float existingHours = employeeAttendance.getWorkingHours();
+                    log.info("Employee {} has no activities, using existing working hours: {}", employeeId, existingHours);
+                    
+                    // Process holiday and leave status based on existing hours
+                    processAttendanceStatus(employeeId, date, employeeAttendance, existingHours);
+                }
+            } else {
+                // No existing record, create new one from DailyAttendance
+                log.info("No existing attendance record found for employee {} on date {}, creating new one", employeeId, date);
+                
+                // Get daily attendance record
+                long dateEpoch = date.atStartOfDay(ZoneId.of("Asia/Kolkata")).toEpochSecond();
+                Optional<DailyAttendance> dailyAttendanceOpt = 
+                    dailyAttendanceRepository.findByEmployeeIdAndDateEpoch(employeeId, dateEpoch);
+                
+                Long firstCheckIn = null;
+                Long lastCheckOut = null;
+                float totalWorkingHours = 0.0f;
+                
+                if (dailyAttendanceOpt.isPresent()) {
+                    DailyAttendance dailyAttendance = dailyAttendanceOpt.get();
+                    
+                    if (dailyAttendance.getLogs() != null && !dailyAttendance.getLogs().isEmpty()) {
+                        // Find first checkin
+                        firstCheckIn = dailyAttendance.getLogs().stream()
+                            .filter(log -> "checkin".equals(log.getType()))
+                            .mapToLong(CheckInOut::getTimestampEpoch)
+                            .min()
+                            .orElse(0L);
+                        
+                        // Find last checkout
+                        lastCheckOut = dailyAttendance.getLogs().stream()
+                            .filter(log -> "checkout".equals(log.getType()))
+                            .mapToLong(CheckInOut::getTimestampEpoch)
+                            .max()
+                            .orElse(0L);
+                        
+                        // Calculate working hours from consecutive checkins and checkouts
+                        totalWorkingHours = calculateWorkingHoursFromLogs(dailyAttendance.getLogs());
+                    }
+                }
+                
+                // Create new employee attendance
+                employeeAttendance = createEmployeeAttendance(firstCheckIn, lastCheckOut, totalWorkingHours, employeeId, date);
+            }
+            
+            // Save to date-wise attendance
             dateWiseAttendanceService.createOrUpdateAttendance(year, month, day, employeeId, employeeAttendance);
             
             log.info("Processed attendance for employee {} on date {} - Working hours: {}, Holiday: {}, LeaveUtilized: {}", 
-                     employeeId, date, totalWorkingHours, employeeAttendance.isHoliday(), employeeAttendance.getLeaveUtilized());
+                     employeeId, date, employeeAttendance.getWorkingHours(), employeeAttendance.isHoliday(), employeeAttendance.getLeaveUtilized());
             
             return true;
             
@@ -184,6 +216,17 @@ public class DailyAttendanceProcessingService {
         employeeAttendance.setHoliday(false);
         
         // Process holiday and leave status
+        processAttendanceStatus(employeeId, date, employeeAttendance, workingHours);
+        
+        return employeeAttendance;
+    }
+
+    /**
+     * Process attendance status (holiday and leave utilization) based on working hours
+     */
+    private void processAttendanceStatus(String employeeId, LocalDate date, 
+                                      DateWiseAttendance.EmployeeAttendance employeeAttendance, 
+                                      float workingHours) {
         try {
             // Check if it's a holiday
             boolean isHoliday = checkHolidayStatus(employeeId, date);
@@ -207,8 +250,6 @@ public class DailyAttendanceProcessingService {
             log.error("Error processing holiday/leave status for employee {} on date {}: {}", 
                      employeeId, date, e.getMessage());
         }
-        
-        return employeeAttendance;
     }
 
     /**

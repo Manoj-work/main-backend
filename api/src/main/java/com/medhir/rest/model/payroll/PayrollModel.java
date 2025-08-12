@@ -9,6 +9,8 @@ import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.index.CompoundIndexes;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+import java.time.LocalDate;
+
 @Document(collection = "employee_payrolls")
 @Data
 @NoArgsConstructor
@@ -27,6 +29,24 @@ public class PayrollModel {
     private int year;
     private int month;
 
+    // Employee details for payslip
+    private String employeeName;
+    private LocalDate dateOfJoining;
+    private String panNumber;
+    private String uanNumber;
+    private String designationName;
+
+    // Leave balance information
+    private double leavesTakenInThisMonth;
+    private double leavesEarnedInThisMonth;
+    private double compOffEarnedInThisMonth;
+    private double oldLeaveBalanceFromPreviousMonth;
+    private double newLeaveBalance;
+        private int lossOfPayDays;
+    
+    // Days in month for payslip calculation
+    private int daysInMonth;
+    
     private float paidDays;
     private int monthlyCTC;
     
@@ -56,4 +76,7 @@ public class PayrollModel {
     private int otherDeductions;
 
     private int netPay;
+    
+    // Flag to indicate if payslip should be sent
+    private boolean sendPayslips = false;
 }

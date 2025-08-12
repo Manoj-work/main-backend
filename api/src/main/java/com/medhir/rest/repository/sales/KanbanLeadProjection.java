@@ -15,5 +15,6 @@ public interface KanbanLeadProjection {
     Float getBudget();
     Boolean getIsFreeze();
     Float getFinalQuotation();
+    Float getFreezingAmount();
 
 }

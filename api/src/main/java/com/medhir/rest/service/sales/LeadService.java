@@ -1314,9 +1314,9 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
 
         if (p.getFinalQuotation() == null) {
             dto.setIsFreeze(null);
-        } else if (p.getFinalQuotation() > 0) {
+        } else if (p.getFinalQuotation() > 0 && p.getFreezingAmount() == null) {
             dto.setIsFreeze(false);
-        } else {
+        } else if (p.getFreezingAmount() > 0 && p.getFinalQuotation() > 0) {
             dto.setIsFreeze(true);
         }
         return dto;

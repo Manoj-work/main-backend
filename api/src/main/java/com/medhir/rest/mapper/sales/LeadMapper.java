@@ -64,6 +64,7 @@ public class LeadMapper {
         }
 
         response.setFinalQuotation(lead.getFinalQuotation());
+        response.setGst(lead.getGst());
         response.setSignupAmount(lead.getSignupAmount());
         response.setPaymentDate(lead.getPaymentDate());
         response.setPaymentMode(lead.getPaymentMode());

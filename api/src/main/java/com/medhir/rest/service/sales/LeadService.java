@@ -135,6 +135,7 @@ public class LeadService {
         if (dto.getProjectName() != null) lead.setProjectName(dto.getProjectName());
         if (dto.getCompanyId() != null) lead.setCompanyId(dto.getCompanyId());
         if (dto.getRequirements() != null) lead.setRequirements(dto.getRequirements());
+        if (dto.getGst() != null) lead.setGst(dto.getGst());
 
 
 
@@ -210,6 +211,7 @@ public class LeadService {
                     .customerName(lead.getName())
                     .email(lead.getEmail())
                     .contactNumber(lead.getContactNumber())
+                    .gst(lead.getGst())
                     .build();
             customerRepository.save(newCustomer);
         }
@@ -281,6 +283,12 @@ public class LeadService {
         if (freezingAmountProofFile != null && !freezingAmountProofFile.isEmpty()) {
             String freezingAmountProofFileUrl = minioService.uploadDocumentsImg(freezingAmountProofFile, leadId);
             existingLead.setFreezingAmountProof(freezingAmountProofFileUrl);
+        }
+        // ✅ Set isFreeze based on freezingAmount
+        if (existingLead.getFreezingAmount() != null && existingLead.getFreezingAmount() > 0) {
+            existingLead.setIsFreeze(true);
+        } else {
+            existingLead.setIsFreeze(false);
         }
         if (existingLead.getStageId() != null && !existingLead.getStageId().trim().isEmpty()) {
             validateStageId(existingLead.getStageId());
@@ -457,6 +465,8 @@ public class LeadService {
         lead.setPaymentMode(conversionData.getPaymentMode());
         lead.setPanNumber(conversionData.getPanNumber());
         lead.setDiscount(conversionData.getDiscount());
+        lead.setGst(conversionData.getGst());
+
 
         
         // Change stageId to CONVERTED
@@ -990,6 +1000,7 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         response.setPaymentMode(convertedLead.getPaymentMode());
         response.setPanNumber(convertedLead.getPanNumber());
         response.setDiscount(convertedLead.getDiscount());
+        response.setGst(convertedLead.getGst());
         response.setConversionNoteId(findConversionNoteId(convertedLead));
         response.setConversionTimestamp(LocalDateTime.now().toString());
         response.setConvertedBy(user);
@@ -1147,6 +1158,7 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         response.setPaymentMode(convertedLead.getPaymentMode());
         response.setPanNumber(convertedLead.getPanNumber());
         response.setDiscount(convertedLead.getDiscount());
+        response.setGst(convertedLead.getGst());
         response.setConversionNoteId(findConversionNoteId(convertedLead));
         response.setConversionTimestamp(LocalDateTime.now().toString());
         response.setConvertedBy(user);
@@ -1382,7 +1394,8 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
                         lead.getProjectName(),
                         lead.getCustomerId(),
                         lead.getName(),
-                        lead.getAddress()
+                        lead.getAddress(),
+                        lead.getGst()
                 ))
                 .collect(Collectors.toList());
     }

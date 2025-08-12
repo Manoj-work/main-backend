@@ -3,6 +3,7 @@ package com.medhir.rest.dto.sales.lead;
 import com.medhir.rest.dto.sales.activity.ActivityDTO;
 import com.medhir.rest.dto.sales.activity.ActivityLogDTO;
 import com.medhir.rest.dto.sales.activity.NoteDTO;
+import jakarta.validation.constraints.Pattern;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -71,4 +72,8 @@ public class LeadResponseDTO {
     private List<ActivityDTO> activities;
     private List<NoteDTO> notesList;
     private List<ActivityLogDTO> activityLogs;
+    @Pattern(
+            regexp = "^$|^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[0-9A-Z]{1}[Z]{1}[0-9A-Z]{1}$",
+            message = "Invalid GST format. Must be a 15-character alphanumeric GSTIN or empty.")
+    private String gst;
 } 

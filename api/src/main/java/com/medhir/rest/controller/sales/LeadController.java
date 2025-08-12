@@ -218,7 +218,8 @@ public LeadResponseDTO updateActivityWithFile(
         @RequestParam(value = "discount", required = false) Float discount,
         @RequestParam(value = "conversionNotes", required = false) String conversionNotes,
         @RequestParam(value = "paymentDetailsFile", required = false) MultipartFile paymentDetailsFile,
-        @RequestParam(value = "bookingFormFile", required = false) MultipartFile bookingFormFile
+        @RequestParam(value = "bookingFormFile", required = false) MultipartFile bookingFormFile,
+        @RequestParam(value = "gst", required = false) String gst
     ) throws Exception {
         ConvertLeadRequestDTO conversionData;
         
@@ -239,7 +240,7 @@ public LeadResponseDTO updateActivityWithFile(
             conversionData.setPanNumber(panNumber);
             conversionData.setDiscount(discount);
             conversionData.setConversionNotes(conversionNotes);
-
+            conversionData.setGst(gst);
             
             // Validate required fields
 

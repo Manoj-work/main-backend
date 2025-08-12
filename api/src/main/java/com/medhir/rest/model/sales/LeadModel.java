@@ -1,6 +1,7 @@
 package com.medhir.rest.model.sales;
 
 import com.medhir.rest.utils.GeneratedId;
+import jakarta.validation.constraints.Pattern;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -92,6 +93,7 @@ public class LeadModel {
     private List<Activity> activities = new ArrayList<>();
     private List<Note> notesList = new ArrayList<>();
     private List<ActivityLog> activityLogs = new ArrayList<>();
+    private String gst;
 
 
 }

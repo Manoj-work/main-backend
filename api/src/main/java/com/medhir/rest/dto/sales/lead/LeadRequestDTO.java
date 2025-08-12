@@ -77,4 +77,8 @@ public class LeadRequestDTO {
     private String assignedSalesRep;  // Optional field for assignment
     private String assignedDesigner;  // Optional field for assignment
     private String dateOfCreation; // Added: Date of creation (ISO date string)
-} 
+    @Pattern(
+            regexp = "^$|^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[0-9A-Z]{1}[Z]{1}[0-9A-Z]{1}$",
+            message = "Invalid GST format. Must be a 15-character alphanumeric GSTIN or empty.")
+    private String gst;
+}

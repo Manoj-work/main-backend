@@ -217,6 +217,24 @@ public class CustomFormController {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
     }
+
+    @PutMapping("/{formId}/assign-subcategory")
+    public ResponseEntity<Map<String, Object>> assignFormToSubCategory(
+            @PathVariable String formId,
+            @RequestBody Map<String, String> request) {
+        try {
+            String subCategoryId = request.get("subCategoryId");
+            CustomForm assignedForm = customFormService.assignFormToSubCategory(formId, subCategoryId);
+            return ResponseEntity.ok(Map.of(
+                "message", "Form assigned to sub-category successfully",
+                "formId", assignedForm.getId(),
+                "subCategoryId", subCategoryId,
+                "form", assignedForm
+            ));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
     
     @DeleteMapping("/{formId}/assign")
     public ResponseEntity<Map<String, String>> unassignFormFromCategory(@PathVariable String formId) {

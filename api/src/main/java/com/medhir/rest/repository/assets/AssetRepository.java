@@ -9,8 +9,13 @@ import java.util.List;
 @Repository
 public interface AssetRepository extends MongoRepository<Asset, String> {
     Optional<Asset> findByAssetId(String assetId);
+    Optional<Asset> findByCompanyIdAndAssetId(String companyId, String assetId);
+    boolean existsByCompanyIdAndAssetId(String companyId, String assetId);
     long countByCategoryId(String categoryId);
     List<Asset> findByCategoryId(String categoryId);
+    Optional<Asset> findTopByCompanyIdAndAssetIdStartingWithOrderByAssetIdDesc(String companyId, String assetIdPrefix);
+    Optional<Asset> findTopByCompanyIdAndCategoryIdAndAssetIdStartingWithOrderByAssetIdDesc(String companyId, String categoryId, String assetIdPrefix);
+    Optional<Asset> findTopByCompanyIdAndSubcategoryIdAndAssetIdStartingWithOrderByAssetIdDesc(String companyId, String subcategoryId, String assetIdPrefix);
     
     // Methods to check for assets using status labels and categories
     long countByStatusLabelId(String statusLabelId);

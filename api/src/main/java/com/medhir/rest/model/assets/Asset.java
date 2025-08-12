@@ -8,6 +8,8 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.index.CompoundIndexes;
 import org.springframework.data.mongodb.core.mapping.Field;
 
 import java.util.Map;
@@ -21,6 +23,9 @@ import java.util.Map;
 @AllArgsConstructor
 @Document(collection = "assets")
 @JsonIgnoreProperties(ignoreUnknown = true)
+@CompoundIndexes({
+    @CompoundIndex(name = "uniq_company_asset", def = "{ 'companyId': 1, 'assetId': 1 }", unique = true)
+})
 public class Asset {
     
     @JsonIgnore
@@ -51,6 +56,17 @@ public class Asset {
     @Field("assignedToTeam")
     private String assignedToTeam;
     
+    // Explicit department name storage for clarity; kept alongside legacy assignedToTeam
+    @Field("assignedDepartmentName")
+    private String assignedDepartmentName;
+
+    // New: store IDs alongside names for assignment
+    @Field("assignedDepartmentId")
+    private String assignedDepartmentId;
+
+    @Field("assignedEmployeeId")
+    private String assignedEmployeeId;
+
     @Field("assignmentDate")
     private String assignmentDate;
     
@@ -75,9 +91,6 @@ public class Asset {
     
     @Field("gstRate")
     private Double gstRate;
-    
-    @Field("inputTaxCreditEligible")
-    private Boolean inputTaxCreditEligible;
     
     // Dynamic form data - stored as a map
     @Field("formData")

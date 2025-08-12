@@ -3,7 +3,9 @@ package com.medhir.rest.service.assets;
 import com.medhir.rest.model.assets.Asset;
 import com.medhir.rest.dto.assets.AssetCreateRequestDTO;
 import com.medhir.rest.dto.assets.AssetEnhancedResponseDTO;
+import com.medhir.rest.exception.ResourceNotFoundException;
 import com.medhir.rest.repository.assets.AssetRepository;
+import com.medhir.rest.repository.assets.AssetSubCategoryRepository;
 import com.medhir.rest.utils.MinioService;
 import com.medhir.rest.utils.SnowflakeIdGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,16 +17,106 @@ import java.util.Map;
 import java.util.HashMap;
 import java.util.ArrayList;
 import java.time.LocalDateTime;
+import java.util.regex.Pattern;
 
 @Service
 public class AssetService {
     @Autowired
     private AssetRepository assetRepository;
     @Autowired
+    private AssetSubCategoryRepository assetSubCategoryRepository;
+    @Autowired
     private MinioService minioService;
     @Autowired
     private AssetIdGeneratorService assetIdGeneratorService;
+    @Autowired
+    private AssetHistoryService assetHistoryService;
+    public AssetIdGeneratorService getAssetIdGeneratorService() {
+        return this.assetIdGeneratorService;
+    }
+
+    public String suggestNextAssetIdForSubcategory(String companyId, String subCategoryId) {
+        var subOpt = assetSubCategoryRepository.findBySubCategoryId(subCategoryId);
+        if (subOpt.isEmpty()) {
+            throw new RuntimeException("Sub-category not found: " + subCategoryId);
+        }
+        var sub = subOpt.get();
+        String prefix = sub.getPrefix() != null ? sub.getPrefix() : "";
+        String prefixWithDash = prefix.isEmpty() ? "" : prefix + "-";
+        String categoryId = sub.getCategoryId();
+
+        // Find last asset within the same company and subcategory whose assetId starts with prefix-
+        var lastOpt = assetRepository.findTopByCompanyIdAndSubcategoryIdAndAssetIdStartingWithOrderByAssetIdDesc(
+                companyId, subCategoryId, prefixWithDash
+        );
+
+        int next = 1;
+        if (lastOpt.isPresent()) {
+            // Found existing asset in this subcategory - increment the suffix
+            String lastId = lastOpt.get().getAssetId();
+            int dash = lastId.lastIndexOf('-');
+            if (dash >= 0 && dash + 1 < lastId.length()) {
+                String suffix = lastId.substring(dash + 1);
+                try {
+                    int n = Integer.parseInt(suffix);
+                    next = n + 1;
+                } catch (NumberFormatException ignored) {
+                    // If parsing fails, fall back to initial suffix
+                    next = sub.getNextSequence() != null ? sub.getNextSequence() : 1;
+                }
+            }
+        } else {
+            // No existing assets in this subcategory - use initial suffix
+            next = sub.getNextSequence() != null ? sub.getNextSequence() : 1;
+        }
+        return prefixWithDash + String.format("%04d", next);
+    }
+
+    public Map<String, String> suggestLastAndNextAssetId(String companyId, String categoryId, String subCategoryId) {
+        var subOpt = assetSubCategoryRepository.findBySubCategoryId(subCategoryId);
+        if (subOpt.isEmpty()) {
+            throw new RuntimeException("Sub-category not found: " + subCategoryId);
+        }
+        var sub = subOpt.get();
+        String prefix = sub.getPrefix() != null ? sub.getPrefix() : "";
+        String prefixWithDash = prefix.isEmpty() ? "" : prefix + "-";
+
+        var lastOpt = assetRepository.findTopByCompanyIdAndSubcategoryIdAndAssetIdStartingWithOrderByAssetIdDesc(
+                companyId, subCategoryId, prefixWithDash
+        );
+
+        String last = null;
+        int next = 1;
+        if (lastOpt.isPresent()) {
+            // Found existing asset in this subcategory - increment the suffix
+            last = lastOpt.get().getAssetId();
+            int dash = last.lastIndexOf('-');
+            if (dash >= 0 && dash + 1 < last.length()) {
+                String suffix = last.substring(dash + 1);
+                try {
+                    int n = Integer.parseInt(suffix);
+                    next = n + 1;
+                } catch (NumberFormatException ignored) {
+                    // If parsing fails, fall back to initial suffix
+                    next = sub.getNextSequence() != null ? sub.getNextSequence() : 1;
+                }
+            }
+        } else {
+            // No existing assets in this subcategory - use initial suffix
+            next = sub.getNextSequence() != null ? sub.getNextSequence() : 1;
+            last = prefixWithDash + String.format("%04d", Math.max(1, next - 1));
+        }
+
+        String nextId = prefixWithDash + String.format("%04d", next);
+        Map<String, String> result = new HashMap<>();
+        result.put("lastAssetId", last);
+        result.put("nextAssetId", nextId);
+        result.put("prefix", prefix);
+        return result;
+    }
     // @Autowired other services for validation (category, location, etc.)
+
+    private static final Pattern ASSET_ID_PATTERN = Pattern.compile("^[A-Z]{2,}-[A-Z]{2,}-\\d{4}$");
 
     public List<Asset> getAllAssets() {
         return assetRepository.findAll();
@@ -35,37 +127,48 @@ public class AssetService {
         if (asset.isPresent()) {
             return asset.get();
         }
-        throw new RuntimeException("Asset not found with id: " + id);
+        throw new ResourceNotFoundException("Asset not found with id: " + id);
     }
 
-    public Asset getAssetByAssetId(String assetId) {
-        Optional<Asset> asset = assetRepository.findByAssetId(assetId);
+    public Asset getAssetByAssetId(String companyId, String assetId) {
+        Optional<Asset> asset = assetRepository.findByCompanyIdAndAssetId(companyId, assetId);
         if (asset.isPresent()) {
             return asset.get();
         }
-        throw new RuntimeException("Asset not found with assetId: " + assetId);
+        throw new ResourceNotFoundException("Asset not found with assetId: " + assetId);
     }
 
-    public Asset patchAssetByAssetId(String assetId, Asset updatedAsset, MultipartFile invoiceScan) {
-        Asset existingAsset = getAssetByAssetId(assetId);
+    public Asset patchAssetByAssetId(String companyId, String assetId, Asset updatedAsset, MultipartFile invoiceScan) {
+        Asset existingAsset = getAssetByAssetId(companyId, assetId);
         return patchAssetInternal(existingAsset, updatedAsset, invoiceScan);
     }
 
     private Asset patchAssetInternal(Asset existingAsset, Asset updatedAsset, MultipartFile invoiceScan) {
         // Update only non-null fields (partial update)
+        String actor = updatedAsset.getUpdatedBy();
+        String companyId = existingAsset.getCompanyId();
+        String assetBusinessId = existingAsset.getAssetId();
         if (updatedAsset.getCategoryId() != null) {
             existingAsset.setCategoryId(updatedAsset.getCategoryId());
         }
         if (updatedAsset.getSubcategoryId() != null) {
             existingAsset.setSubcategoryId(updatedAsset.getSubcategoryId());
         }
+        java.util.Map<String, String> oldVals = new java.util.HashMap<>();
+        java.util.Map<String, String> newVals = new java.util.HashMap<>();
         if (updatedAsset.getLocationId() != null) {
+            oldVals.put("locationId", existingAsset.getLocationId());
+            newVals.put("locationId", updatedAsset.getLocationId());
             existingAsset.setLocationId(updatedAsset.getLocationId());
         }
         if (updatedAsset.getStatusLabelId() != null) {
+            oldVals.put("statusLabelId", existingAsset.getStatusLabelId());
+            newVals.put("statusLabelId", updatedAsset.getStatusLabelId());
             existingAsset.setStatusLabelId(updatedAsset.getStatusLabelId());
         }
         if (updatedAsset.getAssignedTo() != null) {
+            oldVals.put("assignedTo", existingAsset.getAssignedTo());
+            newVals.put("assignedTo", updatedAsset.getAssignedTo());
             existingAsset.setAssignedTo(updatedAsset.getAssignedTo());
         }
         if (updatedAsset.getPurchaseDate() != null) {
@@ -84,14 +187,18 @@ public class AssetService {
             existingAsset.setWarrantyExpiry(updatedAsset.getWarrantyExpiry());
         }
         if (updatedAsset.getCustomFields() != null) {
+            assetHistoryService.recordChange(companyId, assetBusinessId, "customFields", null, "UPDATED", actor);
             existingAsset.setCustomFields(updatedAsset.getCustomFields());
+        }
+        // Persist dynamic form data when provided (supports alias via @JsonAlias)
+        if (updatedAsset.getFormData() != null) {
+            assetHistoryService.recordChange(companyId, assetBusinessId, "formData", null, "UPDATED", actor);
+            existingAsset.setFormData(updatedAsset.getFormData());
         }
         if (updatedAsset.getGstRate() != null) {
             existingAsset.setGstRate(updatedAsset.getGstRate());
         }
-        if (updatedAsset.getInputTaxCreditEligible() != null) {
-            existingAsset.setInputTaxCreditEligible(updatedAsset.getInputTaxCreditEligible());
-        }
+
         
         // Handle invoice scan upload
         if (invoiceScan != null && !invoiceScan.isEmpty()) {
@@ -106,37 +213,70 @@ public class AssetService {
         }
 
         if (updatedAsset.getAssignedToTeam() != null) {
+            oldVals.put("assignedDepartment", existingAsset.getAssignedToTeam());
+            newVals.put("assignedDepartment", updatedAsset.getAssignedToTeam());
             existingAsset.setAssignedToTeam(updatedAsset.getAssignedToTeam());
         }
+        if (updatedAsset.getAssignedDepartmentId() != null) {
+            oldVals.put("assignedDepartmentId", existingAsset.getAssignedDepartmentId());
+            newVals.put("assignedDepartmentId", updatedAsset.getAssignedDepartmentId());
+            existingAsset.setAssignedDepartmentId(updatedAsset.getAssignedDepartmentId());
+        }
+        if (updatedAsset.getAssignedEmployeeId() != null) {
+            oldVals.put("assignedEmployeeId", existingAsset.getAssignedEmployeeId());
+            newVals.put("assignedEmployeeId", updatedAsset.getAssignedEmployeeId());
+            existingAsset.setAssignedEmployeeId(updatedAsset.getAssignedEmployeeId());
+        }
+        if (updatedAsset.getAssignedDepartmentName() != null) {
+            oldVals.put("assignedDepartment", existingAsset.getAssignedDepartmentName());
+            newVals.put("assignedDepartment", updatedAsset.getAssignedDepartmentName());
+            existingAsset.setAssignedDepartmentName(updatedAsset.getAssignedDepartmentName());
+        }
         if (updatedAsset.getAssignmentDate() != null) {
+            assetHistoryService.recordChange(companyId, assetBusinessId, "assignmentDate", existingAsset.getAssignmentDate(), updatedAsset.getAssignmentDate(), actor);
             existingAsset.setAssignmentDate(updatedAsset.getAssignmentDate());
         }
 
+        // Emit one combined event with all tracked diffs
+        assetHistoryService.recordCombinedUpdate(companyId, assetBusinessId, actor, oldVals, newVals);
         return assetRepository.save(existingAsset);
     }
 
-    public Asset createAsset(Asset asset, MultipartFile invoiceScan) {
-        // TODO: Validate category, location, etc.
-        
-        // Generate asset ID based on category
-        if (asset.getCategoryId() != null) {
-            String generatedAssetId = assetIdGeneratorService.generateAssetId(asset.getCategoryId());
-            asset.setAssetId(generatedAssetId);
+    public Asset createAsset(Asset asset) {
+        // Normalize warranty field if DTO-style naming was used upstream
+        if (asset.getWarrantyExpiry() == null && asset.getWarrantyExpiry() == null) {
+            // no-op: Asset model has only warrantyExpiry; DTO handles aliasing
         }
         
-        if (invoiceScan != null && !invoiceScan.isEmpty()) {
-            try {
-                String url = minioService.uploadAssetInvoice(invoiceScan, asset.getVendorId());
-                asset.setInvoiceScanUrl(url);
-            } catch (Exception e) {
-                // Log the error but don't fail the asset creation
-                System.err.println("Failed to upload invoice scan: " + e.getMessage());
-                asset.setInvoiceScanUrl("upload_failed_" + System.currentTimeMillis());
+        // Respect incoming assetId when provided and unique per company; otherwise generate
+        String companyId = asset.getCompanyId();
+        String requestedId = asset.getAssetId();
+        if (requestedId != null && !requestedId.trim().isEmpty()) {
+            String trimmed = requestedId.trim();
+            if (companyId != null && assetRepository.existsByCompanyIdAndAssetId(companyId, trimmed)) {
+                throw new RuntimeException("Asset ID already exists for this company: " + trimmed);
+            }
+            // Always honor FE-provided assetId (including its 4-digit number)
+            asset.setAssetId(trimmed);
+            // If subcategory present, store lastAssetId under the subcategory
+            if (asset.getSubcategoryId() != null) {
+                var subOpt = assetSubCategoryRepository.findBySubCategoryId(asset.getSubcategoryId());
+                subOpt.ifPresent(sub -> {
+                    sub.setLastAssetId(trimmed);
+                    assetSubCategoryRepository.save(sub);
+                });
             }
         } else {
-            asset.setInvoiceScanUrl(null);
+            // FE must supply assetId; backend will not auto-generate
+            throw new RuntimeException("Asset ID is required in request");
         }
-        return assetRepository.save(asset);
+        
+        // No file upload on create; if FE pre-uploaded and provided URL, keep it as-is
+        Asset saved = assetRepository.save(asset);
+        try {
+            assetHistoryService.recordCreation(saved, saved.getCreatedBy());
+        } catch (Exception ignored) {}
+        return saved;
     }
 
     public Asset patchAsset(String id, Asset updatedAsset, MultipartFile invoiceScan) {
@@ -146,21 +286,33 @@ public class AssetService {
 
     public Asset updateAsset(String id, Asset updatedAsset, MultipartFile invoiceScan) {
         Asset existingAsset = getAssetById(id);
+        String actor = updatedAsset.getUpdatedBy();
+        String companyId = existingAsset.getCompanyId();
+        String assetBusinessId = existingAsset.getAssetId();
         
         // Update all fields
         existingAsset.setCategoryId(updatedAsset.getCategoryId());
         existingAsset.setSubcategoryId(updatedAsset.getSubcategoryId());
+        // Category/subcategory changes are structural; record them as updated
+        assetHistoryService.recordChange(companyId, assetBusinessId, "categoryId", null, updatedAsset.getCategoryId(), actor);
+        assetHistoryService.recordChange(companyId, assetBusinessId, "subcategoryId", null, updatedAsset.getSubcategoryId(), actor);
+        assetHistoryService.recordChange(companyId, assetBusinessId, "locationId", existingAsset.getLocationId(), updatedAsset.getLocationId(), actor);
         existingAsset.setLocationId(updatedAsset.getLocationId());
+        assetHistoryService.recordChange(companyId, assetBusinessId, "statusLabelId", existingAsset.getStatusLabelId(), updatedAsset.getStatusLabelId(), actor);
         existingAsset.setStatusLabelId(updatedAsset.getStatusLabelId());
+        assetHistoryService.recordChange(companyId, assetBusinessId, "assignedTo", existingAsset.getAssignedTo(), updatedAsset.getAssignedTo(), actor);
         existingAsset.setAssignedTo(updatedAsset.getAssignedTo());
         existingAsset.setPurchaseDate(updatedAsset.getPurchaseDate());
         existingAsset.setPurchaseCost(updatedAsset.getPurchaseCost());
         existingAsset.setVendorId(updatedAsset.getVendorId());
         existingAsset.setInvoiceNumber(updatedAsset.getInvoiceNumber());
         existingAsset.setWarrantyExpiry(updatedAsset.getWarrantyExpiry());
+        assetHistoryService.recordChange(companyId, assetBusinessId, "formData", null, "UPDATED", actor);
+        existingAsset.setFormData(updatedAsset.getFormData());
+        assetHistoryService.recordChange(companyId, assetBusinessId, "customFields", null, "UPDATED", actor);
         existingAsset.setCustomFields(updatedAsset.getCustomFields());
         existingAsset.setGstRate(updatedAsset.getGstRate());
-        existingAsset.setInputTaxCreditEligible(updatedAsset.getInputTaxCreditEligible());
+
         existingAsset.setAssignedToTeam(updatedAsset.getAssignedToTeam());
         existingAsset.setAssignmentDate(updatedAsset.getAssignmentDate());
         
@@ -190,8 +342,8 @@ public class AssetService {
         return assetRepository.findByCategoryId(categoryId);
     }
     
-    public Map<String, Object> getAssetWithCustomForms(String assetId) {
-        Asset asset = getAssetByAssetId(assetId);
+    public Map<String, Object> getAssetWithCustomForms(String companyId, String assetId) {
+        Asset asset = getAssetByAssetId(companyId, assetId);
         Map<String, Object> result = new HashMap<>();
         result.put("asset", asset);
         
@@ -203,14 +355,14 @@ public class AssetService {
         return result;
     }
     
-    public Asset updateAssetCustomFields(String assetId, Map<String, Object> customFields) {
-        Asset asset = getAssetByAssetId(assetId);
+    public Asset updateAssetCustomFields(String companyId, String assetId, Map<String, Object> customFields) {
+        Asset asset = getAssetByAssetId(companyId, assetId);
         asset.setCustomFields(customFields);
         return assetRepository.save(asset);
     }
     
-    public Map<String, Object> validateAsset(String assetId) {
-        Asset asset = getAssetByAssetId(assetId);
+    public Map<String, Object> validateAsset(String companyId, String assetId) {
+        Asset asset = getAssetByAssetId(companyId, assetId);
         Map<String, Object> validationResult = new HashMap<>();
         
         // Basic validation
@@ -249,7 +401,7 @@ public class AssetService {
     /**
      * Create asset with dynamic form support
      */
-    public Asset createAssetWithDynamicForm(AssetCreateRequestDTO requestDTO, MultipartFile invoiceScan) {
+    public Asset createAssetWithDynamicForm(AssetCreateRequestDTO requestDTO) {
         // Validate required fields
         if (requestDTO.getAssetId() == null || requestDTO.getAssetId().trim().isEmpty()) {
             throw new RuntimeException("Asset ID is required");
@@ -272,7 +424,9 @@ public class AssetService {
         asset.setLocationId(requestDTO.getLocationId());
         asset.setStatusLabelId(requestDTO.getStatusLabelId());
         asset.setAssignedTo(requestDTO.getAssignedTo());
-        asset.setAssignedToTeam(requestDTO.getAssignedToTeam());
+        asset.setAssignedToTeam(requestDTO.getAssignedDepartment());
+        asset.setAssignedDepartmentId(requestDTO.getAssignedDepartmentId());
+        asset.setAssignedEmployeeId(requestDTO.getAssignedEmployeeId());
         asset.setAssignmentDate(requestDTO.getAssignmentDate());
         
         // Set fixed data
@@ -281,7 +435,6 @@ public class AssetService {
         asset.setInvoiceNumber(requestDTO.getInvoiceNumber());
         asset.setWarrantyExpiry(requestDTO.getWarrantyExpiryDate());
         asset.setGstRate(requestDTO.getGstRate());
-        asset.setInputTaxCreditEligible(requestDTO.getInputTaxCreditEligible());
         asset.setVendorId(requestDTO.getVendorId());
         
         // Set dynamic form data - ensure it's properly set
@@ -294,21 +447,21 @@ public class AssetService {
             System.out.println("No form data provided in request");
         }
         
-        // Handle invoice scan upload with error handling
-        if (invoiceScan != null && !invoiceScan.isEmpty()) {
-            try {
-                String url = minioService.uploadAssetInvoice(invoiceScan, asset.getVendorId());
-                asset.setInvoiceScanUrl(url);
-            } catch (Exception e) {
-                // Log the error but don't fail the asset creation
-                System.err.println("Failed to upload invoice scan: " + e.getMessage());
-                asset.setInvoiceScanUrl("upload_failed_" + System.currentTimeMillis());
-            }
-        } else {
-            asset.setInvoiceScanUrl(null);
+        // No file upload on create; if FE pre-uploaded and provided URL, keep it as-is
+        
+        // Save the asset first
+        Asset savedAsset = assetRepository.save(asset);
+        
+        // Update subcategory's lastAssetId for future asset ID generation
+        if (savedAsset.getSubcategoryId() != null) {
+            var subOpt = assetSubCategoryRepository.findBySubCategoryId(savedAsset.getSubcategoryId());
+            subOpt.ifPresent(sub -> {
+                sub.setLastAssetId(savedAsset.getAssetId());
+                assetSubCategoryRepository.save(sub);
+            });
         }
         
-        return assetRepository.save(asset);
+        return savedAsset;
     }
     
     /**
@@ -326,7 +479,7 @@ public class AssetService {
         response.put("locationId", asset.getLocationId());
         response.put("statusLabelId", asset.getStatusLabelId());
         response.put("assignedTo", asset.getAssignedTo());
-        response.put("assignedToTeam", asset.getAssignedToTeam());
+        response.put("assignedDepartment", asset.getAssignedToTeam());
         response.put("assignmentDate", asset.getAssignmentDate());
         
         // Financial details
@@ -336,7 +489,6 @@ public class AssetService {
         financialDetails.put("invoiceNumber", asset.getInvoiceNumber());
         financialDetails.put("warrantyExpiry", asset.getWarrantyExpiry());
         financialDetails.put("gstRate", asset.getGstRate());
-        financialDetails.put("inputTaxCreditEligible", asset.getInputTaxCreditEligible());
         financialDetails.put("vendorId", asset.getVendorId());
         financialDetails.put("invoiceScanUrl", asset.getInvoiceScanUrl());
         
@@ -346,15 +498,7 @@ public class AssetService {
         response.put("formData", asset.getFormData());
         response.put("customFields", asset.getCustomFields());
         
-        // Fixed data as map for backward compatibility
-        Map<String, Object> fixedDataAsMap = new HashMap<>();
-        fixedDataAsMap.put("gstRate", asset.getGstRate());
-        fixedDataAsMap.put("purchaseDate", asset.getPurchaseDate());
-        fixedDataAsMap.put("purchaseCost", asset.getPurchaseCost());
-        fixedDataAsMap.put("invoiceNumber", asset.getInvoiceNumber());
-        fixedDataAsMap.put("invoiceScanUrl", asset.getInvoiceScanUrl());
-        fixedDataAsMap.put("warrantyExpiry", asset.getWarrantyExpiry());
-        response.put("fixedDataAsMap", fixedDataAsMap);
+        // Note: Removed fixedDataAsMap to avoid duplicating financial details in response
         
         // Metadata
         response.put("createdBy", asset.getCreatedBy());
@@ -366,8 +510,8 @@ public class AssetService {
     /**
      * Get asset with enhanced response including category and form data
      */
-    public AssetEnhancedResponseDTO getAssetEnhanced(String assetId) {
-        Asset asset = getAssetByAssetId(assetId);
+    public AssetEnhancedResponseDTO getAssetEnhanced(String companyId, String assetId) {
+        Asset asset = getAssetByAssetId(companyId, assetId);
         
         // Create enhanced response
         AssetEnhancedResponseDTO response = new AssetEnhancedResponseDTO();
@@ -378,7 +522,7 @@ public class AssetService {
         response.setLocationId(asset.getLocationId());
         response.setStatusLabelId(asset.getStatusLabelId());
         response.setAssignedTo(asset.getAssignedTo());
-        response.setAssignedToTeam(asset.getAssignedToTeam());
+        response.setAssignedDepartment(asset.getAssignedToTeam());
         response.setAssignmentDate(asset.getAssignmentDate());
         response.setCreatedBy(asset.getCreatedBy());
         response.setUpdatedBy(asset.getUpdatedBy());
@@ -413,7 +557,7 @@ public class AssetService {
         List<AssetEnhancedResponseDTO> enhancedAssets = new ArrayList<>();
         
         for (Asset asset : assets) {
-            enhancedAssets.add(getAssetEnhanced(asset.getAssetId()));
+            enhancedAssets.add(getAssetEnhanced(asset.getCompanyId(), asset.getAssetId()));
         }
         
         return enhancedAssets;
@@ -422,8 +566,8 @@ public class AssetService {
     /**
      * Update asset with dynamic form support
      */
-    public Asset updateAssetWithDynamicForm(String assetId, AssetCreateRequestDTO requestDTO, MultipartFile invoiceScan) {
-        Asset existingAsset = getAssetByAssetId(assetId);
+    public Asset updateAssetWithDynamicForm(String companyId, String assetId, AssetCreateRequestDTO requestDTO, MultipartFile invoiceScan) {
+        Asset existingAsset = getAssetByAssetId(companyId, assetId);
         
         // Update basic fields
         if (requestDTO.getCategoryId() != null) {
@@ -441,8 +585,14 @@ public class AssetService {
         if (requestDTO.getAssignedTo() != null) {
             existingAsset.setAssignedTo(requestDTO.getAssignedTo());
         }
-        if (requestDTO.getAssignedToTeam() != null) {
-            existingAsset.setAssignedToTeam(requestDTO.getAssignedToTeam());
+        if (requestDTO.getAssignedDepartment() != null) {
+            existingAsset.setAssignedToTeam(requestDTO.getAssignedDepartment());
+        }
+        if (requestDTO.getAssignedDepartmentId() != null) {
+            existingAsset.setAssignedDepartmentId(requestDTO.getAssignedDepartmentId());
+        }
+        if (requestDTO.getAssignedEmployeeId() != null) {
+            existingAsset.setAssignedEmployeeId(requestDTO.getAssignedEmployeeId());
         }
         if (requestDTO.getAssignmentDate() != null) {
             existingAsset.setAssignmentDate(requestDTO.getAssignmentDate());
@@ -464,9 +614,7 @@ public class AssetService {
         if (requestDTO.getGstRate() != null) {
             existingAsset.setGstRate(requestDTO.getGstRate());
         }
-        if (requestDTO.getInputTaxCreditEligible() != null) {
-            existingAsset.setInputTaxCreditEligible(requestDTO.getInputTaxCreditEligible());
-        }
+
         if (requestDTO.getVendorId() != null) {
             existingAsset.setVendorId(requestDTO.getVendorId());
         }
@@ -496,8 +644,8 @@ public class AssetService {
     /**
      * Soft delete asset (mark as inactive instead of hard delete)
      */
-    public void softDeleteAsset(String assetId) {
-        Asset asset = getAssetByAssetId(assetId);
+    public void softDeleteAsset(String companyId, String assetId) {
+        Asset asset = getAssetByAssetId(companyId, assetId);
         // TODO: Add a status field to Asset model for soft delete
         // For now, we'll use hard delete
         assetRepository.delete(asset);

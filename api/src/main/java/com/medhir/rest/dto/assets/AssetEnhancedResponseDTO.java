@@ -31,7 +31,7 @@ public class AssetEnhancedResponseDTO {
     private String statusLabelId;
     private String statusLabelName;
     private String assignedTo;
-    private String assignedToTeam;
+    private String assignedDepartment;
     private String assignmentDate;
     
     // Fixed financial and purchase data (human-readable labels)
@@ -116,7 +116,7 @@ public class AssetEnhancedResponseDTO {
         completeData.put("statusLabelId", statusLabelId);
         completeData.put("statusLabelName", statusLabelName);
         completeData.put("assignedTo", assignedTo);
-        completeData.put("assignedToTeam", assignedToTeam);
+        completeData.put("assignedDepartment", assignedDepartment);
         completeData.put("assignmentDate", assignmentDate);
         
         // Fixed and form data

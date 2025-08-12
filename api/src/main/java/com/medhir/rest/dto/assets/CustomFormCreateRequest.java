@@ -21,6 +21,10 @@ public class CustomFormCreateRequest {
     
     @JsonProperty("assignedCategoryId")
     private String assignedCategoryId;
+
+    // New: assigned sub-category id from frontend
+    @JsonProperty("assignedSubCategoryId")
+    private String assignedSubCategoryId;
     
     // Support both formats
     @JsonProperty("enabled")
@@ -72,6 +76,10 @@ public class CustomFormCreateRequest {
             dto.setActive(this.enabled);
         } else {
             dto.setActive(true); // Default to active
+        }
+        // Map assigned sub-category if provided
+        if (this.assignedSubCategoryId != null) {
+            dto.setAssignedSubCategoryId(this.assignedSubCategoryId);
         }
         
         // Convert fields

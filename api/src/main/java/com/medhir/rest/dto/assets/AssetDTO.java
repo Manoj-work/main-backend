@@ -1,6 +1,7 @@
 package com.medhir.rest.dto.assets;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -51,6 +52,7 @@ public class AssetDTO {
     private String invoiceNumber;
     
     @Pattern(regexp = "^\\d{4}-\\d{2}-\\d{2}$", message = "Warranty expiry must be in YYYY-MM-DD format")
+    @JsonAlias({"warrantyExpiryDate"})
     private String warrantyExpiry;
     
     private String invoiceScanUrl;
@@ -62,10 +64,14 @@ public class AssetDTO {
     @Max(value = 100, message = "GST rate cannot exceed 100%")
     private Double gstRate;
     
-    private Boolean inputTaxCreditEligible;
-    
-    @Size(max = 100, message = "Assigned to team must not exceed 100 characters")
-    private String assignedToTeam;
+    @Size(max = 100, message = "Assigned department must not exceed 100 characters")
+    @JsonAlias({"assignedToTeam"})
+    private String assignedDepartment;
+
+    // IDs for assignment references
+    private String assignedDepartmentId;
+    private String assignedEmployeeId;
+    private String assignedDepartmentName;
     
     @Pattern(regexp = "^\\d{4}-\\d{2}-\\d{2}$", message = "Assignment date must be in YYYY-MM-DD format")
     private String assignmentDate;
@@ -80,6 +86,8 @@ public class AssetDTO {
     private Map<String, Object> formData;
     
     // Custom form data
+    @JsonFormat(with = JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY)
+    @JsonAlias({"customFormData", "customFormDataObject"})
     private List<CustomFormDataDTO> customFormData;
     
     // Validation metadata

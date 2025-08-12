@@ -7,7 +7,9 @@ import com.medhir.rest.dto.assets.AssetDTO;
 import com.medhir.rest.dto.assets.AssetResponseDTO;
 import com.medhir.rest.dto.assets.AssetCreateRequestDTO;
 import com.medhir.rest.dto.assets.AssetEnhancedResponseDTO;
+import com.medhir.rest.dto.assets.AssetSubCategoryGetDTO;
 import com.medhir.rest.service.assets.AssetService;
+import com.medhir.rest.service.assets.AssetHistoryService;
 import com.medhir.rest.service.assets.AssetSettingService;
 import com.medhir.rest.mapper.assets.AssetMapper;
 import com.medhir.rest.utils.MinioService;
@@ -16,6 +18,9 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.http.HttpStatus;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
@@ -34,6 +39,9 @@ public class AssetController {
 
     @Autowired
     private MinioService minioService;
+
+    @Autowired
+    private AssetHistoryService assetHistoryService;
 
     /**
      * Get all assets
@@ -74,7 +82,8 @@ public class AssetController {
      */
     @GetMapping("/asset/{assetId}")
     public ResponseEntity<Asset> getAssetByAssetId(@PathVariable String assetId) {
-        Asset asset = assetService.getAssetByAssetId(assetId);
+        String companyId = extractCompanyIdFromJWT();
+        Asset asset = assetService.getAssetByAssetId(companyId, assetId);
         return ResponseEntity.ok(asset);
     }
     
@@ -85,7 +94,8 @@ public class AssetController {
      */
     @GetMapping("/asset/{assetId}/detailed")
     public ResponseEntity<AssetResponseDTO> getAssetByAssetIdDetailed(@PathVariable String assetId) {
-        Asset asset = assetService.getAssetByAssetId(assetId);
+        String companyId = extractCompanyIdFromJWT();
+        Asset asset = assetService.getAssetByAssetId(companyId, assetId);
         AssetResponseDTO detailedAsset = assetMapper.toResponseDTO(asset, null, null, null, null, null);
         return ResponseEntity.ok(detailedAsset);
     }
@@ -100,7 +110,8 @@ public class AssetController {
     public ResponseEntity<Map<String, Object>> patchAssetByAssetId(
             @PathVariable String assetId,
             @RequestBody Asset asset) {
-        Asset updated = assetService.patchAssetByAssetId(assetId, asset, null);
+        String companyId = extractCompanyIdFromJWT();
+        Asset updated = assetService.patchAssetByAssetId(companyId, assetId, asset, null);
         return ResponseEntity.ok(Map.of(
                 "message", "Asset updated successfully",
                 "assetId", updated.getAssetId(),
@@ -114,16 +125,149 @@ public class AssetController {
      * @param invoiceScan Multipart file for invoice scan
      * @return ResponseEntity with message and assetId
      */
-    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> createAsset(
-            @RequestPart("asset") String assetJson,
-            @RequestPart(value = "invoiceScan", required = false) MultipartFile invoiceScan) throws JsonProcessingException {
+            @RequestBody String assetJson) throws JsonProcessingException {
         ObjectMapper mapper = new ObjectMapper();
-        Asset asset = mapper.readValue(assetJson, Asset.class);
-        Asset saved = assetService.createAsset(asset, invoiceScan);
-        return ResponseEntity.ok(Map.of(
+        AssetDTO assetDTO = mapper.readValue(assetJson, AssetDTO.class);
+        String companyId = extractCompanyIdFromJWT();
+        // Validate category exists if provided
+        if (assetDTO.getCategoryId() != null) {
+            assetSettingService.getCategoryByCategoryId(assetDTO.getCategoryId());
+        }
+
+        Asset asset = assetMapper.toModel(assetDTO);
+        // Force company scoping from JWT
+        asset.setCompanyId(companyId);
+        Asset saved = assetService.createAsset(asset);
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
                 "message", "Asset created successfully",
-                "assetId", saved.getAssetId()
+                "assetId", saved.getAssetId(),
+                "asset", assetMapper.toResponseDTO(saved, null, null, null, null, null)
+        ));
+    }
+
+    /**
+     * Backward-compatible: accept multipart with only the 'asset' JSON part (no file upload).
+     */
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Map<String, Object>> createAssetMultipart(
+            @RequestPart("asset") String assetJson) throws JsonProcessingException {
+        ObjectMapper mapper = new ObjectMapper();
+        AssetDTO assetDTO = mapper.readValue(assetJson, AssetDTO.class);
+        String companyId = extractCompanyIdFromJWT();
+        if (assetDTO.getCategoryId() != null) {
+            assetSettingService.getCategoryByCategoryId(assetDTO.getCategoryId());
+        }
+
+        Asset asset = assetMapper.toModel(assetDTO);
+        asset.setCompanyId(companyId);
+        Asset saved = assetService.createAsset(asset);
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
+                "message", "Asset created successfully",
+                "assetId", saved.getAssetId(),
+                "asset", assetMapper.toResponseDTO(saved, null, null, null, null, null)
+        ));
+    }
+
+
+    /**
+     * Auto-generate next asset ID with detailed information for frontend display
+     * This endpoint provides comprehensive details about the next asset ID generation
+     */
+    @GetMapping("/auto-generate-next-id")
+    public ResponseEntity<Map<String, Object>> autoGenerateNextAssetId(
+            @RequestParam String subcategoryId) {
+        try {
+            String companyId = extractCompanyIdFromJWT();
+            
+            // Get detailed information about next asset ID
+            Map<String, String> result = assetService.suggestLastAndNextAssetId(companyId, null, subcategoryId);
+            
+            // Get subcategory details for better context
+            AssetSubCategoryGetDTO sub = assetSettingService.getSubCategoryBySubCategoryId(subcategoryId);
+            String subcategoryName = sub != null ? sub.getName() : "Unknown";
+            String prefix = sub != null ? sub.getPrefix() : "";
+            
+            // Build comprehensive response
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("nextAssetId", result.get("nextAssetId"));
+            response.put("lastAssetId", result.get("lastAssetId"));
+            response.put("prefix", result.get("prefix"));
+            response.put("subcategoryId", subcategoryId);
+            response.put("subcategoryName", subcategoryName);
+            response.put("companyId", companyId);
+            
+            // Add generation logic explanation for frontend display
+            if (result.get("lastAssetId") != null) {
+                response.put("logic", "Incremented from last asset: " + result.get("lastAssetId") + " → " + result.get("nextAssetId"));
+            } else {
+                response.put("logic", "Using initial suffix from subcategory configuration");
+            }
+            
+            return ResponseEntity.ok(response);
+            
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of(
+                "success", false,
+                "error", e.getMessage()
+            ));
+        }
+    }
+
+    /**
+     * Get next asset ID when user selects subcategory (frontend-friendly)
+     * This endpoint is designed to be called when user selects a subcategory in the UI
+     */
+    @GetMapping("/next-id/on-subcategory-select")
+    public ResponseEntity<Map<String, Object>> getNextIdOnSubcategorySelect(
+            @RequestParam String subcategoryId) {
+        try {
+            String companyId = extractCompanyIdFromJWT();
+            
+            // Get the next asset ID
+            String nextAssetId = assetService.suggestNextAssetIdForSubcategory(companyId, subcategoryId);
+            
+            // Get subcategory details
+            AssetSubCategoryGetDTO sub = assetSettingService.getSubCategoryBySubCategoryId(subcategoryId);
+            String subcategoryName = sub != null ? sub.getName() : "Unknown";
+            String prefix = sub != null ? sub.getPrefix() : "";
+            
+            // Simple response for frontend display
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("nextAssetId", nextAssetId);
+            response.put("subcategoryName", subcategoryName);
+            response.put("prefix", prefix);
+            response.put("message", "Next asset ID generated successfully");
+            
+            return ResponseEntity.ok(response);
+            
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of(
+                "success", false,
+                "error", e.getMessage()
+            ));
+        }
+    }
+
+    /**
+     * Upload a document for the create-new-asset modal.
+     * Returns the uploaded file URL so FE can attach it in the subsequent create call.
+     */
+    @PostMapping(value = {"/upload-document", "/upload-doc"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Map<String, Object>> uploadAssetDocument(
+            @RequestPart("file") MultipartFile file,
+            @RequestParam(value = "ownerId", required = false) String ownerId
+    ) {
+        String companyId = extractCompanyIdFromJWT();
+        // Prefer explicit ownerId if provided, else scope by company
+        String groupingKey = (ownerId != null && !ownerId.trim().isEmpty()) ? ownerId.trim() : companyId;
+        String url = minioService.uploadAssetDocument(file, groupingKey);
+        return ResponseEntity.ok(Map.of(
+                "success", true,
+                "url", url
         ));
     }
     
@@ -133,19 +277,47 @@ public class AssetController {
      * @param invoiceScan Multipart file for invoice scan
      * @return ResponseEntity with message and assetId
      */
-    @PostMapping(value = "/create", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(value = "/create", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> createAssetWithDTO(
-            @RequestPart("asset") AssetDTO assetDTO,
-            @RequestPart(value = "invoiceScan", required = false) MultipartFile invoiceScan) {
+            @RequestBody AssetDTO assetDTO) {
         try {
+            String companyId = extractCompanyIdFromJWT();
             // Validate category exists
             if (assetDTO.getCategoryId() != null) {
                 assetSettingService.getCategoryByCategoryId(assetDTO.getCategoryId());
             }
             
             Asset asset = assetMapper.toModel(assetDTO);
-            Asset saved = assetService.createAsset(asset, invoiceScan);
+            // Force company scoping from JWT
+            asset.setCompanyId(companyId);
+            Asset saved = assetService.createAsset(asset);
             
+            return ResponseEntity.ok(Map.of(
+                    "message", "Asset created successfully",
+                    "assetId", saved.getAssetId(),
+                    "asset", assetMapper.toResponseDTO(saved, null, null, null, null, null)
+            ));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    /**
+     * Backward-compatible: accept multipart with only the 'asset' DTO part (no file upload).
+     */
+    @PostMapping(value = "/create", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Map<String, Object>> createAssetWithDTOMultipart(
+            @RequestPart("asset") AssetDTO assetDTO) {
+        try {
+            String companyId = extractCompanyIdFromJWT();
+            if (assetDTO.getCategoryId() != null) {
+                assetSettingService.getCategoryByCategoryId(assetDTO.getCategoryId());
+            }
+
+            Asset asset = assetMapper.toModel(assetDTO);
+            asset.setCompanyId(companyId);
+            Asset saved = assetService.createAsset(asset);
+
             return ResponseEntity.ok(Map.of(
                     "message", "Asset created successfully",
                     "assetId", saved.getAssetId(),
@@ -237,16 +409,45 @@ public class AssetController {
      * @param invoiceScan Optional invoice scan file
      * @return ResponseEntity with created asset details
      */
-    @PostMapping(value = "/create-enhanced", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(value = "/create-enhanced", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> createAssetEnhanced(
-            @RequestPart("asset") AssetCreateRequestDTO requestDTO,
-            @RequestPart(value = "invoiceScan", required = false) MultipartFile invoiceScan) {
+            @RequestBody AssetCreateRequestDTO requestDTO) {
         try {
-            Asset createdAsset = assetService.createAssetWithDynamicForm(requestDTO, invoiceScan);
+            String companyId = extractCompanyIdFromJWT();
+            // Enforce companyId from JWT on request DTO
+            requestDTO.setCompanyId(companyId);
+            Asset createdAsset = assetService.createAssetWithDynamicForm(requestDTO);
             
             // Get enhanced response with financial details
             Map<String, Object> enhancedResponse = assetService.getEnhancedAssetResponse(createdAsset);
             
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "message", "Asset created successfully",
+                    "assetId", createdAsset.getAssetId(),
+                    "asset", enhancedResponse
+            ));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "success", false,
+                    "error", e.getMessage()
+            ));
+        }
+    }
+
+    /**
+     * Backward-compatible: accept multipart with only the 'asset' request part (no file upload).
+     */
+    @PostMapping(value = "/create-enhanced", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Map<String, Object>> createAssetEnhancedMultipart(
+            @RequestPart("asset") AssetCreateRequestDTO requestDTO) {
+        try {
+            String companyId = extractCompanyIdFromJWT();
+            requestDTO.setCompanyId(companyId);
+            Asset createdAsset = assetService.createAssetWithDynamicForm(requestDTO);
+
+            Map<String, Object> enhancedResponse = assetService.getEnhancedAssetResponse(createdAsset);
+
             return ResponseEntity.ok(Map.of(
                     "success", true,
                     "message", "Asset created successfully",
@@ -269,11 +470,21 @@ public class AssetController {
     @GetMapping("/{assetId}/enhanced")
     public ResponseEntity<AssetEnhancedResponseDTO> getAssetEnhanced(@PathVariable String assetId) {
         try {
-            AssetEnhancedResponseDTO enhancedAsset = assetService.getAssetEnhanced(assetId);
+            String companyId = extractCompanyIdFromJWT();
+            AssetEnhancedResponseDTO enhancedAsset = assetService.getAssetEnhanced(companyId, assetId);
             return ResponseEntity.ok(enhancedAsset);
         } catch (RuntimeException e) {
             return ResponseEntity.notFound().build();
         }
+    }
+
+    /**
+     * Get asset history timeline events
+     */
+    @GetMapping("/{assetId}/history")
+    public ResponseEntity<List<com.medhir.rest.model.assets.AssetHistoryEvent>> getAssetHistory(@PathVariable String assetId) {
+        String companyId = extractCompanyIdFromJWT();
+        return ResponseEntity.ok(assetHistoryService.getHistory(companyId, assetId));
     }
     
     /**
@@ -299,7 +510,8 @@ public class AssetController {
             @RequestPart("asset") AssetCreateRequestDTO requestDTO,
             @RequestPart(value = "invoiceScan", required = false) MultipartFile invoiceScan) {
         try {
-            Asset updatedAsset = assetService.updateAssetWithDynamicForm(assetId, requestDTO, invoiceScan);
+            String companyId = extractCompanyIdFromJWT();
+            Asset updatedAsset = assetService.updateAssetWithDynamicForm(companyId, assetId, requestDTO, invoiceScan);
             
             // Get enhanced response with financial details
             Map<String, Object> enhancedResponse = assetService.getEnhancedAssetResponse(updatedAsset);
@@ -326,7 +538,8 @@ public class AssetController {
     @DeleteMapping("/{assetId}/soft")
     public ResponseEntity<Map<String, String>> softDeleteAsset(@PathVariable String assetId) {
         try {
-            assetService.softDeleteAsset(assetId);
+            String companyId = extractCompanyIdFromJWT();
+            assetService.softDeleteAsset(companyId, assetId);
             return ResponseEntity.ok(Map.of("message", "Asset deleted successfully"));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
@@ -345,7 +558,7 @@ public class AssetController {
             List<AssetEnhancedResponseDTO> enhancedAssets = new java.util.ArrayList<>();
             
             for (Asset asset : assets) {
-                enhancedAssets.add(assetService.getAssetEnhanced(asset.getAssetId()));
+                enhancedAssets.add(assetService.getAssetEnhanced(asset.getCompanyId(), asset.getAssetId()));
             }
             
             return ResponseEntity.ok(enhancedAssets);
@@ -418,7 +631,8 @@ public class AssetController {
      */
     @GetMapping("/{assetId}/with-custom-forms")
     public ResponseEntity<Map<String, Object>> getAssetWithCustomForms(@PathVariable String assetId) {
-        Map<String, Object> assetWithForms = assetService.getAssetWithCustomForms(assetId);
+        String companyId = extractCompanyIdFromJWT();
+        Map<String, Object> assetWithForms = assetService.getAssetWithCustomForms(companyId, assetId);
         return ResponseEntity.ok(assetWithForms);
     }
     
@@ -432,7 +646,8 @@ public class AssetController {
     public ResponseEntity<Map<String, Object>> updateAssetCustomFields(
             @PathVariable String assetId,
             @RequestBody Map<String, Object> customFields) {
-        Asset updated = assetService.updateAssetCustomFields(assetId, customFields);
+        String companyId = extractCompanyIdFromJWT();
+        Asset updated = assetService.updateAssetCustomFields(companyId, assetId, customFields);
         return ResponseEntity.ok(Map.of(
                 "message", "Asset custom fields updated successfully",
                 "assetId", updated.getAssetId(),
@@ -447,7 +662,24 @@ public class AssetController {
      */
     @GetMapping("/{assetId}/validate")
     public ResponseEntity<Map<String, Object>> validateAsset(@PathVariable String assetId) {
-        Map<String, Object> validationResult = assetService.validateAsset(assetId);
+        String companyId = extractCompanyIdFromJWT();
+        Map<String, Object> validationResult = assetService.validateAsset(companyId, assetId);
         return ResponseEntity.ok(validationResult);
+    }
+
+    private String extractCompanyIdFromJWT() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null) {
+            throw new RuntimeException("Authentication not found - user may not be logged in");
+        }
+        Object details = authentication.getDetails();
+        if (!(details instanceof Map)) {
+            throw new RuntimeException("Invalid authentication details format");
+        }
+        String companyId = (String) ((Map<?, ?>) details).get("companyId");
+        if (companyId == null || companyId.trim().isEmpty()) {
+            throw new RuntimeException("Company ID not found in authentication details");
+        }
+        return companyId;
     }
 } 

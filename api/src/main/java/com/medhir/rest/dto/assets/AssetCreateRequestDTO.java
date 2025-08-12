@@ -45,7 +45,11 @@ public class AssetCreateRequestDTO {
     
     private String statusLabelId;
     private String assignedTo;
-    private String assignedToTeam;
+    @JsonAlias({"assignedToTeam"})
+    private String assignedDepartment;
+    private String assignedDepartmentId;
+    private String assignedEmployeeId;
+    private String assignedDepartmentName;
     
     @Pattern(regexp = "^\\d{4}-\\d{2}-\\d{2}$", message = "Assignment date must be in YYYY-MM-DD format")
     private String assignmentDate;
@@ -70,8 +74,6 @@ public class AssetCreateRequestDTO {
     @Min(value = 0, message = "GST rate must be non-negative")
     @Max(value = 100, message = "GST rate cannot exceed 100%")
     private Double gstRate;
-    
-    private Boolean inputTaxCreditEligible;
     
     // Dynamic form data - this will be populated based on the category's custom form
     @JsonAlias({"formData", "customFormData"})

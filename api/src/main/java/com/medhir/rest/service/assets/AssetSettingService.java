@@ -649,10 +649,26 @@ public class AssetSettingService {
             subCategory.setCreatedBy(userId);
             subCategory.setUpdatedBy(userId);
             
-            // Generate sub-category code
+            // Set prefix (arbitrary), code is legacy and ignored by FE now
+            if (subCategoryDTO.getPrefix() != null) {
+                subCategory.setPrefix(subCategoryDTO.getPrefix());
+            }
             if (subCategoryDTO.getName() != null) {
                 subCategory.setSubCategoryCode(generateSubCategoryCode(subCategoryDTO.getName()));
             }
+            if (subCategoryDTO.getNextSequence() != null) {
+                int ns = Math.max(1, Math.min(9999, subCategoryDTO.getNextSequence()));
+                subCategory.setNextSequence(ns);
+            } else {
+                // default when not provided
+                subCategory.setNextSequence(1);
+            }
+
+            // Initialize lastAssetId to current prefix + hyphen + zero-padded nextSequence
+            String prefix = subCategory.getPrefix() != null ? subCategory.getPrefix() : "";
+            int seq = subCategory.getNextSequence() != null ? subCategory.getNextSequence() : 1;
+            String padded = String.format("%04d", seq);
+            subCategory.setLastAssetId(prefix.isEmpty() ? padded : prefix + "-" + padded);
             
             AssetSubCategory saved = assetSubCategoryRepository.save(subCategory);
             System.out.println("Subcategory created successfully with ID: " + saved.getSubCategoryId());
@@ -715,6 +731,9 @@ public class AssetSettingService {
         dto.setCategoryId(subCategory.getCategoryId());
         dto.setName(subCategory.getName());
         dto.setSubCategoryCode(subCategory.getSubCategoryCode());
+        dto.setPrefix(subCategory.getPrefix());
+        dto.setNextSequence(subCategory.getNextSequence());
+        dto.setLastAssetId(subCategory.getLastAssetId()); // serialized as assetId via @JsonProperty
         dto.setIsActive(subCategory.getIsActive());
         dto.setCreatedBy(subCategory.getCreatedBy());
         dto.setUpdatedBy(subCategory.getUpdatedBy());

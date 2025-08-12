@@ -60,6 +60,10 @@ public class CustomForm {
     
     @Field("assignedCategoryId")
     private String assignedCategoryId;
+
+    // New: assigned sub-category under the category (for asset-specific forms)
+    @Field("assignedSubCategoryId")
+    private String assignedSubCategoryId;
     
     // Field for storing form fields (for compatibility with mapper)
     @Field("fields")

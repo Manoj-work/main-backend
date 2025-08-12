@@ -338,12 +338,13 @@ public class AssetSettingController {
     }
 
     @PatchMapping("/sub-categories/{subCategoryId}")
-    public ResponseEntity<Map<String, String>> updateSubCategory(
+    public ResponseEntity<AssetSubCategoryGetDTO> updateSubCategory(
             @PathVariable String subCategoryId,
             @RequestBody AssetSubCategoryDTO subCategoryDTO) {
         String userId = extractUserIdFromJWT();
         assetSettingService.updateSubCategoryBySubCategoryId(subCategoryId, subCategoryDTO, userId);
-        return ResponseEntity.ok(Map.of("message", "Sub-category updated successfully"));
+        AssetSubCategoryGetDTO updated = assetSettingService.getSubCategoryBySubCategoryId(subCategoryId);
+        return ResponseEntity.ok(updated);
     }
 
     @DeleteMapping("/sub-categories/{subCategoryId}")

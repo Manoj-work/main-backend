@@ -27,8 +27,10 @@ public class AssetResponseDTO {
     private String invoiceScanUrl;
     private Map<String, Object> customFields;
     private Double gstRate;
-    private Boolean inputTaxCreditEligible;
-    private String assignedToTeam;
+    private String assignedDepartment;
+    private String assignedDepartmentId;
+    private String assignedEmployeeId;
+    private String assignedDepartmentName;
     private String assignmentDate;
     
     // Category information

@@ -26,6 +26,7 @@ public class CustomFormMapper {
         entity.setName(dto.getName());
         entity.setCompanyId(dto.getCompanyId());
         entity.setAssignedCategoryId(dto.getAssignedCategoryId());
+        entity.setAssignedSubCategoryId(dto.getAssignedSubCategoryId());
         entity.setCreatedBy(dto.getCreatedBy());
         entity.setUpdatedBy(dto.getUpdatedBy());
         entity.setCreatedAt(dto.getCreatedAt());
@@ -52,6 +53,7 @@ public class CustomFormMapper {
         dto.setName(entity.getName());
         dto.setCompanyId(entity.getCompanyId());
         dto.setAssignedCategoryId(entity.getAssignedCategoryId());
+        dto.setAssignedSubCategoryId(entity.getAssignedSubCategoryId());
         dto.setCreatedBy(entity.getCreatedBy());
         dto.setUpdatedBy(entity.getUpdatedBy());
         dto.setCreatedAt(entity.getCreatedAt());
@@ -75,6 +77,7 @@ public class CustomFormMapper {
         entity.setName(dto.getName());
         entity.setCompanyId(dto.getCompanyId());
         entity.setAssignedCategoryId(dto.getAssignedCategoryId());
+        entity.setAssignedSubCategoryId(dto.getAssignedSubCategoryId());
         entity.setUpdatedBy(dto.getUpdatedBy());
         entity.setUpdatedAt(dto.getUpdatedAt());
         entity.setActive(dto.isActive());

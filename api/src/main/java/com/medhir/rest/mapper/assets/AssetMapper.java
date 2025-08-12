@@ -38,8 +38,10 @@ public class AssetMapper {
         dto.setInvoiceScanUrl(asset.getInvoiceScanUrl());
         dto.setCustomFields(asset.getCustomFields());
         dto.setGstRate(asset.getGstRate());
-        dto.setInputTaxCreditEligible(asset.getInputTaxCreditEligible());
-        dto.setAssignedToTeam(asset.getAssignedToTeam());
+        dto.setAssignedDepartment(asset.getAssignedToTeam());
+        dto.setAssignedDepartmentId(asset.getAssignedDepartmentId());
+        dto.setAssignedEmployeeId(asset.getAssignedEmployeeId());
+        dto.setAssignedDepartmentName(asset.getAssignedDepartmentName());
         dto.setAssignmentDate(asset.getAssignmentDate());
         dto.setFormData(asset.getFormData());
         
@@ -67,8 +69,10 @@ public class AssetMapper {
         asset.setInvoiceScanUrl(dto.getInvoiceScanUrl());
         asset.setCustomFields(dto.getCustomFields());
         asset.setGstRate(dto.getGstRate());
-        asset.setInputTaxCreditEligible(dto.getInputTaxCreditEligible());
-        asset.setAssignedToTeam(dto.getAssignedToTeam());
+        asset.setAssignedToTeam(dto.getAssignedDepartment());
+        asset.setAssignedDepartmentId(dto.getAssignedDepartmentId());
+        asset.setAssignedEmployeeId(dto.getAssignedEmployeeId());
+        asset.setAssignedDepartmentName(dto.getAssignedDepartmentName());
         asset.setAssignmentDate(dto.getAssignmentDate());
         asset.setFormData(dto.getFormData());
         
@@ -101,8 +105,10 @@ public class AssetMapper {
         response.setInvoiceScanUrl(asset.getInvoiceScanUrl());
         response.setCustomFields(asset.getCustomFields());
         response.setGstRate(asset.getGstRate());
-        response.setInputTaxCreditEligible(asset.getInputTaxCreditEligible());
-        response.setAssignedToTeam(asset.getAssignedToTeam());
+        response.setAssignedDepartment(asset.getAssignedToTeam());
+        response.setAssignedDepartmentId(asset.getAssignedDepartmentId());
+        response.setAssignedEmployeeId(asset.getAssignedEmployeeId());
+        response.setAssignedDepartmentName(asset.getAssignedDepartmentName());
         response.setAssignmentDate(asset.getAssignmentDate());
         response.setFormData(asset.getFormData());
         

@@ -280,6 +280,12 @@ public class CustomFormService {
         form.setCategoryId(categoryId);
         return customFormRepository.save(form);
     }
+
+    public CustomForm assignFormToSubCategory(String formId, String subCategoryId) {
+        CustomForm form = getCustomFormById(formId);
+        form.setAssignedSubCategoryId(subCategoryId);
+        return customFormRepository.save(form);
+    }
     
     // Enhanced Category Assignment Methods
     public void unassignFormFromCategory(String formId) {

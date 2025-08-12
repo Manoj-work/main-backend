@@ -91,6 +91,17 @@ public class Category {
         @Field("subCategoryCode")
         private String subCategoryCode; // Auto-generated from name (first 3 letters uppercase)
         
+        // Arbitrary prefix for asset ID generation (e.g., "ANYTHING_GOES/ITE-LAP V2")
+        @Field("prefix")
+        private String prefix;
+
+        // Stores the last Asset ID created for this sub-category (prefix-XXXX)
+        @Field("lastAssetId")
+        private String lastAssetId;
+
+        @Field("nextSequence")
+        private Integer nextSequence = 1;
+
         @Field("description")
         private String description;
         
@@ -118,6 +129,7 @@ public class Category {
             this.createdAt = LocalDateTime.now();
             this.updatedAt = LocalDateTime.now();
             this.subCategoryCode = generateSubCategoryCode(name);
+            this.nextSequence = 1;
         }
         
         private String generateSubCategoryCode(String name) {

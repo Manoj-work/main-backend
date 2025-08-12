@@ -185,14 +185,15 @@ public class AssetIdGeneratorService {
         if (category != null) {
             defaultFormat.setCompanyId(category.getCompanyId());
             defaultFormat.setCategoryCode(category.getCategoryCode());
-            defaultFormat.setFormatPattern("{CATEGORY_CODE}-{NUMBER}");
+            // New default: include sub-category code with 4-digit number
+            defaultFormat.setFormatPattern("{CATEGORY_CODE}-{SUB_CATEGORY_CODE}-{NUMBER}");
         } else {
             defaultFormat.setCategoryCode("ASSET");
-            defaultFormat.setFormatPattern("ASSET-{NUMBER}");
+            defaultFormat.setFormatPattern("ASSET-XXX-{NUMBER}");
         }
         
         defaultFormat.setStartNumber(1);
-        defaultFormat.setNumberPadding(3);
+        defaultFormat.setNumberPadding(4);
         defaultFormat.setSeparator("-");
         defaultFormat.setIsActive(true);
         
@@ -227,6 +228,20 @@ public class AssetIdGeneratorService {
         AssetIdCounter counter = getOrCreateCounter(categoryId, subCategoryId, format.getStartNumber());
         
         return buildAssetIdFromPattern(format, categoryId, subCategoryId, counter.getCurrentNumber());
+    }
+
+    /**
+     * Align the underlying counter to be at least lastSuffix + 1, so that future previews show next value.
+     */
+    public void alignCounterToSuffix(String categoryId, String subCategoryId, int lastSuffix) {
+        Optional<IDFormatting> formatOptional = idFormattingRepository.findByCategoryId(categoryId);
+        int start = formatOptional.map(IDFormatting::getStartNumber).orElse(1);
+        AssetIdCounter counter = getOrCreateCounter(categoryId, subCategoryId, start);
+        int desiredNext = lastSuffix + 1;
+        if (counter.getCurrentNumber() < desiredNext) {
+            counter.setCurrentNumber(desiredNext);
+            assetIdCounterRepository.save(counter);
+        }
     }
     
     /**

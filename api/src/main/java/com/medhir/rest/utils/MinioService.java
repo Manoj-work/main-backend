@@ -3,6 +3,7 @@ package com.medhir.rest.utils;
 import com.medhir.rest.dto.AllowedFileExtension;
 import com.medhir.rest.exception.BadRequestException;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.http.*;
@@ -46,8 +47,21 @@ public class MinioService {
 
     RestTemplate restTemplate = new RestTemplate();
 
+    @Autowired
+    private SnowflakeIdGenerator snowflakeIdGenerator;
+
     public String generateUUID() {
-        return restTemplate.getForObject(minioserviceUrl + "/minio/generate-uuid", String.class);
+        try {
+            return restTemplate.getForObject(minioserviceUrl + "/minio/generate-uuid", String.class);
+        } catch (Exception ex) {
+            // Fallback to local Snowflake ID to avoid blocking uploads if MinIO UUID endpoint is unavailable
+            try {
+                return String.valueOf(snowflakeIdGenerator.nextId());
+            } catch (Exception ignored) {
+                // Final fallback
+                return java.util.UUID.randomUUID().toString();
+            }
+        }
     }
     public String uploadFile(String bucketName, MultipartFile file, String employeeId) {
 
@@ -112,6 +126,15 @@ public class MinioService {
 
     public String uploadAssetInvoice(MultipartFile file, String vendorId) {
         return uploadFile(assetBucketName, file, vendorId);
+    }
+
+    /**
+     * Upload a generic asset-related document to the asset bucket.
+     * ownerId can be an assetId, vendorId, or any grouping key. If null/blank, uses "assets".
+     */
+    public String uploadAssetDocument(MultipartFile file, String ownerId) {
+        String effectiveOwner = (ownerId != null && !ownerId.trim().isEmpty()) ? ownerId.trim() : "assets";
+        return uploadFile(assetBucketName, file, effectiveOwner);
     }
 
     public void streamImageFromMinio(String bucket, String objectName, HttpServletResponse response) throws IOException {

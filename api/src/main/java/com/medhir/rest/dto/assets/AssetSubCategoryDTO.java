@@ -1,5 +1,6 @@
 package com.medhir.rest.dto.assets;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -24,6 +25,13 @@ public class AssetSubCategoryDTO {
     private String name;
     
     private String subCategoryCode;
+    
+    private String prefix;
+    
+    private Integer nextSequence;
+    
+    @JsonProperty("assetId")
+    private String lastAssetId;
     
     @Size(max = 1000, message = "Description must not exceed 1000 characters")
     private String description;

@@ -185,7 +185,10 @@ public class PayrollServiceImpl implements PayrollService {
      */
     private void validatePayrollGenerationDates(String companyId, int year, int month) {
         CompanyPayrollSettingsModel settings = companyPayrollSettingsRepository.findByCompanyId(companyId)
-                .orElseThrow(() -> new PayrollGenerationException("No payroll settings found for company: " + companyId));
+                .orElseGet(() -> {
+                    log.warn("No payroll settings found for company: {}. Using default settings for validation.", companyId);
+                    return getDefaultPayrollSettings(companyId);
+                });
 
         // Check if payroll generation is enabled for this month
         if (!settings.isPayrollGenerationAllowed(year, month)) {
@@ -864,6 +867,7 @@ public class PayrollServiceImpl implements PayrollService {
     private CompanyPayrollSettingsModel getDefaultPayrollSettings(String companyId) {
         CompanyPayrollSettingsModel defaultSettings = new CompanyPayrollSettingsModel();
         defaultSettings.setCompanyId(companyId);
+        defaultSettings.setSettingsId("default_" + companyId);
         defaultSettings.setBasicPercentage(40.0);
         defaultSettings.setHraPercentage(40.0);
         defaultSettings.setEmployerPfPercentage(12.0);
@@ -872,6 +876,9 @@ public class PayrollServiceImpl implements PayrollService {
         defaultSettings.setProfessionalTaxThreshold(25000.0);
         defaultSettings.setProfessionalTaxAmountAboveThreshold(200.0);
         defaultSettings.setProfessionalTaxAmountBelowThreshold(0.0);
+        // Set default payroll date restrictions
+        defaultSettings.setPayrollEnablementDate(1); // 1st of month
+        defaultSettings.setFreezeAfterDays(15); // 15 days after month end
         return defaultSettings;
     }
 

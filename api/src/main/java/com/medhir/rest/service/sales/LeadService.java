@@ -324,7 +324,7 @@ public class LeadService {
         
         return leadRepository.save(lead);
     }
-    public LeadModel updateLeadStageByFormType(String leadId, FormType formType) {
+    public LeadModel updateLeadStageByFormType(String leadId, FormType formType,String reasonForLost, String reasonForJunk) {
         LeadModel lead = getLeadByLeadId(leadId);
 
         // Find the stage that matches the given formType and is active
@@ -333,6 +333,13 @@ public class LeadService {
 
         String oldStageId = lead.getStageId();
         lead.setStageId(stage.getStageId());
+        // ✅ Set reasons if provided
+        if (reasonForLost != null && !reasonForLost.trim().isEmpty()) {
+            lead.setReasonForLost(reasonForLost.trim());
+        }
+        if (reasonForJunk != null && !reasonForJunk.trim().isEmpty()) {
+            lead.setReasonForJunk(reasonForJunk.trim());
+        }
 
         logStageChange(lead, oldStageId, stage.getStageId(), lead.getSubmittedBy() != null ? lead.getSubmittedBy() : "System");
 

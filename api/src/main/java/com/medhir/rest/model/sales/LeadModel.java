@@ -1,6 +1,7 @@
 package com.medhir.rest.model.sales;
 
 import com.medhir.rest.utils.GeneratedId;
+import jakarta.validation.constraints.Pattern;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -36,10 +37,15 @@ public class LeadModel {
     private String alternateContactNumber;
     private String referralName;
     private String firstMeetingDate;
-    private Float consultationFee;
+    private String firstCallDate;
+    private String freezingAmountProof;
+    private Float freezingAmount;
+    private String freezingPaymentDate;
+    private String freezingPaymentMode;
+    private Boolean isFreeze;
     private String designTimeline;
     private String floorPlan;
-    private String project_name;
+
     private String companyId;
 
 
@@ -59,14 +65,13 @@ public class LeadModel {
     private String salesRep;
     @Indexed
     private String designer;
-    private Float quotedAmount;
+
     private Float finalQuotation;
     private Float signupAmount;
 
 
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private String paymentDate;
-
     private String paymentMode;
     private String panNumber;
     private Float discount;
@@ -88,6 +93,7 @@ public class LeadModel {
     private List<Activity> activities = new ArrayList<>();
     private List<Note> notesList = new ArrayList<>();
     private List<ActivityLog> activityLogs = new ArrayList<>();
+    private String gst;
 
 
 }

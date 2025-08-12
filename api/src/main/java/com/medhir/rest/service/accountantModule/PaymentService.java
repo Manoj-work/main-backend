@@ -13,8 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+ 
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,30 +31,30 @@ public class PaymentService {
         payment.setPaymentId("PAY" + snowflakeIdGenerator.nextId());
 
         // Normalize credit input scale to 4 decimal places
-        BigDecimal adjustedCredits = payment.getAdjustedAmountFromCredits() != null
-                ? payment.getAdjustedAmountFromCredits().setScale(4, RoundingMode.HALF_UP)
-                : BigDecimal.ZERO;
+        Float adjustedCredits = payment.getAdjustedAmountFromCredits() != null
+                ? roundToScale(payment.getAdjustedAmountFromCredits(), 4)
+                : 0f;
 
         // Handle vendor credit adjustment if applicable
-        if (adjustedCredits.compareTo(BigDecimal.ZERO) > 0) {
+        if (adjustedCredits > 0f) {
 
             // Validate vendor exists
             VendorModel vendor = vendorService.getVendorById(payment.getVendorId());
 
             // Normalize vendor's total credit
-            BigDecimal totalVendorCredit = vendor.getTotalCredit() != null
-                    ? vendor.getTotalCredit().setScale(4, RoundingMode.HALF_UP)
-                    : BigDecimal.ZERO;
+            Float totalVendorCredit = vendor.getTotalCredit() != null
+                    ? roundToScale(vendor.getTotalCredit(), 4)
+                    : 0f;
 
             // Check if vendor has sufficient credit
-            if (totalVendorCredit.compareTo(adjustedCredits) < 0) {
+            if (totalVendorCredit < adjustedCredits) {
                 throw new IllegalArgumentException("Insufficient vendor credits. Available: " +
                         totalVendorCredit + ", Requested: " + adjustedCredits);
             }
 
             // Create and attach adjusted payment entry
             VendorModel.AdjustedPayments adjustedPayment = new VendorModel.AdjustedPayments();
-            adjustedPayment.setAdjustedAmount(adjustedCredits.toPlainString());
+            adjustedPayment.setAdjustedAmount(String.valueOf(adjustedCredits));
             adjustedPayment.setAdjustedDate(payment.getPaymentDate());
             adjustedPayment.setAdjustedPaymentId(payment.getPaymentId());
 
@@ -67,7 +66,7 @@ public class PaymentService {
             vendor.setAdjustedPayments(existingAdjustedPayments);
 
             // Update vendor's total credit
-            BigDecimal newTotalCredit = totalVendorCredit.subtract(adjustedCredits);
+            Float newTotalCredit = totalVendorCredit - adjustedCredits;
             vendor.setTotalCredit(newTotalCredit);
 
             // Save updated vendor
@@ -108,28 +107,28 @@ public class PaymentService {
         existing.setNotes(updatedPayment.getNotes());
         existing.setVendorId(updatedPayment.getVendorId());
         // Normalize adjusted credit amount
-        BigDecimal adjustedCredits = updatedPayment.getAdjustedAmountFromCredits() != null
-                ? updatedPayment.getAdjustedAmountFromCredits().setScale(4, RoundingMode.HALF_UP)
-                : BigDecimal.ZERO;
+        Float adjustedCredits = updatedPayment.getAdjustedAmountFromCredits() != null
+                ? roundToScale(updatedPayment.getAdjustedAmountFromCredits(), 4)
+                : 0f;
 
         existing.setAdjustedAmountFromCredits(adjustedCredits);
 
         // Handle vendor credit adjustment if applicable
-        if (adjustedCredits.compareTo(BigDecimal.ZERO) > 0) {
+        if (adjustedCredits > 0f) {
 
             VendorModel vendor = vendorService.getVendorById(updatedPayment.getVendorId());
 
-            BigDecimal totalVendorCredit = vendor.getTotalCredit() != null
-                    ? vendor.getTotalCredit().setScale(4, RoundingMode.HALF_UP)
-                    : BigDecimal.ZERO;
+            Float totalVendorCredit = vendor.getTotalCredit() != null
+                    ? roundToScale(vendor.getTotalCredit(), 4)
+                    : 0f;
 
-            if (totalVendorCredit.compareTo(adjustedCredits) < 0) {
+            if (totalVendorCredit < adjustedCredits) {
                 throw new IllegalArgumentException("Insufficient vendor credits. Available: " +
                         totalVendorCredit + ", Requested: " + adjustedCredits);
             }
 
             VendorModel.AdjustedPayments adjustedPayment = new VendorModel.AdjustedPayments();
-            adjustedPayment.setAdjustedAmount(adjustedCredits.toPlainString());
+            adjustedPayment.setAdjustedAmount(String.valueOf(adjustedCredits));
             adjustedPayment.setAdjustedDate(updatedPayment.getPaymentDate());
             adjustedPayment.setAdjustedPaymentId(updatedPayment.getPaymentId());
 
@@ -140,7 +139,7 @@ public class PaymentService {
             existingAdjustedPayments.add(adjustedPayment);
             vendor.setAdjustedPayments(existingAdjustedPayments);
 
-            BigDecimal newTotalCredit = totalVendorCredit.subtract(adjustedCredits);
+            Float newTotalCredit = totalVendorCredit - adjustedCredits;
             vendor.setTotalCredit(newTotalCredit);
 
             vendorService.updateVendorCreditsFromPayment(vendor);
@@ -183,6 +182,12 @@ public class PaymentService {
 
     public List<PaymentDTO> getAllPaymentDTOs() {
         return getAllPayments().stream().map(this::mapToDTO).toList();
+    }
+
+    private Float roundToScale(Float value, int scale) {
+        if (value == null) return null;
+        double factor = Math.pow(10, scale);
+        return (float) (Math.round(value * factor) / factor);
     }
 
     private PaymentDTO mapToDTO(PaymentModel payment) {

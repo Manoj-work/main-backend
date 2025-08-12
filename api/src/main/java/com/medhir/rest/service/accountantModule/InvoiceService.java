@@ -46,13 +46,7 @@ public class InvoiceService {
             try {
                 invoiceNumber = documentNumberingSettingsService.generateNextInvoiceNumber(dto.getCompanyId());
             } catch (ResourceNotFoundException e) {
-                // Try to create default settings and then generate number
-                try {
-                    documentNumberingSettingsService.createDefaultDocumentNumberingSettings(dto.getCompanyId(), null);
-                    invoiceNumber = documentNumberingSettingsService.generateNextInvoiceNumber(dto.getCompanyId());
-                } catch (Exception ex) {
-                    throw new ResourceNotFoundException("Failed to create document numbering settings for company: " + dto.getCompanyId() + ". Please configure document numbering settings manually.");
-                }
+                throw new ResourceNotFoundException("Document numbering settings not found for company: " + dto.getCompanyId() + ". Please configure document numbering settings first.");
             }
         }
 
@@ -367,6 +361,10 @@ public class InvoiceService {
         }).collect(Collectors.toList());
     }
 
+    /**
+     * Get the next invoice number for a company without generating it
+     * This method is used by the controller to pre-populate the invoice number field
+     */
     public String getNextInvoiceNumber(String companyId) {
         try {
             return documentNumberingSettingsService.previewNextInvoiceNumber(companyId);

@@ -14,7 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.math.BigDecimal;
+ 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -123,13 +123,13 @@ public class BillService {
      * @param paidAmount The new paid amount to add
      * @param paymentId The payment's unique ID to link
      */
-    public BillModel updateBillPaymentDetails(String billId, BigDecimal paidAmount, String paymentId) {
+    public BillModel updateBillPaymentDetails(String billId, Float paidAmount, String paymentId) {
         BillModel bill = billRepository.findByBillId(billId)
                 .orElseThrow(() -> new ResourceNotFoundException("Bill not found with id : " + billId));
         
-        BigDecimal finalAmount = bill.getFinalAmount();
-        if (finalAmount == null) finalAmount = BigDecimal.ZERO;
-        if (paidAmount == null) paidAmount = BigDecimal.ZERO;
+        Float finalAmount = bill.getFinalAmount();
+        if (finalAmount == null) finalAmount = 0f;
+        if (paidAmount == null) paidAmount = 0f;
         
         // Get existing bill payments or create new list
         List<BillModel.BillPayment> existingPayments = bill.getBillPayments();
@@ -149,17 +149,17 @@ public class BillService {
         bill.setBillPayments(existingPayments);
         
         // Calculate total paid from all payments
-        BigDecimal totalPaid = existingPayments.stream()
-                .map(payment -> payment.getPaidAmount() != null ? payment.getPaidAmount() : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        Float totalPaid = existingPayments.stream()
+                .map(payment -> payment.getPaidAmount() != null ? payment.getPaidAmount() : 0f)
+                .reduce(0f, Float::sum);
         
         bill.setTotalPaid(totalPaid);
         // bill.setPaymentId(paymentId); // Keep latest payment ID for backward compatibility
         
         // Calculate payment status based on total paid vs final amount
-        if (totalPaid.compareTo(finalAmount) >= 0) {
+        if (totalPaid >= finalAmount) {
             bill.setPaymentStatus(BillModel.PaymentStatus.PAID);
-        } else if (totalPaid.compareTo(BigDecimal.ZERO) > 0) {
+        } else if (totalPaid > 0f) {
             bill.setPaymentStatus(BillModel.PaymentStatus.PARTIALLY_PAID);
         } else {
             bill.setPaymentStatus(BillModel.PaymentStatus.UN_PAID);
@@ -270,37 +270,39 @@ public class BillService {
     }
 
 
-    private BigDecimal calculateGSTAmount(BigDecimal baseAmount, BigDecimal gstPercent) {
-        return baseAmount.multiply(gstPercent).divide(BigDecimal.valueOf(100));
+    private Float calculateGSTAmount(Float baseAmount, Float gstPercent) {
+        return (baseAmount * gstPercent) / 100f;
     }
 
     private void calculateGSTComponents(BillModel bill) {
-        BigDecimal subtotal = bill.getTotalBeforeGST() != null ? bill.getTotalBeforeGST() : BigDecimal.ZERO;
-        BigDecimal gstPercent = BigDecimal.ZERO;
+        Float subtotal = bill.getTotalBeforeGST() != null ? bill.getTotalBeforeGST() : 0f;
+        Float gstPercent = 0f;
 
         // Aggregate GST% from line items
         if (bill.getBillLineItems() != null && !bill.getBillLineItems().isEmpty()) {
-            gstPercent = bill.getBillLineItems().stream()
-                    .map(item -> item.getGstPercent() != null ? item.getGstPercent() : BigDecimal.ZERO)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add)
-                    .divide(BigDecimal.valueOf(bill.getBillLineItems().size()), 2, BigDecimal.ROUND_HALF_UP);
+            gstPercent = (float) (
+                    bill.getBillLineItems().stream()
+                    .map(item -> item.getGstPercent() != null ? item.getGstPercent() : 0f)
+                    .reduce(0f, Float::sum)
+                    / bill.getBillLineItems().size()
+            );
         }
 
         if ("Interstate".equalsIgnoreCase(bill.getPlaceOfSupply())) {
-            BigDecimal igst = calculateGSTAmount(subtotal, gstPercent);
+            Float igst = calculateGSTAmount(subtotal, gstPercent);
             bill.setIgst(igst);
-            bill.setCgst(BigDecimal.ZERO);
-            bill.setSgst(BigDecimal.ZERO);
+            bill.setCgst(0f);
+            bill.setSgst(0f);
             bill.setTotalGST(igst);
         } else if ("Intrastate".equalsIgnoreCase(bill.getPlaceOfSupply())) {
-            BigDecimal halfGst = calculateGSTAmount(subtotal, gstPercent).divide(BigDecimal.valueOf(2), 2, BigDecimal.ROUND_HALF_UP);
+            Float halfGst = calculateGSTAmount(subtotal, gstPercent) / 2f;
             bill.setCgst(halfGst);
             bill.setSgst(halfGst);
-            bill.setIgst(BigDecimal.ZERO);
-            bill.setTotalGST(halfGst.multiply(BigDecimal.valueOf(2)));
+            bill.setIgst(0f);
+            bill.setTotalGST(halfGst * 2f);
         }
 
-        BigDecimal finalAmount = subtotal.add(bill.getTotalGST() != null ? bill.getTotalGST() : BigDecimal.ZERO);
+        Float finalAmount = subtotal + (bill.getTotalGST() != null ? bill.getTotalGST() : 0f);
         bill.setFinalAmount(finalAmount);
     }
 

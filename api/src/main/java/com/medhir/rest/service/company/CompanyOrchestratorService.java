@@ -194,21 +194,27 @@ public class CompanyOrchestratorService {
 
     public static List<ModulePermission> mapMasterModulesToPermissions(List<MasterModulesConfig.Module> masterModules) {
         return masterModules.stream().map(module -> {
-            List<FeaturePermission> featurePermissions = module.getFeatures().stream().map(feature -> {
-                List<SubFeaturePermission> subFeaturePermissions = feature.getSubFeatures().stream().map(sub -> {
-                    return new SubFeaturePermission(
-                            sub.getSubFeatureId(),
-                            sub.getSubFeatureName(),
-                            sub.getActions()
-                    );
-                }).toList();
+            List<FeaturePermission> featurePermissions = Optional.ofNullable(module.getFeatures())
+                    .orElse(Collections.emptyList())
+                    .stream()
+                    .map(feature -> {
+                        List<SubFeaturePermission> subFeaturePermissions = Optional.ofNullable(feature.getSubFeatures())
+                                .orElse(Collections.emptyList())
+                                .stream()
+                                .map(sub -> new SubFeaturePermission(
+                                        sub.getSubFeatureId(),
+                                        sub.getSubFeatureName(),
+                                        sub.getActions()
+                                ))
+                                .toList();
 
-                return new FeaturePermission(
-                        feature.getFeatureId(),
-                        feature.getFeatureName(),
-                        subFeaturePermissions
-                );
-            }).toList();
+                        return new FeaturePermission(
+                                feature.getFeatureId(),
+                                feature.getFeatureName(),
+                                subFeaturePermissions
+                        );
+                    })
+                    .toList();
 
             return new ModulePermission(
                     module.getModuleId(),
@@ -217,7 +223,9 @@ public class CompanyOrchestratorService {
             );
         }).toList();
     }
-        private void rollbackCompanyCreation(CompanyModel company, DepartmentModel department, DesignationModel designation) {
+
+
+    private void rollbackCompanyCreation(CompanyModel company, DepartmentModel department, DesignationModel designation) {
             try {
                 if (designation != null) {
                     designationService.deleteDesignation(designation.getDesignationId());

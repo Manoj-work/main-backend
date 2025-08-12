@@ -2,10 +2,26 @@ plugins {
 	id 'java'
 	id 'org.springframework.boot' version '3.2.3'
 	id 'io.spring.dependency-management' version '1.1.4'
+//	id 'org.sonarqube' version '4.4.1.3373'
+
 }
 
 group = 'com.example'
 version = '0.0.1'
+
+
+//
+//sonarqube {
+//	properties {
+//		property("sonar.projectKey", "attendance")
+//		property("sonar.host.url", "http://localhost:9000")
+//		property("sonar.login", "8cb8733eb2eb2cb9e9cc4664a5e27b1543eb5eae")
+//		property("sonar.sourceEncoding", "UTF-8")
+//		property("sonar.sources", "src/main/java")
+//		property("sonar.tests", "src/test/java")
+//		property("sonar.java.binaries", "build/classes/java/main")
+//	}
+//}
 
 java {
 	sourceCompatibility = '21'

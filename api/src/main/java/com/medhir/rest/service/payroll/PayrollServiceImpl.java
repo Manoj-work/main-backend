@@ -387,8 +387,10 @@ public class PayrollServiceImpl implements PayrollService {
         int roundedEmployeePFThisMonth = (int) Math.round(calculationResult.getEmployeePFThisMonth());
         int roundedOtherAllowancesThisMonth = (int) Math.round(calculationResult.getOtherAllowancesThisMonth());
         int roundedThisMonthSalary = (int) Math.round(calculationResult.getThisMonthSalary());
-        int roundedPhoneReimbursement = (int) Math.round(phoneReimbursementThisMonth);
-        int roundedFuelReimbursement = (int) Math.round(fuelReimbursementThisMonth);
+        int roundedPhoneReimbursementPerMonth = (int) Math.round(phoneReimbursements);
+        int roundedFuelReimbursementPerMonth = (int) Math.round(fuelReimbursements);
+        int roundedPhoneReimbursementThisMonth = (int) Math.round(phoneReimbursementThisMonth);
+        int roundedFuelReimbursementThisMonth = (int) Math.round(fuelReimbursementThisMonth);
         int roundedProfessionalTax = (int) Math.round(calculationResult.getProfessionalTax());
         int roundedNetPay = (int) Math.round(netPay);
 
@@ -396,8 +398,8 @@ public class PayrollServiceImpl implements PayrollService {
 //        boolean isValidCalculation = validatePayrollCalculation(
 //            roundedMonthlyCTC, roundedBasicPerMonth, roundedHraPerMonth,
 //            roundedEmployerPFPerMonth, roundedEmployeePFPerMonth, roundedOtherAllowancesPerMonth,
-//            roundedThisMonthSalary, roundedPhoneReimbursement, roundedFuelReimbursement,
-//            roundedProfessionalTax, roundedNetPay, roundedPaidDays, daysInMonth
+//            roundedThisMonthSalary, roundedPhoneReimbursementThisMonth, roundedFuelReimbursementThisMonth,
+//            roundedProfessionalTax, roundedNetPay, Math.round(paidDays), daysInMonth
 //        );
 //
 //        if (!isValidCalculation) {
@@ -519,8 +521,10 @@ public class PayrollServiceImpl implements PayrollService {
                 .thisMonthSalary(roundedThisMonthSalary)
                 
                 // Reimbursements (pro-rated)
-                .phoneReimbursement(roundedPhoneReimbursement)
-                .fuelReimbursement(roundedFuelReimbursement)
+                .phoneReimbursementPerMonth(roundedPhoneReimbursementPerMonth)
+                .fuelReimbursementPerMonth(roundedFuelReimbursementPerMonth)
+                .phoneReimbursementThisMonth(roundedPhoneReimbursementThisMonth)
+                .fuelReimbursementThisMonth(roundedFuelReimbursementThisMonth)
                 .arrears(0) // TODO: Fetch from arrears records
                 
                 // Deductions
@@ -541,7 +545,7 @@ public class PayrollServiceImpl implements PayrollService {
     private boolean validatePayrollCalculation(
             int monthlyCTC, int basicPerMonth, int hraPerMonth, 
             int employerPFPerMonth, int employeePFPerMonth, int otherAllowancesPerMonth,
-            int thisMonthSalary, int phoneReimbursement, int fuelReimbursement,
+            int thisMonthSalary, int phoneReimbursementThisMonth, int fuelReimbursementThisMonth,
             int professionalTax, int netPay, int paidDays, int daysInMonth) {
         
         // Validate monthly components add up to monthly CTC
@@ -568,7 +572,7 @@ public class PayrollServiceImpl implements PayrollService {
         }
         
         // Validate net pay calculation
-        int expectedNetPay = thisMonthSalary - employeePFThisMonth - employerPFThisMonth - professionalTax + phoneReimbursement + fuelReimbursement;
+        int expectedNetPay = thisMonthSalary - employeePFThisMonth - employerPFThisMonth - professionalTax + phoneReimbursementThisMonth + fuelReimbursementThisMonth;
         boolean netPayValid = Math.abs(expectedNetPay - netPay) <= 1;
         
         // Log validation results

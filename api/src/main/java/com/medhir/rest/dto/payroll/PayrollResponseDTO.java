@@ -27,8 +27,10 @@ public class PayrollResponseDTO {
     private int otherAllowancesThisMonth;
     private int thisMonthSalary;
     
-    private int phoneReimbursement;
-    private int fuelReimbursement;
+    private int phoneReimbursementPerMonth;
+    private int fuelReimbursementPerMonth;
+    private int phoneReimbursementThisMonth;
+    private int fuelReimbursementThisMonth;
     private int arrears;
     private int professionalTax;
     private int employerPFDeduction;

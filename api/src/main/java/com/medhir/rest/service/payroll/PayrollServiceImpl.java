@@ -422,7 +422,7 @@ public class PayrollServiceImpl implements PayrollService {
         String designationName = "";
         if (employee.getDesignation() != null && !employee.getDesignation().isEmpty()) {
             try {
-                DesignationModel designation = designationRepository.findByName(employee.getDesignation()).orElse(null);
+                DesignationModel designation = designationRepository.findByDesignationId(employee.getDesignation()).orElse(null);
                 if (designation != null) {
                     designationName = designation.getName();
                 } else {

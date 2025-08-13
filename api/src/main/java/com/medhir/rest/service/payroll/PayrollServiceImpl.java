@@ -264,6 +264,25 @@ public class PayrollServiceImpl implements PayrollService {
         return payrollMapper.toPayslipDTO(payroll);
     }
 
+    @Override
+    public List<PayslipMonthYearDTO> getSentPayslipMonths(String employeeId) {
+        log.info("Fetching sent payslip months for employee: {}", employeeId);
+        
+        // Find all payroll records for this employee where sendPayslips flag is true
+        List<PayrollModel> sentPayslips = payrollRepository.findByEmployeeIdAndSendPayslipsTrue(employeeId);
+        
+        log.info("Found {} sent payslips for employee: {}", sentPayslips.size(), employeeId);
+        
+        // Convert to DTOs with month names
+        return sentPayslips.stream()
+                .map(payroll -> PayslipMonthYearDTO.builder()
+                        .year(payroll.getYear())
+                        .month(payroll.getMonth())
+                        .monthName(getMonthName(payroll.getMonth()))
+                        .build())
+                .collect(Collectors.toList());
+    }
+
     /**
      * Validate if payroll generation is allowed based on company settings
      */

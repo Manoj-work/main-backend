@@ -27,9 +27,10 @@ public class Invoice {
     private String invoiceNumber;
 
     @Indexed
-    private String projectId;      // Reference to the Project
-    private String customerId;     // Reference to the Customer
-
+    private String projectId;
+    private String customerId;
+    @Indexed
+    private String companyId;
     private String invoiceDate;
     private String dueDate;
     private String projectType;

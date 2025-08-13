@@ -8,8 +8,6 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -23,45 +21,49 @@ public class InvoiceController {
 
     private final InvoiceService invoiceService;
 
-    @PostMapping
+    @PostMapping()
     public ResponseEntity<?> createInvoice(@Valid @RequestBody InvoiceCreateDTO request) {
-        // If companyId is not provided, try to derive it from user context
-        if (request.getCompanyId() == null || request.getCompanyId().trim().isEmpty()) {
-            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-            if (authentication != null && authentication.getPrincipal() != null) {
-                // You can extract companyId from user details or JWT token
-                // For now, we'll throw an error asking for companyId
-                return ResponseEntity.badRequest().body(Map.of(
-                    "error", "Company ID is required. Please provide companyId in the request body."
-                ));
-            }
-        }
-        
+//        // Validate companyId is provided
+//        if (request.getCompanyId() == null || request.getCompanyId().trim().isEmpty()) {
+//            return ResponseEntity.badRequest().body(Map.of(
+//                "error", "Company ID is required. Please provide companyId in the request body."
+//            ));
+//        }
+
         Invoice createdInvoice = invoiceService.createInvoice(request);
 
         return ResponseEntity.ok(Map.of(
                 "message", "Invoice created successfully!"
-//                "invoice", createdInvoice
         ));
     }
 
     @GetMapping
-    public List<InvoiceResponse> getAllInvoices() {
-        return invoiceService.getAllInvoices();
+    public ResponseEntity<List<InvoiceResponse>> getAllInvoices(@RequestParam String companyId) {
+        List<InvoiceResponse> invoices = invoiceService.getAllInvoices(companyId);
+        return ResponseEntity.ok(invoices);
     }
 
-    @GetMapping("/{invoiceNumber}")
-    public ResponseEntity<InvoiceResponse> getInvoiceById(@PathVariable String invoiceNumber) {
-        InvoiceResponse invoiceResponse = invoiceService.getInvoiceByNumber(invoiceNumber);
+    @GetMapping("/invoiceNumber")
+    public ResponseEntity<InvoiceResponse> getInvoiceById(
+            @RequestParam String invoiceNumber,
+            @RequestParam String companyId) {
+        InvoiceResponse invoiceResponse = invoiceService.getInvoiceByNumber(invoiceNumber, companyId);
         return ResponseEntity.ok(invoiceResponse);
     }
 
     @GetMapping("/project/{projectId}")
-    public ResponseEntity<List<InvoiceResponse>> getInvoicesByProjectId(@PathVariable String projectId){
-        List<InvoiceResponse> invoices  = invoiceService.getInvoicesByProjectId(projectId);
+    public ResponseEntity<List<InvoiceResponse>> getInvoicesByProjectId(
+            @PathVariable String projectId,
+            @RequestParam String companyId) {
+        List<InvoiceResponse> invoices = invoiceService.getInvoicesByProjectId(projectId, companyId);
         return ResponseEntity.ok(invoices);
     }
 
+    @GetMapping("/next-number")
+    public ResponseEntity<String> getNextInvoiceNumber(@RequestParam String companyId) {
+        String nextNumber = invoiceService.getNextInvoiceNumber(companyId);
+        return ResponseEntity.ok(nextNumber);
+    }
 
 
 }

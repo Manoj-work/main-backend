@@ -8,10 +8,10 @@ import com.medhir.rest.mapper.accountantModule.InvoiceMapper;
 import com.medhir.rest.model.accountantModule.Customer;
 import com.medhir.rest.model.accountantModule.Invoice;
 import com.medhir.rest.model.accountantModule.Receipt;
+import com.medhir.rest.model.sales.LeadModel;
 import com.medhir.rest.repository.accountantModule.CustomerRepository;
 import com.medhir.rest.repository.accountantModule.InvoiceRepository;
 import com.medhir.rest.repository.accountantModule.ReceiptRepository;
-import com.medhir.rest.model.sales.LeadModel;
 import com.medhir.rest.repository.sales.LeadRepository;
 import com.medhir.rest.service.settings.DocumentNumberingSettingsService;
 import lombok.RequiredArgsConstructor;
@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
 public class InvoiceService {
 
     @Autowired
-    private LeadRepository leadRepository;
+    private final LeadRepository leadRepository;
 
     private final InvoiceRepository invoiceRepository;
     private final InvoiceMapper invoiceMapper;
@@ -37,8 +37,15 @@ public class InvoiceService {
     private final ReceiptRepository receiptRepository;
     private final DocumentNumberingSettingsService documentNumberingSettingsService;
 
+    /**
+     * Create Invoice with companyId
+     */
     @Transactional
     public Invoice createInvoice(InvoiceCreateDTO dto) {
+
+        if (dto.getCompanyId() == null || dto.getCompanyId().trim().isEmpty()) {
+            throw new IllegalArgumentException("Company ID is required for invoice creation.");
+        }
 
         // Generate invoice number if not provided
         String invoiceNumber = dto.getInvoiceNumber();
@@ -50,42 +57,41 @@ public class InvoiceService {
             }
         }
 
-        // Check for duplicate invoice number
-        if (invoiceRepository.existsByInvoiceNumber(invoiceNumber)) {
-            throw new DuplicateResourceException("Invoice number already exists: " + invoiceNumber);
+        // Check duplicate invoice number *within company*
+        if (invoiceRepository.existsByInvoiceNumberAndCompanyId(invoiceNumber, dto.getCompanyId())) {
+            throw new DuplicateResourceException("Invoice number already exists in this company: " + invoiceNumber);
         }
 
-        // Map DTO to Invoice model (basic fields, items, totals, etc.)
+        // Map DTO to Invoice entity
         Invoice invoice = invoiceMapper.toInvoice(dto);
-        
-        // Set the generated invoice number
+
+        // Set generated invoice number and companyId
         invoice.setInvoiceNumber(invoiceNumber);
+        invoice.setCompanyId(dto.getCompanyId());
 
         // Allocate linked receipts if provided
         Float totalAllocated = 0F;
 
         if (dto.getLinkedReceipts() != null && !dto.getLinkedReceipts().isEmpty()) {
-
             for (InvoiceCreateDTO.LinkedReceiptDTO linked : dto.getLinkedReceipts()) {
 
-                // Fetch the receipt
-                Receipt receipt = receiptRepository.findByReceiptNumber(linked.getReceiptNumber())
+                // Fetch the receipt - company wise
+                Receipt receipt = receiptRepository.findByReceiptNumberAndCompanyId(linked.getReceiptNumber(), dto.getCompanyId())
                         .orElseThrow(() -> new ResourceNotFoundException(
-                                "Receipt not found: " + linked.getReceiptNumber()
+                                "Receipt not found in this company: " + linked.getReceiptNumber()
                         ));
 
-                // Calculate how much is unallocated
+                // Calculate available amount
                 Float receiptAllocated = receipt.getAllocatedAmount() != null ? receipt.getAllocatedAmount() : 0f;
                 Float receiptAvailable = receipt.getAmountReceived() - receiptAllocated;
 
-                // Check for over-allocation
                 if (linked.getAmountAllocated() > receiptAvailable) {
                     throw new IllegalArgumentException(
                             "Cannot allocate " + linked.getAmountAllocated() + " from receipt "
                                     + linked.getReceiptNumber() + ". Available: " + receiptAvailable);
                 }
 
-                // Update Receipt's linkedInvoices
+                // Link receipt to invoice
                 receipt.getLinkedInvoices().add(
                         Receipt.LinkedInvoice.builder()
                                 .invoiceNumber(invoiceNumber)
@@ -93,12 +99,11 @@ public class InvoiceService {
                                 .build()
                 );
 
-                // Update Receipt's allocated amount
+                // Update receipt allocation
                 receipt.setAllocatedAmount(receiptAllocated + linked.getAmountAllocated());
-
                 receiptRepository.save(receipt);
 
-                // Add LinkedReceipt in Invoice
+                // Add linked receipt to invoice
                 invoice.getLinkedReceipts().add(
                         Invoice.LinkedReceipt.builder()
                                 .receiptNumber(linked.getReceiptNumber())
@@ -106,13 +111,12 @@ public class InvoiceService {
                                 .build()
                 );
 
-                totalAllocated = totalAllocated + linked.getAmountAllocated();
+                totalAllocated += linked.getAmountAllocated();
             }
         }
 
-        // Set Invoice amountReceived, update amountRemaining, update status
+        // Set payment details & status
         invoice.setAmountReceived(totalAllocated);
-
         Float amountRemaining = invoice.getTotalAmount() - totalAllocated;
 
         if (amountRemaining <= 0) {
@@ -123,16 +127,17 @@ public class InvoiceService {
             invoice.setStatus(Invoice.Status.PENDING);
         }
 
-        // Save the invoice with all links
         return invoiceRepository.save(invoice);
     }
 
+    /**
+     * Get invoice by number for a specific company
+     */
+    public InvoiceResponse getInvoiceByNumber(String invoiceNumber, String companyId) {
+        Invoice invoice = invoiceRepository.findByInvoiceNumberAndCompanyId(invoiceNumber, companyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Invoice not found with number: " + invoiceNumber + " in company: " + companyId));
 
-    public InvoiceResponse getInvoiceByNumber(String invoiceNumber) {
-        Invoice invoice = invoiceRepository.findByInvoiceNumber(invoiceNumber)
-                .orElseThrow(() -> new ResourceNotFoundException("Invoice not found with number: " + invoiceNumber));
-
-        // Fetch related Project and Customer by their IDs
+        // Fetch related project & customer
         LeadModel project = leadRepository.findByProjectId(invoice.getProjectId()).orElse(null);
         Customer customer = customerRepository.findByCustomerId(invoice.getCustomerId()).orElse(null);
 
@@ -156,6 +161,7 @@ public class InvoiceService {
                         (float) item.getTotal()
                 ))
                 .collect(Collectors.toList());
+
         List<InvoiceResponse.LinkedReceiptInfo> linkedReceipts = invoice.getLinkedReceipts() != null
                 ? invoice.getLinkedReceipts().stream()
                 .map(lr -> new InvoiceResponse.LinkedReceiptInfo(
@@ -183,25 +189,21 @@ public class InvoiceService {
         );
     }
 
+    /**
+     * Get all invoices for a company
+     */
+    public List<InvoiceResponse> getAllInvoices(String companyId) {
+        List<Invoice> invoices = invoiceRepository.findAllByCompanyId(companyId);
 
-
-    public List<InvoiceResponse> getAllInvoices() {
-        // Get all invoices
-        List<Invoice> invoices = invoiceRepository.findAll();
-
-        // Collect unique projectIds from invoices (these actually corresponds to leadIds)
         Set<String> leadIds = invoices.stream()
-                .map(Invoice::getProjectId) // projectId here corresponds to leadId in LeadModel
+                .map(Invoice::getProjectId)
                 .collect(Collectors.toSet());
 
         Set<String> customerIds = invoices.stream()
                 .map(Invoice::getCustomerId)
                 .collect(Collectors.toSet());
 
-        // Fetch all related projects with correct method (by leadId)
         List<LeadModel> projects = leadRepository.findAllByLeadIdIn(leadIds);
-
-        // Fetch customers as earlier
         List<Customer> customers = customerRepository.findAllByCustomerIdIn(customerIds);
 
         Map<String, LeadModel> projectMap = projects.stream()
@@ -216,18 +218,16 @@ public class InvoiceService {
 
             InvoiceResponse.ProjectInfo projectInfo = (project != null)
                     ? new InvoiceResponse.ProjectInfo(
-                    project.getLeadId(),        // note: changed from getProjectId()
+                    project.getLeadId(),
                     project.getProjectName(),
                     project.getAddress()
-            )
-                    : null;
+            ) : null;
 
             InvoiceResponse.CustomerInfo customerInfo = (customer != null)
                     ? new InvoiceResponse.CustomerInfo(
                     customer.getCustomerId(),
                     customer.getCustomerName()
-            )
-                    : null;
+            ) : null;
 
             List<InvoiceResponse.InvoiceItem> items = invoice.getItems().stream()
                     .map(item -> new InvoiceResponse.InvoiceItem(
@@ -267,42 +267,30 @@ public class InvoiceService {
                     invoice.getStatus().name(),
                     linkedReceipts
             );
-
         }).collect(Collectors.toList());
     }
 
+    /**
+     * Get invoices by project id for a specific company
+     */
+    public List<InvoiceResponse> getInvoicesByProjectId(String projectId, String companyId) {
+        List<Invoice> invoices = invoiceRepository.findAllByProjectIdAndCompanyId(projectId, companyId);
 
-
-
-    public List<InvoiceResponse> getInvoicesByProjectId(String projectId) {
-        // Get only invoices for the given projectId
-        List<Invoice> invoices = invoiceRepository.findAllByProjectId(projectId);
-
-        System.out.println("invoice : "  + invoices);
         if (invoices.isEmpty()) {
-            return List.of(); // Return empty list if none found
+            return List.of();
         }
 
-        // Get unique customerIds from these invoices
         Set<String> customerIds = invoices.stream()
                 .map(Invoice::getCustomerId)
                 .collect(Collectors.toSet());
 
-        // Fetch related Project once (should be unique)
-        LeadModel project = leadRepository.findByLeadId(projectId)
-                .orElse(null);
-
-
-
-        // Fetch all related customers
+        LeadModel project = leadRepository.findByLeadId(projectId).orElse(null);
         List<Customer> customers = customerRepository.findAllByCustomerIdIn(customerIds);
 
         Map<String, Customer> customerMap = customers.stream()
                 .collect(Collectors.toMap(Customer::getCustomerId, c -> c));
 
-        // Map each invoice to InvoiceResponse
         return invoices.stream().map(invoice -> {
-
             Customer customer = customerMap.get(invoice.getCustomerId());
 
             InvoiceResponse.ProjectInfo projectInfo = (project != null)
@@ -310,15 +298,13 @@ public class InvoiceService {
                     project.getLeadId(),
                     project.getProjectName(),
                     project.getAddress()
-            )
-                    : null;
+            ) : null;
 
             InvoiceResponse.CustomerInfo customerInfo = (customer != null)
                     ? new InvoiceResponse.CustomerInfo(
                     customer.getCustomerId(),
                     customer.getCustomerName()
-            )
-                    : null;
+            ) : null;
 
             List<InvoiceResponse.InvoiceItem> items = invoice.getItems().stream()
                     .map(item -> new InvoiceResponse.InvoiceItem(
@@ -332,6 +318,7 @@ public class InvoiceService {
                             (float) item.getTotal()
                     ))
                     .collect(Collectors.toList());
+
             List<InvoiceResponse.LinkedReceiptInfo> linkedReceipts = invoice.getLinkedReceipts() != null
                     ? invoice.getLinkedReceipts().stream()
                     .map(lr -> new InvoiceResponse.LinkedReceiptInfo(
@@ -357,13 +344,11 @@ public class InvoiceService {
                     invoice.getStatus().name(),
                     linkedReceipts
             );
-
         }).collect(Collectors.toList());
     }
 
     /**
-     * Get the next invoice number for a company without generating it
-     * This method is used by the controller to pre-populate the invoice number field
+     * Preview the next invoice number per company
      */
     public String getNextInvoiceNumber(String companyId) {
         try {
@@ -372,5 +357,4 @@ public class InvoiceService {
             throw new ResourceNotFoundException("Document numbering settings not found for company: " + companyId + ". Please configure document numbering settings first.");
         }
     }
-
 }

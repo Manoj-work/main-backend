@@ -46,7 +46,7 @@ public class ReceiptService {
     @Transactional
     public Receipt createReceipt(ReceiptCreateDTO dto,MultipartFile attachment) {
 
-        log.info("Received create receipt req : {}" ,dto);
+
         
         // Generate receipt number if not provided
         String receiptNumber = dto.getReceiptNumber();
@@ -58,8 +58,8 @@ public class ReceiptService {
             }
         }
 
-        if (receiptRepository.findByReceiptNumber(receiptNumber).isPresent()) {
-            throw new DuplicateResourceException("Receipt number already exists: " + receiptNumber);
+        if (receiptRepository.existsByReceiptNumberAndCompanyId(receiptNumber, dto.getCompanyId())) {
+            throw new DuplicateResourceException("Receipt number already exists for the company: " + receiptNumber);
         }
 
 
@@ -68,7 +68,7 @@ public class ReceiptService {
 
 
         Receipt receipt = receiptMapper.toReceipt(dto);
-        
+        receipt.setCompanyId(dto.getCompanyId());
         // Set the generated receipt number
         receipt.setReceiptNumber(receiptNumber);
         
@@ -148,13 +148,11 @@ public class ReceiptService {
     }
 
 
-    public ReceiptResponse getReceiptByNumber(String receiptNumber) {
+    public ReceiptResponse getReceiptByNumber(String receiptNumber,String companyId) {
 
-        Receipt receipt = receiptRepository.findByReceiptNumber(receiptNumber)
+        Receipt receipt = receiptRepository.findByReceiptNumberAndCompanyId(receiptNumber, companyId)
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Receipt not found with number: " + receiptNumber
-                ));
-
+                        "Receipt not found with number: " + receiptNumber + " for company: " + companyId));
         // Since you're using leadId as projectId
         LeadModel lead = leadRepository.findByLeadId(receipt.getProjectId()).orElse(null);
         Customer customer = customerRepository.findByCustomerId(receipt.getCustomerId()).orElse(null);
@@ -200,9 +198,23 @@ public class ReceiptService {
 
 
 
-    public List<ReceiptResponse> getAllReceipts() {
+    public List<ReceiptResponse> getAllReceipts(String companyId) {
+        log.info("Fetching all receipts for companyId: {}", companyId);
+        
+        // Debug: Check all receipts in database to see their companyId values
+        List<Receipt> allReceipts = receiptRepository.findAll();
+        log.info("Total receipts in database: {}", allReceipts.size());
+        allReceipts.forEach(receipt -> 
+            log.debug("Receipt {} has companyId: {}", receipt.getReceiptNumber(), receipt.getCompanyId())
+        );
+        
+        List<Receipt> receipts = receiptRepository.findAllByCompanyId(companyId);
+        log.info("Found {} receipts for companyId: {}", receipts.size(), companyId);
 
-        List<Receipt> receipts = receiptRepository.findAll();
+        if (receipts.isEmpty()) {
+            log.warn("No receipts found for companyId: {}", companyId);
+            return List.of();
+        }
 
         Set<String> projectIds = receipts.stream()
                 .map(Receipt::getProjectId)
@@ -212,10 +224,14 @@ public class ReceiptService {
                 .map(Receipt::getCustomerId)
                 .collect(Collectors.toSet());
 
+        log.info("Project IDs: {}, Customer IDs: {}", projectIds, customerIds);
+
         // Fetch from LeadRepository instead of ProjectRepository
         List<LeadModel> projects = leadRepository.findAllByLeadIdIn(projectIds);
+        log.info("Found {} projects", projects.size());
 
         List<Customer> customers = customerRepository.findAllByCustomerIdIn(customerIds);
+        log.info("Found {} customers", customers.size());
 
         // Map projectId to LeadModel
         Map<String, LeadModel> projectMap = projects.stream()
@@ -272,11 +288,14 @@ public class ReceiptService {
 
 
 
-    public List<ReceiptResponse> getReceiptsByProjectId(String projectId) {
+    public List<ReceiptResponse> getReceiptsByProjectId(String projectId,String companyId) {
+        log.info("Fetching receipts for projectId: {} and companyId: {}", projectId, companyId);
 
-        List<Receipt> receipts = receiptRepository.findAllByProjectId(projectId);
+        List<Receipt> receipts = receiptRepository.findAllByProjectIdAndCompanyId(projectId, companyId);
+        log.info("Found {} receipts for projectId: {} and companyId: {}", receipts.size(), projectId, companyId);
 
         if (receipts.isEmpty()) {
+            log.warn("No receipts found for projectId: {} and companyId: {}", projectId, companyId);
             return List.of();
         }
 
@@ -340,8 +359,8 @@ public class ReceiptService {
 
 
 
-    public UnallocatedReceiptsResponse getUnallocatedReceipts(String projectId) {
-        List<Receipt> receipts = receiptRepository.findAllByProjectId(projectId);
+    public UnallocatedReceiptsResponse getUnallocatedReceipts(String projectId,String companyId) {
+        List<Receipt> receipts = receiptRepository.findAllByProjectIdAndCompanyId(projectId, companyId);
 
         if (receipts.isEmpty()) {
             return new UnallocatedReceiptsResponse(List.of(), 0f);
@@ -407,4 +426,40 @@ public class ReceiptService {
         }
     }
 
+    /**
+     * Debug method to find receipts with null companyId and optionally fix them
+     * This method should be used only for debugging and fixing existing data issues
+     */
+    public List<Receipt> findReceiptsWithNullCompanyId() {
+        log.warn("Searching for receipts with null companyId - this is a debug method");
+        List<Receipt> allReceipts = receiptRepository.findAll();
+        return allReceipts.stream()
+                .filter(receipt -> receipt.getCompanyId() == null || receipt.getCompanyId().trim().isEmpty())
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Fix receipts with null companyId by setting a default companyId
+     * WARNING: This method should be used carefully and only when you know the correct companyId
+     */
+    @Transactional
+    public void fixReceiptsWithNullCompanyId(String defaultCompanyId) {
+        log.warn("Fixing receipts with null companyId by setting default companyId: {}", defaultCompanyId);
+        List<Receipt> receiptsToFix = findReceiptsWithNullCompanyId();
+        
+        if (receiptsToFix.isEmpty()) {
+            log.info("No receipts found with null companyId");
+            return;
+        }
+        
+        log.info("Found {} receipts with null companyId, fixing them...", receiptsToFix.size());
+        
+        for (Receipt receipt : receiptsToFix) {
+            receipt.setCompanyId(defaultCompanyId);
+            receiptRepository.save(receipt);
+            log.info("Fixed receipt {} with companyId: {}", receipt.getReceiptNumber(), defaultCompanyId);
+        }
+        
+        log.info("Successfully fixed {} receipts", receiptsToFix.size());
+    }
 }

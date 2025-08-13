@@ -1,8 +1,6 @@
 package com.medhir.rest.service.payroll;
 
-import com.medhir.rest.dto.payroll.PayrollRequestDTO;
-import com.medhir.rest.dto.payroll.PayrollResponseDTO;
-import com.medhir.rest.dto.payroll.PayrollGenerationResponseDTO;
+import com.medhir.rest.dto.payroll.*;
 import com.medhir.rest.exception.PayrollGenerationException;
 import com.medhir.rest.mapper.payroll.PayrollMapper;
 import com.medhir.rest.model.attendance.DateWiseAttendance;
@@ -10,14 +8,18 @@ import com.medhir.rest.model.employee.EmployeeModel;
 import com.medhir.rest.model.leave.LeaveBalance;
 import com.medhir.rest.model.payroll.PayrollModel;
 import com.medhir.rest.model.settings.CompanyPayrollSettingsModel;
+import com.medhir.rest.model.settings.DesignationModel;
+import com.medhir.rest.model.settings.DepartmentModel;
 import com.medhir.rest.repository.attendance.DateWiseAttendanceRepository;
 import com.medhir.rest.repository.employee.EmployeeRepository;
 import com.medhir.rest.repository.leave.LeaveBalanceRepository;
 import com.medhir.rest.repository.payroll.PayrollRepository;
 import com.medhir.rest.repository.settings.CompanyPayrollSettingsRepository;
+import com.medhir.rest.repository.settings.DesignationRepository;
 import com.medhir.rest.service.leave.LeaveBalanceService;
 import com.medhir.rest.repository.payroll.PayrollGenerationStatusRepository;
 import com.medhir.rest.model.payroll.PayrollGenerationStatusModel;
+import com.medhir.rest.service.settings.DepartmentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -28,6 +30,8 @@ import java.time.YearMonth;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.ArrayList;
+import java.util.Set;
+import java.util.Map;
 import com.medhir.rest.exception.IncompletePayrollException;
 
 @Service
@@ -43,6 +47,8 @@ public class PayrollServiceImpl implements PayrollService {
     private final LeaveBalanceService leaveBalanceService;
     private final CompanyPayrollSettingsRepository companyPayrollSettingsRepository;
     private final PayrollGenerationStatusRepository payrollGenerationStatusRepository;
+    private final DesignationRepository designationRepository;
+    private final DepartmentService departmentService;
 
     @Override
     public PayrollGenerationResponseDTO generatePayroll(PayrollRequestDTO requestDTO) {
@@ -138,7 +144,7 @@ public class PayrollServiceImpl implements PayrollService {
     }
 
     @Override
-    public List<PayrollResponseDTO> getPayrolls(String companyId, int year, int month) {
+    public List<PayrollResponseDTO> getPayrolls(String companyId, int year, int month, String requesterEmployeeId, List<String> requesterRoles) {
         // Check if payroll generation is complete for this company, year, and month
         PayrollGenerationStatusModel status = payrollGenerationStatusRepository
                 .findByCompanyIdAndYearAndMonth(companyId, year, month)
@@ -173,11 +179,89 @@ public class PayrollServiceImpl implements PayrollService {
         log.info("Payroll generation is complete. Fetching payroll data for company: {}, year: {}, month: {}", 
                 companyId, year, month);
 
-        List<PayrollModel> models = payrollRepository.findByCompanyIdAndYearAndMonth(companyId, year, month);
+        // Get all payroll records for the company, year, and month
+        List<PayrollModel> allPayrolls = payrollRepository.findByCompanyIdAndYearAndMonth(companyId, year, month);
+        
+        // Apply authorization filtering
+        List<PayrollModel> filteredPayrolls = filterPayrollsByAuthorization(allPayrolls, requesterEmployeeId, requesterRoles, companyId);
 
-        return models.stream()
+        return filteredPayrolls.stream()
                 .map(payrollMapper::toDTO)
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    public SendPayslipsResponseDTO setSendPayslipsFlag(SendPayslipsRequestDTO requestDTO) {
+        log.info("Setting sendPayslips flag for {} employees", requestDTO.getEmployeeIds().size());
+        
+        List<String> failedEmployeeIds = new ArrayList<>();
+        List<String> failureReasons = new ArrayList<>();
+        int successfulUpdates = 0;
+        
+        for (String employeeId : requestDTO.getEmployeeIds()) {
+            try {
+                // Find all payroll records for this employee and set the flag to true
+                List<PayrollModel> payrollRecords = payrollRepository.findByEmployeeId(employeeId);
+                
+                if (payrollRecords.isEmpty()) {
+                    failedEmployeeIds.add(employeeId);
+                    failureReasons.add("No payroll records found for employee");
+                    log.warn("No payroll records found for employee: {}", employeeId);
+                    continue;
+                }
+                
+                // Update all payroll records for this employee
+                for (PayrollModel payroll : payrollRecords) {
+                    payroll.setSendPayslips(true);
+                }
+                
+                payrollRepository.saveAll(payrollRecords);
+                successfulUpdates++;
+                log.info("Successfully set sendPayslips flag for employee: {}", employeeId);
+                
+            } catch (Exception e) {
+                failedEmployeeIds.add(employeeId);
+                failureReasons.add("Error: " + e.getMessage());
+                log.error("Error setting sendPayslips flag for employee: {}", employeeId, e);
+            }
+        }
+        
+        String message = String.format("Send payslips flag updated. Success: %d, Failed: %d", 
+                successfulUpdates, failedEmployeeIds.size());
+        
+        return SendPayslipsResponseDTO.builder()
+                .message(message)
+                .totalEmployees(requestDTO.getEmployeeIds().size())
+                .successfulUpdates(successfulUpdates)
+                .failedUpdates(failedEmployeeIds.size())
+                .failedEmployeeIds(failedEmployeeIds)
+                .failureReasons(failureReasons)
+                .build();
+    }
+
+    @Override
+    public PayslipResponseDTO getPayslipByEmployeeId(String employeeId, int year, int month) {
+        log.info("Fetching payslip for employee: {} for year: {}, month: {}", employeeId, year, month);
+        
+        // Find payroll record for the specific employee, year, and month
+        PayrollModel payroll = payrollRepository.findByEmployeeIdAndYearAndMonth(employeeId, year, month)
+                .orElseThrow(() -> new IncompletePayrollException(
+                    String.format("No payroll found for employee: %s, year: %d, month: %d", 
+                        employeeId, year, month)
+                ));
+        
+        // Check if sendPayslips flag is true
+        if (!payroll.isSendPayslips()) {
+            throw new IncompletePayrollException(
+                String.format("Payslip not authorized for employee: %s, year: %d, month: %d. " +
+                    "Send payslips flag must be set to true.", employeeId, year, month)
+            );
+        }
+        
+        log.info("Successfully fetched payslip for employee: {} with sendPayslips flag: {}", 
+                employeeId, payroll.isSendPayslips());
+        
+        return payrollMapper.toPayslipDTO(payroll);
     }
 
     /**
@@ -185,7 +269,10 @@ public class PayrollServiceImpl implements PayrollService {
      */
     private void validatePayrollGenerationDates(String companyId, int year, int month) {
         CompanyPayrollSettingsModel settings = companyPayrollSettingsRepository.findByCompanyId(companyId)
-                .orElseThrow(() -> new PayrollGenerationException("No payroll settings found for company: " + companyId));
+                .orElseGet(() -> {
+                    log.warn("No payroll settings found for company: {}. Using default settings for validation.", companyId);
+                    return getDefaultPayrollSettings(companyId);
+                });
 
         // Check if payroll generation is enabled for this month
         if (!settings.isPayrollGenerationAllowed(year, month)) {
@@ -300,8 +387,10 @@ public class PayrollServiceImpl implements PayrollService {
         int roundedEmployeePFThisMonth = (int) Math.round(calculationResult.getEmployeePFThisMonth());
         int roundedOtherAllowancesThisMonth = (int) Math.round(calculationResult.getOtherAllowancesThisMonth());
         int roundedThisMonthSalary = (int) Math.round(calculationResult.getThisMonthSalary());
-        int roundedPhoneReimbursement = (int) Math.round(phoneReimbursementThisMonth);
-        int roundedFuelReimbursement = (int) Math.round(fuelReimbursementThisMonth);
+        int roundedPhoneReimbursementPerMonth = (int) Math.round(phoneReimbursements);
+        int roundedFuelReimbursementPerMonth = (int) Math.round(fuelReimbursements);
+        int roundedPhoneReimbursementThisMonth = (int) Math.round(phoneReimbursementThisMonth);
+        int roundedFuelReimbursementThisMonth = (int) Math.round(fuelReimbursementThisMonth);
         int roundedProfessionalTax = (int) Math.round(calculationResult.getProfessionalTax());
         int roundedNetPay = (int) Math.round(netPay);
 
@@ -309,8 +398,8 @@ public class PayrollServiceImpl implements PayrollService {
 //        boolean isValidCalculation = validatePayrollCalculation(
 //            roundedMonthlyCTC, roundedBasicPerMonth, roundedHraPerMonth,
 //            roundedEmployerPFPerMonth, roundedEmployeePFPerMonth, roundedOtherAllowancesPerMonth,
-//            roundedThisMonthSalary, roundedPhoneReimbursement, roundedFuelReimbursement,
-//            roundedProfessionalTax, roundedNetPay, roundedPaidDays, daysInMonth
+//            roundedThisMonthSalary, roundedPhoneReimbursementThisMonth, roundedFuelReimbursementThisMonth,
+//            roundedProfessionalTax, roundedNetPay, Math.round(paidDays), daysInMonth
 //        );
 //
 //        if (!isValidCalculation) {
@@ -320,12 +409,99 @@ public class PayrollServiceImpl implements PayrollService {
 
         log.info("Employee: {}, Payroll calculation completed successfully. Net Pay: {}", employeeId, roundedNetPay);
 
+        // Fetch additional information for payslip
+        String employeeName = employee.getName();
+        LocalDate dateOfJoining = employee.getJoiningDate();
+        String panNumber = "";
+        if (employee.getIdProofs() != null && employee.getIdProofs().getPanNo() != null) {
+            panNumber = employee.getIdProofs().getPanNo();
+        }
+        String uanNumber = employee.getUanNumber();
+        
+        // Get designation name
+        String designationName = "";
+        if (employee.getDesignation() != null && !employee.getDesignation().isEmpty()) {
+            try {
+                DesignationModel designation = designationRepository.findByDesignationId(employee.getDesignation()).orElse(null);
+                if (designation != null) {
+                    designationName = designation.getName();
+                } else {
+                    designationName = employee.getDesignation(); // Fallback to stored designation
+                }
+            } catch (Exception e) {
+                log.warn("Error fetching designation for employee: {}, using stored designation: {}", 
+                        employeeId, employee.getDesignation());
+                designationName = employee.getDesignation();
+            }
+        }
+
+        // Calculate loss of pay days
+        int lossOfPayDays = daysInMonth - Math.round(paidDays);
+
+        // Fetch leave balance information
+        double leavesTakenInThisMonth = 0.0;
+        double leavesEarnedInThisMonth = 0.0;
+        double compOffEarnedInThisMonth = 0.0;
+        double oldLeaveBalanceFromPreviousMonth = 0.0;
+        double newLeaveBalance = 0.0;
+
+        try {
+            // Get current month leave balance
+            String monthName = getMonthName(month);
+            LeaveBalance currentMonthLeaveBalance = leaveBalanceRepository
+                    .findByEmployeeIdAndMonthAndYear(employeeId, monthName, year)
+                    .orElse(null);
+
+            if (currentMonthLeaveBalance != null) {
+                leavesTakenInThisMonth = currentMonthLeaveBalance.getLeavesTakenInThisMonth();
+                leavesEarnedInThisMonth = currentMonthLeaveBalance.getLeavesEarnedInThisMonth();
+                compOffEarnedInThisMonth = currentMonthLeaveBalance.getCompOffEarnedInThisMonth();
+                newLeaveBalance = currentMonthLeaveBalance.getTotalAvailableBalance();
+            }
+
+            // Get previous month leave balance for old leave balance
+            int prevMonth = month - 1;
+            int prevYear = year;
+            if (prevMonth < 1) {
+                prevMonth = 12;
+                prevYear = year - 1;
+            }
+            String prevMonthName = getMonthName(prevMonth);
+            LeaveBalance previousMonthLeaveBalance = leaveBalanceRepository
+                    .findByEmployeeIdAndMonthAndYear(employeeId, prevMonthName, prevYear)
+                    .orElse(null);
+
+            if (previousMonthLeaveBalance != null) {
+                oldLeaveBalanceFromPreviousMonth = previousMonthLeaveBalance.getTotalAvailableBalance();
+            }
+        } catch (Exception e) {
+            log.warn("Error fetching leave balance information for employee: {} in month {}-{}: {}", 
+                    employeeId, year, month, e.getMessage());
+        }
+
         return PayrollModel.builder()
                 .id("payroll_" + employeeId + "_" + month + "_" + year)
                 .companyId(employee.getCompanyId())
                 .employeeId(employeeId)
                 .year(year)
                 .month(month)
+                
+                // Employee details for payslip
+                .employeeName(employeeName)
+                .dateOfJoining(dateOfJoining)
+                .panNumber(panNumber)
+                .uanNumber(uanNumber)
+                .designationName(designationName)
+                
+                // Leave balance information
+                .leavesTakenInThisMonth(leavesTakenInThisMonth)
+                .leavesEarnedInThisMonth(leavesEarnedInThisMonth)
+                .compOffEarnedInThisMonth(compOffEarnedInThisMonth)
+                .oldLeaveBalanceFromPreviousMonth(oldLeaveBalanceFromPreviousMonth)
+                .newLeaveBalance(newLeaveBalance)
+                .lossOfPayDays(lossOfPayDays)
+                .daysInMonth(daysInMonth)
+                
                 .paidDays(paidDays)
                 .monthlyCTC(roundedMonthlyCTC)
                 
@@ -345,8 +521,10 @@ public class PayrollServiceImpl implements PayrollService {
                 .thisMonthSalary(roundedThisMonthSalary)
                 
                 // Reimbursements (pro-rated)
-                .phoneReimbursement(roundedPhoneReimbursement)
-                .fuelReimbursement(roundedFuelReimbursement)
+                .phoneReimbursementPerMonth(roundedPhoneReimbursementPerMonth)
+                .fuelReimbursementPerMonth(roundedFuelReimbursementPerMonth)
+                .phoneReimbursementThisMonth(roundedPhoneReimbursementThisMonth)
+                .fuelReimbursementThisMonth(roundedFuelReimbursementThisMonth)
                 .arrears(0) // TODO: Fetch from arrears records
                 
                 // Deductions
@@ -357,6 +535,7 @@ public class PayrollServiceImpl implements PayrollService {
                 .otherDeductions(0) // TODO: Fetch from other deduction records
                 
                 .netPay(roundedNetPay)
+                .sendPayslips(false) // Default to false for new payrolls
                 .build();
     }
 
@@ -366,7 +545,7 @@ public class PayrollServiceImpl implements PayrollService {
     private boolean validatePayrollCalculation(
             int monthlyCTC, int basicPerMonth, int hraPerMonth, 
             int employerPFPerMonth, int employeePFPerMonth, int otherAllowancesPerMonth,
-            int thisMonthSalary, int phoneReimbursement, int fuelReimbursement,
+            int thisMonthSalary, int phoneReimbursementThisMonth, int fuelReimbursementThisMonth,
             int professionalTax, int netPay, int paidDays, int daysInMonth) {
         
         // Validate monthly components add up to monthly CTC
@@ -393,7 +572,7 @@ public class PayrollServiceImpl implements PayrollService {
         }
         
         // Validate net pay calculation
-        int expectedNetPay = thisMonthSalary - employeePFThisMonth - employerPFThisMonth - professionalTax + phoneReimbursement + fuelReimbursement;
+        int expectedNetPay = thisMonthSalary - employeePFThisMonth - employerPFThisMonth - professionalTax + phoneReimbursementThisMonth + fuelReimbursementThisMonth;
         boolean netPayValid = Math.abs(expectedNetPay - netPay) <= 1;
         
         // Log validation results
@@ -864,6 +1043,7 @@ public class PayrollServiceImpl implements PayrollService {
     private CompanyPayrollSettingsModel getDefaultPayrollSettings(String companyId) {
         CompanyPayrollSettingsModel defaultSettings = new CompanyPayrollSettingsModel();
         defaultSettings.setCompanyId(companyId);
+        defaultSettings.setSettingsId("default_" + companyId);
         defaultSettings.setBasicPercentage(40.0);
         defaultSettings.setHraPercentage(40.0);
         defaultSettings.setEmployerPfPercentage(12.0);
@@ -872,6 +1052,9 @@ public class PayrollServiceImpl implements PayrollService {
         defaultSettings.setProfessionalTaxThreshold(25000.0);
         defaultSettings.setProfessionalTaxAmountAboveThreshold(200.0);
         defaultSettings.setProfessionalTaxAmountBelowThreshold(0.0);
+        // Set default payroll date restrictions
+        defaultSettings.setPayrollEnablementDate(1); // 1st of month
+        defaultSettings.setFreezeAfterDays(15); // 15 days after month end
         return defaultSettings;
     }
 
@@ -950,8 +1133,67 @@ public class PayrollServiceImpl implements PayrollService {
         public double getEmployerPFThisMonth() { return employerPFThisMonth; }
         public double getOtherAllowancesPerMonth() { return otherAllowancesPerMonth; }
         public double getOtherAllowancesThisMonth() { return otherAllowancesThisMonth; }
-        public double getThisMonthSalary() { return thisMonthSalary; }
-        public double getNetPay() { return netPay; }
-        public double getProfessionalTax() { return professionalTax; }
+                 public double getThisMonthSalary() { return thisMonthSalary; }
+         public double getNetPay() { return netPay; }
+         public double getProfessionalTax() { return professionalTax; }
+     }
+
+    /**
+     * Filter payrolls based on authorization rules similar to employee filtering
+     */
+    private List<PayrollModel> filterPayrollsByAuthorization(List<PayrollModel> allPayrolls, String requesterEmployeeId, List<String> requesterRoles, String companyId) {
+        // If requester is company head, return all payrolls
+        if (requesterRoles != null && requesterRoles.contains("COMPANY_HEAD")) {
+            return allPayrolls;
+        }
+
+        // Fetch requester employee
+        EmployeeModel requester = employeeRepository.findByEmployeeId(requesterEmployeeId).orElse(null);
+        log.info("requester {}", requester);
+        if (requester == null) {
+            return new ArrayList<>();
+        }
+
+        // Get all departments with HR module
+        List<DepartmentModel> allDepartments = departmentService.getDepartmentsByCompanyId(companyId);
+        Set<String> hrDepartmentIds = allDepartments.stream()
+                .filter(dept -> dept.getAssignedModules() != null)
+                .filter(dept -> dept.getAssignedModules().stream()
+                        .anyMatch(module -> "MOD_HR".equals(module.getModuleId())))
+                .map(DepartmentModel::getDepartmentId)
+                .collect(Collectors.toSet());
+        
+        log.info("HR department IDs: {}", hrDepartmentIds);
+        
+        // Get all employees in the company to check their departments and reporting relationships
+        List<EmployeeModel> allEmployees = employeeRepository.findByCompanyId(companyId);
+        Map<String, EmployeeModel> employeeMap = allEmployees.stream()
+                .collect(Collectors.toMap(EmployeeModel::getEmployeeId, e -> e));
+        
+        // Filter payrolls based on authorization rules
+        List<PayrollModel> filtered = allPayrolls.stream()
+                .filter(payroll -> {
+                    EmployeeModel employee = employeeMap.get(payroll.getEmployeeId());
+                    if (employee == null) {
+                        return false; // Skip if employee not found
+                    }
+                    
+                    // Exclude COMPANY_HEAD role employees
+                    if (employee.getRoles() != null && employee.getRoles().contains("COMPANY_HEAD")) {
+                        return false;
+                    }
+                    
+                    // If employee is in HR department, check if they report to requester
+                    if (hrDepartmentIds.contains(employee.getDepartment())) {
+                        return requesterEmployeeId.equals(employee.getReportingManager());
+                    }
+                    
+                    // If not in HR department, include them
+                    return true;
+                })
+                .collect(Collectors.toList());
+
+        log.info("Filtered payrolls: {} out of {} total", filtered.size(), allPayrolls.size());
+        return filtered;
     }
-}
+ }

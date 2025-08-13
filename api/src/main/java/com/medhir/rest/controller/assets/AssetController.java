@@ -65,14 +65,100 @@ public class AssetController {
     }
 
     /**
-     * Get asset by MongoDB ID
-     * @param id MongoDB Asset ID
+     * Get asset by Asset ID (e.g., IT-LAP-1000, D-03-3001)
+     * This endpoint takes precedence over the generic {id} endpoint for asset IDs
+     * @param assetId Asset ID (e.g., IT-LAP-1000)
+     * @return Asset details
+     */
+    @GetMapping("/by-asset-id/{assetId}")
+    public ResponseEntity<Asset> getAssetByAssetIdDirect(@PathVariable String assetId) {
+        try {
+            String companyId = extractCompanyIdFromJWT();
+            Asset asset = assetService.getAssetByAssetId(companyId, assetId);
+            return ResponseEntity.ok(asset);
+        } catch (Exception e) {
+            System.err.println("Error in getAssetByAssetIdDirect endpoint with assetId: " + assetId + ", Error: " + e.getMessage());
+            throw e;
+        }
+    }
+
+    /**
+     * Get asset by Asset ID - Alternative endpoint for direct asset ID lookup
+     * This endpoint will work for asset IDs like IT-LAP-1000
+     * @param assetId Asset ID (e.g., IT-LAP-1000)
+     * @return Asset details
+     */
+    @GetMapping("/asset-id/{assetId}")
+    public ResponseEntity<Asset> getAssetByAssetIdAlternative(@PathVariable String assetId) {
+        try {
+            String companyId = extractCompanyIdFromJWT();
+            Asset asset = assetService.getAssetByAssetId(companyId, assetId);
+            return ResponseEntity.ok(asset);
+        } catch (Exception e) {
+            System.err.println("Error in getAssetByAssetIdAlternative endpoint with assetId: " + assetId + ", Error: " + e.getMessage());
+            throw e;
+        }
+    }
+
+    /**
+     * Get asset by Asset ID - Direct lookup endpoint
+     * This endpoint will work for asset IDs like IT-LAP-1000
+     * @param assetId Asset ID (e.g., IT-LAP-1000)
+     * @return Asset details
+     */
+    @GetMapping("/lookup/{assetId}")
+    public ResponseEntity<Asset> getAssetByAssetIdLookup(@PathVariable String assetId) {
+        try {
+            String companyId = extractCompanyIdFromJWT();
+            Asset asset = assetService.getAssetByAssetId(companyId, assetId);
+            return ResponseEntity.ok(asset);
+        } catch (Exception e) {
+            System.err.println("Error in getAssetByAssetIdLookup endpoint with assetId: " + assetId + ", Error: " + e.getMessage());
+            throw e;
+        }
+    }
+
+    /**
+     * Get asset by MongoDB ID or Asset ID (auto-detects format)
+     * 
+     * This endpoint automatically detects whether the provided ID is:
+     * - An asset ID (e.g., "IT-LAP-1000", "D-03-3001") - contains letters and hyphens
+     * - A MongoDB ObjectId (e.g., "507f1f77bcf86cd799439011") - 24-character hex string
+     * 
+     * @param id MongoDB Asset ID or Asset ID (e.g., IT-LAP-1000)
      * @return Asset details
      */
     @GetMapping("/{id}")
     public ResponseEntity<Asset> getAssetById(@PathVariable String id) {
-        Asset asset = assetService.getAssetById(id);
-        return ResponseEntity.ok(asset);
+        try {
+            // Debug logging
+            System.out.println("DEBUG: Processing request for id: " + id);
+            System.out.println("DEBUG: id.matches(\".*[A-Za-z].*\") = " + id.matches(".*[A-Za-z].*"));
+            System.out.println("DEBUG: id.contains(\"-\") = " + id.contains("-"));
+            
+            // Check if this looks like an asset ID
+            // Asset ID: contains letters and hyphens, NOT a 24-character hex string (MongoDB ObjectId)
+            // Examples: "IT-LAP-1000", "D-03-3001"
+            if (id.matches(".*[A-Za-z].*") && id.contains("-") && !id.matches("^[a-f0-9]{24}$")) {
+                System.out.println("DEBUG: Detected as Asset ID, calling getAssetByAssetId");
+                // This looks like an asset ID, use the asset ID endpoint
+                String companyId = extractCompanyIdFromJWT();
+                System.out.println("DEBUG: Extracted companyId: " + companyId);
+                System.out.println("DEBUG: Searching for asset with companyId: " + companyId + " and assetId: " + id);
+                Asset asset = assetService.getAssetByAssetId(companyId, id);
+                System.out.println("DEBUG: Found asset: " + (asset != null ? asset.getAssetId() : "null"));
+                return ResponseEntity.ok(asset);
+            } else {
+                System.out.println("DEBUG: Detected as MongoDB ID, calling getAssetById");
+                // This looks like a MongoDB ID, use the MongoDB ID endpoint
+                Asset asset = assetService.getAssetById(id);
+                return ResponseEntity.ok(asset);
+            }
+        } catch (Exception e) {
+            // Log the error for debugging
+            System.err.println("Error in getAssetById endpoint with id: " + id + ", Error: " + e.getMessage());
+            throw e;
+        }
     }
 
     /**
@@ -568,6 +654,21 @@ public class AssetController {
     }
     
     /**
+     * Get assets by company
+     * @param companyId Company ID
+     * @return List of assets for the company
+     */
+    @GetMapping("/company/{companyId}")
+    public ResponseEntity<List<Asset>> getAssetsByCompany(@PathVariable String companyId) {
+        try {
+            List<Asset> companyAssets = assetService.getAssetsByCompany(companyId);
+            return ResponseEntity.ok(companyAssets);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(null);
+        }
+    }
+    
+    /**
      * Get assets by company with enhanced response
      * @param companyId Company ID
      * @return List of enhanced asset responses for the company
@@ -575,13 +676,7 @@ public class AssetController {
     @GetMapping("/company/{companyId}/enhanced")
     public ResponseEntity<List<AssetEnhancedResponseDTO>> getAssetsByCompanyEnhanced(@PathVariable String companyId) {
         try {
-            // TODO: Add method to AssetService to get assets by company
-            // For now, we'll get all assets and filter by company
-            List<AssetEnhancedResponseDTO> allAssets = assetService.getAllAssetsEnhanced();
-            List<AssetEnhancedResponseDTO> companyAssets = allAssets.stream()
-                    .filter(asset -> companyId.equals(asset.getCompanyId()))
-                    .collect(java.util.stream.Collectors.toList());
-            
+            List<AssetEnhancedResponseDTO> companyAssets = assetService.getAssetsByCompanyEnhanced(companyId);
             return ResponseEntity.ok(companyAssets);
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(null);
@@ -591,7 +686,17 @@ public class AssetController {
     //   Get asset invoice file URL
     @GetMapping("/{id}/invoice-url")
     public ResponseEntity<Map<String, String>> getAssetInvoiceUrl(@PathVariable String id) {
-        Asset asset = assetService.getAssetById(id);
+        Asset asset;
+        // Check if this looks like an asset ID (contains letters and hyphens)
+        if (id.matches(".*[A-Za-z].*") && id.contains("-")) {
+            // This looks like an asset ID, use the asset ID endpoint
+            String companyId = extractCompanyIdFromJWT();
+            asset = assetService.getAssetByAssetId(companyId, id);
+        } else {
+            // This looks like a MongoDB ID, use the MongoDB ID endpoint
+            asset = assetService.getAssetById(id);
+        }
+        
         if (asset.getInvoiceScanUrl() != null && !asset.getInvoiceScanUrl().isEmpty()) {
             return ResponseEntity.ok(Map.of("invoiceUrl", asset.getInvoiceScanUrl()));
         } else {
@@ -602,7 +707,17 @@ public class AssetController {
     //  Download asset invoice file
     @GetMapping("/{id}/invoice-download")
     public ResponseEntity<?> downloadAssetInvoice(@PathVariable String id) {
-        Asset asset = assetService.getAssetById(id);
+        Asset asset;
+        // Check if this looks like an asset ID (contains letters and hyphens)
+        if (id.matches(".*[A-Za-z].*") && id.contains("-")) {
+            // This looks like an asset ID, use the asset ID endpoint
+            String companyId = extractCompanyIdFromJWT();
+            asset = assetService.getAssetByAssetId(companyId, id);
+        } else {
+            // This looks like a MongoDB ID, use the MongoDB ID endpoint
+            asset = assetService.getAssetById(id);
+        }
+        
         if (asset.getInvoiceScanUrl() != null && !asset.getInvoiceScanUrl().isEmpty()) {
             // TODO: Implement proper download functionality using streamImageFromMinio or create downloadFile method
             return ResponseEntity.status(501).body("Download functionality not implemented");
@@ -668,18 +783,24 @@ public class AssetController {
     }
 
     private String extractCompanyIdFromJWT() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null) {
-            throw new RuntimeException("Authentication not found - user may not be logged in");
+        try {
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            if (authentication == null) {
+                throw new RuntimeException("Authentication not found - user may not be logged in");
+            }
+            Object details = authentication.getDetails();
+            if (!(details instanceof Map)) {
+                throw new RuntimeException("Invalid authentication details format");
+            }
+            String companyId = (String) ((Map<?, ?>) details).get("companyId");
+            if (companyId == null || companyId.trim().isEmpty()) {
+                throw new RuntimeException("Company ID not found in authentication details");
+            }
+            System.out.println("DEBUG: Successfully extracted companyId: " + companyId);
+            return companyId;
+        } catch (Exception e) {
+            System.err.println("DEBUG: Error extracting companyId from JWT: " + e.getMessage());
+            throw e;
         }
-        Object details = authentication.getDetails();
-        if (!(details instanceof Map)) {
-            throw new RuntimeException("Invalid authentication details format");
-        }
-        String companyId = (String) ((Map<?, ?>) details).get("companyId");
-        if (companyId == null || companyId.trim().isEmpty()) {
-            throw new RuntimeException("Company ID not found in authentication details");
-        }
-        return companyId;
     }
 } 

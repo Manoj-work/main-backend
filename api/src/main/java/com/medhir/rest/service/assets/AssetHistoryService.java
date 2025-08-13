@@ -69,11 +69,7 @@ public class AssetHistoryService {
             event.setAssignedOldEmployee(oldName);
             event.setAssignedNewEmployee(newName);
             event.setField("Assigned Employee");
-        } else if ("assignedTo".equals(field)) {
-            // assignedTo already carries name
-            event.setAssignedOldEmployee(oldValue);
-            event.setAssignedNewEmployee(newValue);
-            event.setField("Assigned Employee");
+
         } else if ("assignedDepartment".equals(field) || "assignedDepartmentId".equals(field)) {
             String oldDept = "assignedDepartment".equals(field) ? oldValue : resolveDepartmentName(oldValue);
             String newDept = "assignedDepartment".equals(field) ? newValue : resolveDepartmentName(newValue);
@@ -94,7 +90,7 @@ public class AssetHistoryService {
             event.setNewLocation(newLocationName);
             event.setField("Location");
             event.setEventType("Location Changed");
-        } else if ("assignedEmployeeId".equals(field) || "assignedTo".equals(field) ||
+        } else if ("assignedEmployeeId".equals(field) ||
                    "assignedDepartment".equals(field) || "assignedDepartmentId".equals(field)) {
             // Any assignment-related single-field change should be labeled uniformly
             event.setEventType("Assignment Changed");
@@ -107,7 +103,7 @@ public class AssetHistoryService {
     /**
      * Record a single UPDATE event containing multiple structured diffs.
      * The maps should include raw values (ids or names). This method will resolve names when possible.
-     * Supported keys in maps: assignedEmployeeId, assignedTo, assignedDepartment, assignedDepartmentId, statusLabelId, locationId
+     * Supported keys in maps: assignedEmployeeId, assignedDepartment, assignedDepartmentId, statusLabelId, locationId
      */
     public void recordCombinedUpdate(
             String companyId,
@@ -125,8 +121,8 @@ public class AssetHistoryService {
         event.setEventType("UPDATE");
 
         // Assigned employee
-        String oldEmp = pick(oldValues, "assignedTo", "assignedEmployeeId");
-        String newEmp = pick(newValues, "assignedTo", "assignedEmployeeId");
+        String oldEmp = pick(oldValues, "assignedEmployeeId", "assignedEmployeeId");
+        String newEmp = pick(newValues, "assignedEmployeeId", "assignedEmployeeId");
         if (oldEmp != null || newEmp != null) {
             event.setAssignedOldEmployee(resolveEmployeeName(companyId, oldEmp));
             event.setAssignedNewEmployee(resolveEmployeeName(companyId, newEmp));

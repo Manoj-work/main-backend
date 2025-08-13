@@ -30,7 +30,7 @@ public class AssetEnhancedResponseDTO {
     private String location;
     private String statusLabelId;
     private String statusLabelName;
-    private String assignedTo;
+
     private String assignedDepartment;
     private String assignmentDate;
     
@@ -115,7 +115,7 @@ public class AssetEnhancedResponseDTO {
         completeData.put("location", location);
         completeData.put("statusLabelId", statusLabelId);
         completeData.put("statusLabelName", statusLabelName);
-        completeData.put("assignedTo", assignedTo);
+
         completeData.put("assignedDepartment", assignedDepartment);
         completeData.put("assignmentDate", assignmentDate);
         

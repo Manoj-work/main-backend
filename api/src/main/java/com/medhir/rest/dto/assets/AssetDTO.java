@@ -36,17 +36,11 @@ public class AssetDTO {
     
     private String statusLabelId;
     
-    @Size(max = 100, message = "Assigned to must not exceed 100 characters")
-    private String assignedTo;
-    
     @Pattern(regexp = "^\\d{4}-\\d{2}-\\d{2}$", message = "Purchase date must be in YYYY-MM-DD format")
     private String purchaseDate;
     
     @Min(value = 0, message = "Purchase cost must be non-negative")
     private Double purchaseCost;
-    
-    @Size(max = 100, message = "Vendor ID must not exceed 100 characters")
-    private String vendorId;
     
     @Size(max = 100, message = "Invoice number must not exceed 100 characters")
     private String invoiceNumber;
@@ -65,13 +59,13 @@ public class AssetDTO {
     private Double gstRate;
     
     @Size(max = 100, message = "Assigned department must not exceed 100 characters")
-    @JsonAlias({"assignedToTeam"})
     private String assignedDepartment;
 
     // IDs for assignment references
     private String assignedDepartmentId;
     private String assignedEmployeeId;
     private String assignedDepartmentName;
+    private String assignedTo;
     
     @Pattern(regexp = "^\\d{4}-\\d{2}-\\d{2}$", message = "Assignment date must be in YYYY-MM-DD format")
     private String assignmentDate;

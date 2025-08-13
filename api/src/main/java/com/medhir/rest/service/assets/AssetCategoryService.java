@@ -175,8 +175,7 @@ public class AssetCategoryService {
         subCategory.setSubCategoryId("SUB-" + snowflakeIdGenerator.nextId());
         subCategory.setCategoryId(categoryId);
         subCategory.setName(subCategoryDTO.getName());
-        subCategory.setDescription(subCategoryDTO.getDescription()); // Can be null
-        subCategory.setSubCategoryCode(generateCategoryCode(subCategoryDTO.getName()));
+        // No need to generate subCategoryCode anymore
         subCategory.setIsActive(true);
         subCategory.setCreatedAt(LocalDateTime.now());
         subCategory.setUpdatedAt(LocalDateTime.now());
@@ -207,14 +206,10 @@ public class AssetCategoryService {
         
         // Update fields
         subCategory.setName(subCategoryDTO.getName());
-        subCategory.setDescription(subCategoryDTO.getDescription()); // Can be null
         subCategory.setUpdatedAt(LocalDateTime.now());
         subCategory.setUpdatedBy(userId);
         
-        // Update code if name changed
-        if (!subCategory.getName().equals(subCategoryDTO.getName())) {
-            subCategory.setSubCategoryCode(generateCategoryCode(subCategoryDTO.getName()));
-        }
+        // No need to generate subCategoryCode anymore
         
         AssetSubCategory saved = subCategoryRepository.save(subCategory);
         return mapSubCategoryToDTO(saved);
@@ -304,8 +299,6 @@ public class AssetCategoryService {
         dto.setSubCategoryId(subCategory.getSubCategoryId());
         dto.setCategoryId(subCategory.getCategoryId());
         dto.setName(subCategory.getName());
-        dto.setSubCategoryCode(subCategory.getSubCategoryCode());
-        dto.setDescription(subCategory.getDescription());
         dto.setIsActive(subCategory.getIsActive());
         dto.setCreatedBy(subCategory.getCreatedBy());
         dto.setUpdatedBy(subCategory.getUpdatedBy());
@@ -320,7 +313,6 @@ public class AssetCategoryService {
         dto.setSubCategoryId(subCategory.getSubCategoryId());
         dto.setCategoryId(subCategory.getCategoryId());
         dto.setName(subCategory.getName());
-        dto.setSubCategoryCode(subCategory.getSubCategoryCode());
         dto.setIsActive(subCategory.getIsActive());
         dto.setCreatedBy(subCategory.getCreatedBy());
         dto.setUpdatedBy(subCategory.getUpdatedBy());

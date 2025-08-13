@@ -29,19 +29,17 @@ public class AssetMapper {
         dto.setSubcategoryId(asset.getSubcategoryId());
         dto.setLocationId(asset.getLocationId());
         dto.setStatusLabelId(asset.getStatusLabelId());
-        dto.setAssignedTo(asset.getAssignedTo());
         dto.setPurchaseDate(asset.getPurchaseDate());
         dto.setPurchaseCost(asset.getPurchaseCost());
-        dto.setVendorId(asset.getVendorId());
         dto.setInvoiceNumber(asset.getInvoiceNumber());
         dto.setWarrantyExpiry(asset.getWarrantyExpiry());
         dto.setInvoiceScanUrl(asset.getInvoiceScanUrl());
         dto.setCustomFields(asset.getCustomFields());
         dto.setGstRate(asset.getGstRate());
-        dto.setAssignedDepartment(asset.getAssignedToTeam());
+        dto.setAssignedDepartment(asset.getAssignedDepartment());
         dto.setAssignedDepartmentId(asset.getAssignedDepartmentId());
         dto.setAssignedEmployeeId(asset.getAssignedEmployeeId());
-        dto.setAssignedDepartmentName(asset.getAssignedDepartmentName());
+        dto.setAssignedTo(asset.getAssignedTo());
         dto.setAssignmentDate(asset.getAssignmentDate());
         dto.setFormData(asset.getFormData());
         
@@ -60,19 +58,17 @@ public class AssetMapper {
         asset.setSubcategoryId(dto.getSubcategoryId());
         asset.setLocationId(dto.getLocationId());
         asset.setStatusLabelId(dto.getStatusLabelId());
-        asset.setAssignedTo(dto.getAssignedTo());
         asset.setPurchaseDate(dto.getPurchaseDate());
         asset.setPurchaseCost(dto.getPurchaseCost());
-        asset.setVendorId(dto.getVendorId());
         asset.setInvoiceNumber(dto.getInvoiceNumber());
         asset.setWarrantyExpiry(dto.getWarrantyExpiry());
         asset.setInvoiceScanUrl(dto.getInvoiceScanUrl());
         asset.setCustomFields(dto.getCustomFields());
         asset.setGstRate(dto.getGstRate());
-        asset.setAssignedToTeam(dto.getAssignedDepartment());
+        asset.setAssignedDepartment(dto.getAssignedDepartment());
         asset.setAssignedDepartmentId(dto.getAssignedDepartmentId());
         asset.setAssignedEmployeeId(dto.getAssignedEmployeeId());
-        asset.setAssignedDepartmentName(dto.getAssignedDepartmentName());
+        asset.setAssignedTo(dto.getAssignedTo());
         asset.setAssignmentDate(dto.getAssignmentDate());
         asset.setFormData(dto.getFormData());
         
@@ -96,19 +92,17 @@ public class AssetMapper {
         response.setSubcategoryId(asset.getSubcategoryId());
         response.setLocationId(asset.getLocationId());
         response.setStatusLabelId(asset.getStatusLabelId());
-        response.setAssignedTo(asset.getAssignedTo());
         response.setPurchaseDate(asset.getPurchaseDate());
         response.setPurchaseCost(asset.getPurchaseCost());
-        response.setVendorId(asset.getVendorId());
         response.setInvoiceNumber(asset.getInvoiceNumber());
         response.setWarrantyExpiry(asset.getWarrantyExpiry());
         response.setInvoiceScanUrl(asset.getInvoiceScanUrl());
         response.setCustomFields(asset.getCustomFields());
         response.setGstRate(asset.getGstRate());
-        response.setAssignedDepartment(asset.getAssignedToTeam());
+        response.setAssignedDepartment(asset.getAssignedDepartment());
         response.setAssignedDepartmentId(asset.getAssignedDepartmentId());
         response.setAssignedEmployeeId(asset.getAssignedEmployeeId());
-        response.setAssignedDepartmentName(asset.getAssignedDepartmentName());
+        response.setAssignedTo(asset.getAssignedTo());
         response.setAssignmentDate(asset.getAssignmentDate());
         response.setFormData(asset.getFormData());
         

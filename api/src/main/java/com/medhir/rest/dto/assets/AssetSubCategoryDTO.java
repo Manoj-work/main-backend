@@ -24,17 +24,11 @@ public class AssetSubCategoryDTO {
     @Size(max = 255, message = "Sub-category name must not exceed 255 characters")
     private String name;
     
-    private String subCategoryCode;
-    
     private String prefix;
     
-    private Integer nextSequence;
+    private Integer suffix;
     
-    @JsonProperty("assetId")
-    private String lastAssetId;
-    
-    @Size(max = 1000, message = "Description must not exceed 1000 characters")
-    private String description;
+
     
     private Boolean isActive = true;
     

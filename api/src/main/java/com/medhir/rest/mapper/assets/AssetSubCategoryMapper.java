@@ -17,17 +17,14 @@ public class AssetSubCategoryMapper {
         entity.setSubCategoryId(dto.getSubCategoryId());
         entity.setCategoryId(dto.getCategoryId());
         entity.setName(dto.getName());
-        entity.setSubCategoryCode(dto.getSubCategoryCode());
-        entity.setPrefix(dto.getPrefix());
-        entity.setDescription(dto.getDescription());
+        if (dto.getPrefix() != null) {
+            entity.setPrefix(dto.getPrefix());
+        }
         entity.setIsActive(dto.getIsActive());
         entity.setCreatedBy(dto.getCreatedBy());
         entity.setUpdatedBy(dto.getUpdatedBy());
-        if (dto.getNextSequence() != null) {
-            entity.setNextSequence(dto.getNextSequence());
-        }
-        if (dto.getLastAssetId() != null) {
-            entity.setLastAssetId(dto.getLastAssetId());
+        if (dto.getSuffix() != null) {
+            entity.setSuffix(dto.getSuffix());
         }
         
         return entity;
@@ -43,14 +40,11 @@ public class AssetSubCategoryMapper {
         dto.setSubCategoryId(entity.getSubCategoryId());
         dto.setCategoryId(entity.getCategoryId());
         dto.setName(entity.getName());
-        dto.setSubCategoryCode(entity.getSubCategoryCode());
         dto.setPrefix(entity.getPrefix());
-        dto.setDescription(entity.getDescription());
         dto.setIsActive(entity.getIsActive());
         dto.setCreatedBy(entity.getCreatedBy());
         dto.setUpdatedBy(entity.getUpdatedBy());
-        dto.setNextSequence(entity.getNextSequence());
-        dto.setLastAssetId(entity.getLastAssetId());
+        dto.setSuffix(entity.getSuffix());
         
         return dto;
     }
@@ -61,19 +55,15 @@ public class AssetSubCategoryMapper {
         }
         
         entity.setName(dto.getName());
-        entity.setSubCategoryCode(dto.getSubCategoryCode());
         if (dto.getPrefix() != null) {
             entity.setPrefix(dto.getPrefix());
         }
-        entity.setDescription(dto.getDescription());
         entity.setIsActive(dto.getIsActive());
         entity.setUpdatedBy(dto.getUpdatedBy());
-        if (dto.getNextSequence() != null) {
-            int bounded = Math.max(1, Math.min(9999, dto.getNextSequence()));
-            entity.setNextSequence(bounded);
+        if (dto.getSuffix() != null) {
+            int bounded = Math.max(1, Math.min(9999, dto.getSuffix()));
+            entity.setSuffix(bounded);
         }
-        if (dto.getLastAssetId() != null) {
-            entity.setLastAssetId(dto.getLastAssetId());
-        }
+
     }
 } 

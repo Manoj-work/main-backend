@@ -5,7 +5,7 @@ import com.medhir.rest.model.assets.Category;
 import com.medhir.rest.model.assets.Location;
 import com.medhir.rest.model.assets.StatusLabel;
 import com.medhir.rest.model.assets.CustomField;
-import com.medhir.rest.model.assets.IDFormatting;
+
 import com.medhir.rest.dto.assets.CategoryDTO;
 import com.medhir.rest.dto.assets.LocationDTO;
 import com.medhir.rest.dto.assets.LocationGetDTO;
@@ -15,7 +15,7 @@ import com.medhir.rest.dto.assets.CustomFieldDTO;
 import com.medhir.rest.dto.assets.CategoryGetDTO;
 import com.medhir.rest.dto.assets.AssetSubCategoryDTO;
 import com.medhir.rest.dto.assets.AssetSubCategoryGetDTO;
-import com.medhir.rest.dto.assets.IDFormattingDTO;
+
 import com.medhir.rest.service.assets.AssetIdGeneratorService;
 import com.medhir.rest.model.assets.Category.AssetSubCategory;
 import com.medhir.rest.repository.assets.AssetSubCategoryRepository;
@@ -660,49 +660,7 @@ public class AssetSettingController {
         return ResponseEntity.ok(Map.of("message", "Custom field deleted successfully"));
     }
 
-    // ID Formatting endpoints
-    @GetMapping("/id-formatting")
-    public ResponseEntity<List<IDFormatting>> getAllIDFormattings() {
-        List<IDFormatting> idFormattings = assetSettingService.getAllIDFormattings();
-        return ResponseEntity.ok(idFormattings);
-    }
 
-    @GetMapping("/id-formatting/category/{categoryId}")
-    public ResponseEntity<IDFormatting> getIDFormattingByCategoryId(@PathVariable String categoryId) {
-        IDFormatting idFormatting = assetSettingService.getIDFormattingByCategoryId(categoryId);
-        return ResponseEntity.ok(idFormatting);
-    }
-
-    @GetMapping("/id-formatting/id/{idFormattingId}")
-    public ResponseEntity<IDFormatting> getIDFormattingByIdFormattingId(@PathVariable String idFormattingId) {
-        IDFormatting idFormatting = assetSettingService.getIDFormattingByIdFormattingId(idFormattingId);
-        return ResponseEntity.ok(idFormatting);
-    }
-
-    @PostMapping("/id-formatting")
-    public ResponseEntity<Map<String, String>> createIDFormatting(@RequestBody IDFormattingDTO idFormattingDTO) {
-        assetSettingService.createIDFormatting(idFormattingDTO);
-        return ResponseEntity.ok(Map.of("message", "ID formatting created successfully"));
-    }
-
-    @PatchMapping("/id-formatting/category/{categoryId}")
-    public ResponseEntity<Map<String, String>> updateIDFormatting(@PathVariable String categoryId, @RequestBody IDFormattingDTO idFormattingDTO) {
-        assetSettingService.updateIDFormattingByCategoryId(categoryId, idFormattingDTO);
-        return ResponseEntity.ok(Map.of("message", "ID formatting updated successfully"));
-    }
-
-    @DeleteMapping("/id-formatting/category/{categoryId}")
-    public ResponseEntity<Map<String, String>> deleteIDFormatting(@PathVariable String categoryId) {
-        assetSettingService.deleteIDFormattingByCategoryId(categoryId);
-        return ResponseEntity.ok(Map.of("message", "ID formatting deleted successfully"));
-    }
-
-    // Asset ID Generation endpoints
-    @GetMapping("/id-formatting/preview/{categoryId}")
-    public ResponseEntity<Map<String, String>> previewNextAssetId(@PathVariable String categoryId) {
-        String nextAssetId = assetIdGeneratorService.previewNextAssetId(categoryId);
-        return ResponseEntity.ok(Map.of("nextAssetId", nextAssetId));
-    }
     
     // Custom Form endpoints - REMOVED to avoid conflict with CustomFormController
     // All custom form endpoints are now handled by CustomFormController

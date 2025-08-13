@@ -4,19 +4,19 @@ import com.medhir.rest.model.assets.Category;
 import com.medhir.rest.model.assets.Location;
 import com.medhir.rest.model.assets.StatusLabel;
 import com.medhir.rest.model.assets.CustomField;
-import com.medhir.rest.model.assets.IDFormatting;
+
 import com.medhir.rest.model.assets.Category.AssetSubCategory;
 import com.medhir.rest.repository.assets.CategoryRepository;
 import com.medhir.rest.repository.assets.LocationRepository;
 import com.medhir.rest.repository.assets.StatusLabelRepository;
 import com.medhir.rest.repository.assets.CustomFieldRepository;
-import com.medhir.rest.repository.assets.IDFormattingRepository;
+
 import com.medhir.rest.repository.assets.AssetSubCategoryRepository;
 import com.medhir.rest.mapper.assets.CategoryMapper;
 import com.medhir.rest.mapper.assets.LocationMapper;
 import com.medhir.rest.mapper.assets.StatusLabelMapper;
 import com.medhir.rest.mapper.assets.CustomFieldMapper;
-import com.medhir.rest.mapper.assets.IDFormattingMapper;
+
 import com.medhir.rest.mapper.assets.AssetSubCategoryMapper;
 import com.medhir.rest.dto.assets.CategoryDTO;
 import com.medhir.rest.dto.assets.LocationDTO;
@@ -24,7 +24,7 @@ import com.medhir.rest.dto.assets.LocationGetDTO;
 import com.medhir.rest.dto.assets.StatusLabelDTO;
 import com.medhir.rest.dto.assets.StatusLabelGetDTO;
 import com.medhir.rest.dto.assets.CustomFieldDTO;
-import com.medhir.rest.dto.assets.IDFormattingDTO;
+
 import com.medhir.rest.dto.assets.CategoryGetDTO;
 import com.medhir.rest.dto.assets.AssetSubCategoryDTO;
 import com.medhir.rest.dto.assets.AssetSubCategoryGetDTO;
@@ -68,8 +68,7 @@ public class AssetSettingService {
     @Autowired
     private CustomFieldRepository customFieldRepository;
     
-    @Autowired
-    private IDFormattingRepository idFormattingRepository;
+
     
     @Autowired
     private AssetSubCategoryRepository assetSubCategoryRepository;
@@ -86,8 +85,7 @@ public class AssetSettingService {
     @Autowired
     private CustomFieldMapper customFieldMapper;
     
-    @Autowired
-    private IDFormattingMapper idFormattingMapper;
+
     
     @Autowired
     private AssetSubCategoryMapper assetSubCategoryMapper;
@@ -512,40 +510,7 @@ public class AssetSettingService {
         customFieldRepository.deleteById(id);
     }
 
-    // ID Formatting methods
-    public List<IDFormatting> getAllIDFormattings() {
-        return idFormattingRepository.findAll();
-    }
-    
-    public IDFormatting getIDFormattingByCategoryId(String categoryId) {
-        return idFormattingRepository.findByCategoryId(categoryId)
-            .orElseThrow(() -> new RuntimeException("ID Formatting not found for category: " + categoryId));
-    }
-    
-    public IDFormatting getIDFormattingByIdFormattingId(String idFormattingId) {
-        return idFormattingRepository.findByFormattingRuleId(idFormattingId)
-            .orElseThrow(() -> new RuntimeException("ID Formatting not found with ID: " + idFormattingId));
-    }
 
-    public IDFormatting createIDFormatting(IDFormattingDTO idFormattingDTO) {
-        IDFormatting idFormatting = idFormattingMapper.toEntity(idFormattingDTO);
-        // Don't set MongoDB _id - let MongoDB generate ObjectId automatically
-        // Generate business ID using Snowflake
-        String snowflakeId = String.valueOf(snowflakeIdGenerator.nextId());
-        idFormatting.setFormattingRuleId("IDF-" + snowflakeId);
-        return idFormattingRepository.save(idFormatting);
-    }
-
-    public IDFormatting updateIDFormattingByCategoryId(String categoryId, IDFormattingDTO idFormattingDTO) {
-        IDFormatting idFormatting = idFormattingRepository.findByCategoryId(categoryId)
-            .orElseThrow(() -> new RuntimeException("ID Formatting not found for category: " + categoryId));
-        idFormattingMapper.updateEntityFromDTO(idFormattingDTO, idFormatting);
-        return idFormattingRepository.save(idFormatting);
-    }
-    
-    public void deleteIDFormattingByCategoryId(String categoryId) {
-        idFormattingRepository.deleteByCategoryId(categoryId);
-    }
     
     /**
      * Map Location entity to GET DTO (excludes contact fields)
@@ -653,22 +618,20 @@ public class AssetSettingService {
             if (subCategoryDTO.getPrefix() != null) {
                 subCategory.setPrefix(subCategoryDTO.getPrefix());
             }
-            if (subCategoryDTO.getName() != null) {
-                subCategory.setSubCategoryCode(generateSubCategoryCode(subCategoryDTO.getName()));
-            }
-            if (subCategoryDTO.getNextSequence() != null) {
-                int ns = Math.max(1, Math.min(9999, subCategoryDTO.getNextSequence()));
-                subCategory.setNextSequence(ns);
+            
+                        // Set suffix
+            if (subCategoryDTO.getSuffix() != null) {
+                int ns = Math.max(1, Math.min(9999, subCategoryDTO.getSuffix()));
+                subCategory.setSuffix(ns);
             } else {
                 // default when not provided
-                subCategory.setNextSequence(1);
+                subCategory.setSuffix(1);
             }
 
-            // Initialize lastAssetId to current prefix + hyphen + zero-padded nextSequence
-            String prefix = subCategory.getPrefix() != null ? subCategory.getPrefix() : "";
-            int seq = subCategory.getNextSequence() != null ? subCategory.getNextSequence() : 1;
-            String padded = String.format("%04d", seq);
-            subCategory.setLastAssetId(prefix.isEmpty() ? padded : prefix + "-" + padded);
+            // Initialize suffix to current value or default
+            if (subCategory.getSuffix() == null) {
+                subCategory.setSuffix(1);
+            }
             
             AssetSubCategory saved = assetSubCategoryRepository.save(subCategory);
             System.out.println("Subcategory created successfully with ID: " + saved.getSubCategoryId());
@@ -690,9 +653,7 @@ public class AssetSettingService {
         subCategory.setUpdatedBy(userId);  // Set updatedBy field
         
         // Generate sub-category code if name changed
-        if (subCategoryDTO.getName() != null) {
-            subCategory.setSubCategoryCode(generateSubCategoryCode(subCategoryDTO.getName()));
-        }
+                    // Name updated, no need to generate subCategoryCode anymore
         
         assetSubCategoryRepository.save(subCategory);
     }
@@ -705,10 +666,7 @@ public class AssetSettingService {
             assetSubCategoryMapper.updateEntityFromDTO(dto, subCategory);
             subCategory.setUpdatedAt(LocalDateTime.now());
             
-            // Update sub-category code if name changed
-            if (dto.getName() != null && !subCategory.getName().equals(dto.getName())) {
-                subCategory.setSubCategoryCode(generateSubCategoryCode(dto.getName()));
-            }
+            // Name updated, no need to generate subCategoryCode anymore
             
             assetSubCategoryRepository.save(subCategory);
         }
@@ -730,23 +688,15 @@ public class AssetSettingService {
         dto.setSubCategoryId(subCategory.getSubCategoryId());
         dto.setCategoryId(subCategory.getCategoryId());
         dto.setName(subCategory.getName());
-        dto.setSubCategoryCode(subCategory.getSubCategoryCode());
         dto.setPrefix(subCategory.getPrefix());
-        dto.setNextSequence(subCategory.getNextSequence());
-        dto.setLastAssetId(subCategory.getLastAssetId()); // serialized as assetId via @JsonProperty
+        dto.setSuffix(subCategory.getSuffix());
         dto.setIsActive(subCategory.getIsActive());
         dto.setCreatedBy(subCategory.getCreatedBy());
         dto.setUpdatedBy(subCategory.getUpdatedBy());
         return dto;
     }
 
-    private String generateSubCategoryCode(String name) {
-        if (name == null || name.trim().isEmpty()) {
-            return "SUB";
-        }
-        String cleaned = name.replaceAll("[^a-zA-Z]", "").toUpperCase();
-        return cleaned.length() >= 3 ? cleaned.substring(0, 3) : cleaned;
-    }
+
 
     private String generateCategoryCode(String name) {
         if (name == null || name.trim().isEmpty()) {
@@ -755,4 +705,6 @@ public class AssetSettingService {
         String cleaned = name.replaceAll("[^a-zA-Z]", "").toUpperCase();
         return cleaned.length() >= 3 ? cleaned.substring(0, 3) : cleaned;
     }
+    
+
 } 

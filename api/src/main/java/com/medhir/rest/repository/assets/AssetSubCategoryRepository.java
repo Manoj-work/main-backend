@@ -23,4 +23,6 @@ public interface AssetSubCategoryRepository extends MongoRepository<AssetSubCate
     long deleteBySubCategoryId(String subCategoryId);
     
     long deleteByCategoryId(String categoryId);
+    
+
 } 

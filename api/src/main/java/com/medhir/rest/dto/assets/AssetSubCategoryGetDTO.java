@@ -12,11 +12,8 @@ public class AssetSubCategoryGetDTO {
     private String subCategoryId;
     private String categoryId;
     private String name;
-    private String subCategoryCode;
     private String prefix;
-    private Integer nextSequence;
-    @JsonProperty("assetId")
-    private String lastAssetId;
+    private Integer suffix;
     private Boolean isActive = true;
     private String createdBy;
     private String updatedBy;

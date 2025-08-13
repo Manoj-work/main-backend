@@ -23,4 +23,7 @@ public interface AssetRepository extends MongoRepository<Asset, String> {
     
     // Method to check for assets using a specific category
     long countByCategoryIdAndStatusLabelId(String categoryId, String statusLabelId);
+    
+    // Method to get assets by company ID
+    List<Asset> findByCompanyId(String companyId);
 } 

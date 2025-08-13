@@ -44,12 +44,11 @@ public class AssetCreateRequestDTO {
     private String location; // Human readable location name
     
     private String statusLabelId;
-    private String assignedTo;
-    @JsonAlias({"assignedToTeam"})
     private String assignedDepartment;
     private String assignedDepartmentId;
     private String assignedEmployeeId;
     private String assignedDepartmentName;
+    private String assignedTo;
     
     @Pattern(regexp = "^\\d{4}-\\d{2}-\\d{2}$", message = "Assignment date must be in YYYY-MM-DD format")
     private String assignmentDate;
@@ -67,7 +66,7 @@ public class AssetCreateRequestDTO {
     @Pattern(regexp = "^\\d{4}-\\d{2}-\\d{2}$", message = "Warranty expiry must be in YYYY-MM-DD format")
     private String warrantyExpiryDate;
     
-    private String vendorId;
+
     private String invoiceScanUrl;
     
     // Tax information

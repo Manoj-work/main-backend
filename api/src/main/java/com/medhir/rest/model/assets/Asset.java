@@ -50,22 +50,20 @@ public class Asset {
     @Field("statusLabelId")
     private String statusLabelId;
     
-    @Field("assignedTo")
-    private String assignedTo;
-    
-    @Field("assignedToTeam")
-    private String assignedToTeam;
-    
-    // Explicit department name storage for clarity; kept alongside legacy assignedToTeam
-    @Field("assignedDepartmentName")
-    private String assignedDepartmentName;
-
     // New: store IDs alongside names for assignment
     @Field("assignedDepartmentId")
     private String assignedDepartmentId;
 
     @Field("assignedEmployeeId")
     private String assignedEmployeeId;
+
+    // Department assignment field
+    @Field("assignedDepartment")
+    private String assignedDepartment;
+
+    // Employee assignment field
+    @Field("assignedTo")
+    private String assignedTo;
 
     @Field("assignmentDate")
     private String assignmentDate;
@@ -76,9 +74,6 @@ public class Asset {
     
     @Field("purchaseCost")
     private Double purchaseCost;
-    
-    @Field("vendorId")
-    private String vendorId;
     
     @Field("invoiceNumber")
     private String invoiceNumber;

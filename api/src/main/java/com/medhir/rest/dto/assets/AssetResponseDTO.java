@@ -18,10 +18,8 @@ public class AssetResponseDTO {
     private String subcategoryId;
     private String locationId;
     private String statusLabelId;
-    private String assignedTo;
     private String purchaseDate;
     private Double purchaseCost;
-    private String vendorId;
     private String invoiceNumber;
     private String warrantyExpiry;
     private String invoiceScanUrl;
@@ -31,6 +29,7 @@ public class AssetResponseDTO {
     private String assignedDepartmentId;
     private String assignedEmployeeId;
     private String assignedDepartmentName;
+    private String assignedTo;
     private String assignmentDate;
     
     // Category information

@@ -88,22 +88,12 @@ public class Category {
         @Field("name")
         private String name;
         
-        @Field("subCategoryCode")
-        private String subCategoryCode; // Auto-generated from name (first 3 letters uppercase)
-        
         // Arbitrary prefix for asset ID generation (e.g., "ANYTHING_GOES/ITE-LAP V2")
         @Field("prefix")
         private String prefix;
 
-        // Stores the last Asset ID created for this sub-category (prefix-XXXX)
-        @Field("lastAssetId")
-        private String lastAssetId;
-
-        @Field("nextSequence")
-        private Integer nextSequence = 1;
-
-        @Field("description")
-        private String description;
+        @Field("suffix")
+        private Integer suffix = 1;
         
         @Field("isActive")
         private Boolean isActive = true;
@@ -120,29 +110,18 @@ public class Category {
         @Field("updatedBy")
         private String updatedBy;
         
-        public AssetSubCategory(String categoryId, String name, String description, String createdBy) {
+        public AssetSubCategory(String categoryId, String name, String createdBy) {
             this.categoryId = categoryId;
             this.name = name;
-            this.description = description;
             this.createdBy = createdBy;
             this.isActive = true;
             this.createdAt = LocalDateTime.now();
             this.updatedAt = LocalDateTime.now();
-            this.subCategoryCode = generateSubCategoryCode(name);
-            this.nextSequence = 1;
-        }
-        
-        private String generateSubCategoryCode(String name) {
-            if (name == null || name.trim().isEmpty()) {
-                return "SUB";
-            }
-            String cleaned = name.replaceAll("[^a-zA-Z]", "").toUpperCase();
-            return cleaned.length() >= 3 ? cleaned.substring(0, 3) : cleaned;
+            this.suffix = 1;
         }
         
         public void setName(String name) {
             this.name = name;
-            this.subCategoryCode = generateSubCategoryCode(name);
         }
     }
 } 

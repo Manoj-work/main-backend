@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: 9090
 
 spring:
   application:
@@ -10,7 +10,7 @@ spring:
         - StripPrefix=1
       routes:
         - id: attendance-service
-          uri: https://attendance-dev.medhir.in
+          uri: http://localhost:8082
           predicates:
             - Path=/attendance/**
         - id: minio-service

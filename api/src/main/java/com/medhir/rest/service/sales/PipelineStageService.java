@@ -138,8 +138,8 @@ public class PipelineStageService {
         }
 
         // Updated default stages and their properties
-        String[] defaultStages = {"New", "Assigned", "Semi", "Potential","High Potential","Freeze", "Converted", "Lost", "Junk"};
-        String[] colors = {"#3B82F6", "#10B981", "#F59E0B", "#8B5CF6", "#EF4444", "#6B7280", "#F87171", "#10B981", "#F59E0B"};
+        String[] defaultStages = {"New", "Semi", "Potential","High Potential", "Converted", "Lost", "Junk"};
+        String[] colors = {"#3B82F6", "#F59E0B", "#8B5CF6", "#EF4444","#F87171", "#10B981", "#F59E0B"};
 
         for (int i = 0; i < defaultStages.length; i++) {
             String stageName = defaultStages[i];
@@ -154,21 +154,18 @@ public class PipelineStageService {
             } else if ("Junk".equals(stageName)) {
                 isForm = true;
                 formType = FormType.JUNK;
-            }else if ("Assigned".equals(stageName)) {
-                isForm = true;
-                formType = FormType.ASSIGNED;}
-            else if ("Semi".equals(stageName)) {
+            } else if ("Semi".equals(stageName)) {
                 isForm = true;
                 formType = FormType.SEMI;}
-            else if ("Freeze".equals(stageName)) {
-                isForm = true;
-                formType = FormType.FREEZE;}
             else if ("Potential".equals(stageName)) {
                 isForm = true;
                 formType = FormType.POTENTIAL;}
             else if ("High Potential".equals(stageName)) {
                 isForm = true;
                 formType = FormType.HIGHPOTENTIAL;
+            }else if ("New".equals(stageName)) {
+                isForm = true;
+                formType = FormType.NEW;
             }
             PipelineStage stage = new PipelineStage(
                 stageName,
@@ -306,4 +303,8 @@ public class PipelineStageService {
         }
         stage.setUpdatedAt(LocalDateTime.now().toString());
     }
+    public Optional<PipelineStage> findByFormType(FormType formType) {
+        return pipelineStageRepository.findByFormTypeAndIsActiveTrue(formType);
+    }
+
 } 

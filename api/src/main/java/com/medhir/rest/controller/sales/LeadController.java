@@ -8,6 +8,7 @@ import com.medhir.rest.dto.sales.activity.NoteDTO;
 import com.medhir.rest.dto.sales.lead.*;
 import com.medhir.rest.mapper.sales.LeadMapper;
 import com.medhir.rest.model.sales.Activity;
+import com.medhir.rest.model.sales.FormType;
 import com.medhir.rest.model.sales.LeadModel;
 import com.medhir.rest.repository.sales.LeadRepository;
 import com.medhir.rest.service.sales.LeadService;
@@ -89,6 +90,20 @@ public LeadResponseDTO updateLead(
             pipelineStageService, employeeService
     );
 }
+    @PutMapping(path = "/freeze/{leadId}", consumes = {"multipart/form-data"})
+    public LeadResponseDTO updateLeadagain(
+            @PathVariable String leadId,
+            @RequestParam("leadData") String leadDataJson,
+            @RequestParam(value = "freezingAmountProofFile", required = false) MultipartFile freezingAmountProofFile
+    ) throws Exception {
+        ObjectMapper objectMapper = new ObjectMapper();
+        LeadRequestDTO leadData = objectMapper.readValue(leadDataJson, LeadRequestDTO.class);
+
+        return LeadMapper.mapToResponseDTO(
+                leadService.updateLeadagain(leadId, leadData, freezingAmountProofFile),
+                pipelineStageService, employeeService
+        );
+    }
 
     @GetMapping("/{leadId}")
     public LeadResponseDTO getLeadById(@PathVariable String leadId) {
@@ -171,6 +186,22 @@ public LeadResponseDTO updateActivityWithFile(
         }
         return LeadMapper.mapToResponseDTO(leadService.updateLeadStageId(leadId, stageId.trim()), pipelineStageService, employeeService);
     }
+    @PatchMapping("/{leadId}/stage")
+    public LeadResponseDTO updateLeadStageByFormType(
+            @PathVariable String leadId,
+            @RequestParam FormType formType ,@RequestParam(required = false) String reasonForLost,
+            @RequestParam(required = false) String reasonForJunk) {
+
+        if (formType == null) {
+            throw new RuntimeException("Form Type is required");
+        }
+
+        return LeadMapper.mapToResponseDTO(
+                leadService.updateLeadStageByFormType(leadId, formType, reasonForLost, reasonForJunk),
+                pipelineStageService,
+                employeeService);
+    }
+
 
     @PostMapping("/{leadId}/convert")
     public LeadConversionResponseDTO convertLead(@PathVariable String leadId, @Valid @RequestBody ConvertLeadRequestDTO conversionData) {
@@ -181,17 +212,15 @@ public LeadResponseDTO updateActivityWithFile(
     public LeadConversionResponseDTO convertLeadWithDocs(
         @PathVariable String leadId,
         @RequestParam(value = "conversionData", required = false) String conversionDataJson,
-        @RequestParam(value = "finalQuotation", required = false) Float finalQuotation,
         @RequestParam(value = "signupAmount", required = false) Float signupAmount,
         @RequestParam(value = "paymentDate", required = false) String paymentDate,
         @RequestParam(value = "paymentMode", required = false) String paymentMode,
         @RequestParam(value = "panNumber", required = false) String panNumber,
         @RequestParam(value = "discount", required = false) Float discount,
         @RequestParam(value = "conversionNotes", required = false) String conversionNotes,
-        @RequestParam(value = "initialQuote", required = false) Float initialQuote,
-        @RequestParam(value = "completionTimeline", required = false) String completionTimeline,
         @RequestParam(value = "paymentDetailsFile", required = false) MultipartFile paymentDetailsFile,
-        @RequestParam(value = "bookingFormFile", required = false) MultipartFile bookingFormFile
+        @RequestParam(value = "bookingFormFile", required = false) MultipartFile bookingFormFile,
+        @RequestParam(value = "gst", required = false) String gst
     ) throws Exception {
         ConvertLeadRequestDTO conversionData;
         
@@ -206,20 +235,16 @@ public LeadResponseDTO updateActivityWithFile(
         } else {
             // Handle individual form fields approach
             conversionData = new ConvertLeadRequestDTO();
-            conversionData.setFinalQuotation(finalQuotation);
             conversionData.setSignupAmount(signupAmount);
             conversionData.setPaymentDate(paymentDate);
             conversionData.setPaymentMode(paymentMode);
             conversionData.setPanNumber(panNumber);
             conversionData.setDiscount(discount);
             conversionData.setConversionNotes(conversionNotes);
-            conversionData.setInitialQuote(initialQuote);
-            conversionData.setCompletionTimeline(completionTimeline);
+            conversionData.setGst(gst);
             
             // Validate required fields
-            if (finalQuotation == null ) {
-                throw new RuntimeException("finalQuotation is required");
-            }
+
             if (signupAmount == null ) {
                 throw new RuntimeException("signupAmount is required");
             }

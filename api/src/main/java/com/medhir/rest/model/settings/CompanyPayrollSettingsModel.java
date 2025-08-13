@@ -117,7 +117,7 @@ public class CompanyPayrollSettingsModel {
      * Check if payroll generation is frozen for the given month and year
      */
     public boolean isPayrollGenerationFrozen(int year, int month) {
-        if (freezeAfterDays == null) {
+        if (freezeAfterDays == null || payrollEnablementDate == null) {
             return false;
         }
         

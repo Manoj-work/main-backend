@@ -9,6 +9,7 @@ import com.medhir.rest.model.leave.LeaveBalance;
 import com.medhir.rest.model.payroll.PayrollModel;
 import com.medhir.rest.model.settings.CompanyPayrollSettingsModel;
 import com.medhir.rest.model.settings.DesignationModel;
+import com.medhir.rest.model.settings.DepartmentModel;
 import com.medhir.rest.repository.attendance.DateWiseAttendanceRepository;
 import com.medhir.rest.repository.employee.EmployeeRepository;
 import com.medhir.rest.repository.leave.LeaveBalanceRepository;
@@ -18,6 +19,7 @@ import com.medhir.rest.repository.settings.DesignationRepository;
 import com.medhir.rest.service.leave.LeaveBalanceService;
 import com.medhir.rest.repository.payroll.PayrollGenerationStatusRepository;
 import com.medhir.rest.model.payroll.PayrollGenerationStatusModel;
+import com.medhir.rest.service.settings.DepartmentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -28,6 +30,8 @@ import java.time.YearMonth;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.ArrayList;
+import java.util.Set;
+import java.util.Map;
 import com.medhir.rest.exception.IncompletePayrollException;
 
 @Service
@@ -44,6 +48,7 @@ public class PayrollServiceImpl implements PayrollService {
     private final CompanyPayrollSettingsRepository companyPayrollSettingsRepository;
     private final PayrollGenerationStatusRepository payrollGenerationStatusRepository;
     private final DesignationRepository designationRepository;
+    private final DepartmentService departmentService;
 
     @Override
     public PayrollGenerationResponseDTO generatePayroll(PayrollRequestDTO requestDTO) {
@@ -139,7 +144,7 @@ public class PayrollServiceImpl implements PayrollService {
     }
 
     @Override
-    public List<PayrollResponseDTO> getPayrolls(String companyId, int year, int month) {
+    public List<PayrollResponseDTO> getPayrolls(String companyId, int year, int month, String requesterEmployeeId, List<String> requesterRoles) {
         // Check if payroll generation is complete for this company, year, and month
         PayrollGenerationStatusModel status = payrollGenerationStatusRepository
                 .findByCompanyIdAndYearAndMonth(companyId, year, month)
@@ -174,9 +179,13 @@ public class PayrollServiceImpl implements PayrollService {
         log.info("Payroll generation is complete. Fetching payroll data for company: {}, year: {}, month: {}", 
                 companyId, year, month);
 
-        List<PayrollModel> models = payrollRepository.findByCompanyIdAndYearAndMonth(companyId, year, month);
+        // Get all payroll records for the company, year, and month
+        List<PayrollModel> allPayrolls = payrollRepository.findByCompanyIdAndYearAndMonth(companyId, year, month);
+        
+        // Apply authorization filtering
+        List<PayrollModel> filteredPayrolls = filterPayrollsByAuthorization(allPayrolls, requesterEmployeeId, requesterRoles, companyId);
 
-        return models.stream()
+        return filteredPayrolls.stream()
                 .map(payrollMapper::toDTO)
                 .collect(Collectors.toList());
     }
@@ -378,8 +387,10 @@ public class PayrollServiceImpl implements PayrollService {
         int roundedEmployeePFThisMonth = (int) Math.round(calculationResult.getEmployeePFThisMonth());
         int roundedOtherAllowancesThisMonth = (int) Math.round(calculationResult.getOtherAllowancesThisMonth());
         int roundedThisMonthSalary = (int) Math.round(calculationResult.getThisMonthSalary());
-        int roundedPhoneReimbursement = (int) Math.round(phoneReimbursementThisMonth);
-        int roundedFuelReimbursement = (int) Math.round(fuelReimbursementThisMonth);
+        int roundedPhoneReimbursementPerMonth = (int) Math.round(phoneReimbursements);
+        int roundedFuelReimbursementPerMonth = (int) Math.round(fuelReimbursements);
+        int roundedPhoneReimbursementThisMonth = (int) Math.round(phoneReimbursementThisMonth);
+        int roundedFuelReimbursementThisMonth = (int) Math.round(fuelReimbursementThisMonth);
         int roundedProfessionalTax = (int) Math.round(calculationResult.getProfessionalTax());
         int roundedNetPay = (int) Math.round(netPay);
 
@@ -387,8 +398,8 @@ public class PayrollServiceImpl implements PayrollService {
 //        boolean isValidCalculation = validatePayrollCalculation(
 //            roundedMonthlyCTC, roundedBasicPerMonth, roundedHraPerMonth,
 //            roundedEmployerPFPerMonth, roundedEmployeePFPerMonth, roundedOtherAllowancesPerMonth,
-//            roundedThisMonthSalary, roundedPhoneReimbursement, roundedFuelReimbursement,
-//            roundedProfessionalTax, roundedNetPay, roundedPaidDays, daysInMonth
+//            roundedThisMonthSalary, roundedPhoneReimbursementThisMonth, roundedFuelReimbursementThisMonth,
+//            roundedProfessionalTax, roundedNetPay, Math.round(paidDays), daysInMonth
 //        );
 //
 //        if (!isValidCalculation) {
@@ -411,7 +422,7 @@ public class PayrollServiceImpl implements PayrollService {
         String designationName = "";
         if (employee.getDesignation() != null && !employee.getDesignation().isEmpty()) {
             try {
-                DesignationModel designation = designationRepository.findByName(employee.getDesignation()).orElse(null);
+                DesignationModel designation = designationRepository.findByDesignationId(employee.getDesignation()).orElse(null);
                 if (designation != null) {
                     designationName = designation.getName();
                 } else {
@@ -510,8 +521,10 @@ public class PayrollServiceImpl implements PayrollService {
                 .thisMonthSalary(roundedThisMonthSalary)
                 
                 // Reimbursements (pro-rated)
-                .phoneReimbursement(roundedPhoneReimbursement)
-                .fuelReimbursement(roundedFuelReimbursement)
+                .phoneReimbursementPerMonth(roundedPhoneReimbursementPerMonth)
+                .fuelReimbursementPerMonth(roundedFuelReimbursementPerMonth)
+                .phoneReimbursementThisMonth(roundedPhoneReimbursementThisMonth)
+                .fuelReimbursementThisMonth(roundedFuelReimbursementThisMonth)
                 .arrears(0) // TODO: Fetch from arrears records
                 
                 // Deductions
@@ -532,7 +545,7 @@ public class PayrollServiceImpl implements PayrollService {
     private boolean validatePayrollCalculation(
             int monthlyCTC, int basicPerMonth, int hraPerMonth, 
             int employerPFPerMonth, int employeePFPerMonth, int otherAllowancesPerMonth,
-            int thisMonthSalary, int phoneReimbursement, int fuelReimbursement,
+            int thisMonthSalary, int phoneReimbursementThisMonth, int fuelReimbursementThisMonth,
             int professionalTax, int netPay, int paidDays, int daysInMonth) {
         
         // Validate monthly components add up to monthly CTC
@@ -559,7 +572,7 @@ public class PayrollServiceImpl implements PayrollService {
         }
         
         // Validate net pay calculation
-        int expectedNetPay = thisMonthSalary - employeePFThisMonth - employerPFThisMonth - professionalTax + phoneReimbursement + fuelReimbursement;
+        int expectedNetPay = thisMonthSalary - employeePFThisMonth - employerPFThisMonth - professionalTax + phoneReimbursementThisMonth + fuelReimbursementThisMonth;
         boolean netPayValid = Math.abs(expectedNetPay - netPay) <= 1;
         
         // Log validation results
@@ -1120,8 +1133,67 @@ public class PayrollServiceImpl implements PayrollService {
         public double getEmployerPFThisMonth() { return employerPFThisMonth; }
         public double getOtherAllowancesPerMonth() { return otherAllowancesPerMonth; }
         public double getOtherAllowancesThisMonth() { return otherAllowancesThisMonth; }
-        public double getThisMonthSalary() { return thisMonthSalary; }
-        public double getNetPay() { return netPay; }
-        public double getProfessionalTax() { return professionalTax; }
+                 public double getThisMonthSalary() { return thisMonthSalary; }
+         public double getNetPay() { return netPay; }
+         public double getProfessionalTax() { return professionalTax; }
+     }
+
+    /**
+     * Filter payrolls based on authorization rules similar to employee filtering
+     */
+    private List<PayrollModel> filterPayrollsByAuthorization(List<PayrollModel> allPayrolls, String requesterEmployeeId, List<String> requesterRoles, String companyId) {
+        // If requester is company head, return all payrolls
+        if (requesterRoles != null && requesterRoles.contains("COMPANY_HEAD")) {
+            return allPayrolls;
+        }
+
+        // Fetch requester employee
+        EmployeeModel requester = employeeRepository.findByEmployeeId(requesterEmployeeId).orElse(null);
+        log.info("requester {}", requester);
+        if (requester == null) {
+            return new ArrayList<>();
+        }
+
+        // Get all departments with HR module
+        List<DepartmentModel> allDepartments = departmentService.getDepartmentsByCompanyId(companyId);
+        Set<String> hrDepartmentIds = allDepartments.stream()
+                .filter(dept -> dept.getAssignedModules() != null)
+                .filter(dept -> dept.getAssignedModules().stream()
+                        .anyMatch(module -> "MOD_HR".equals(module.getModuleId())))
+                .map(DepartmentModel::getDepartmentId)
+                .collect(Collectors.toSet());
+        
+        log.info("HR department IDs: {}", hrDepartmentIds);
+        
+        // Get all employees in the company to check their departments and reporting relationships
+        List<EmployeeModel> allEmployees = employeeRepository.findByCompanyId(companyId);
+        Map<String, EmployeeModel> employeeMap = allEmployees.stream()
+                .collect(Collectors.toMap(EmployeeModel::getEmployeeId, e -> e));
+        
+        // Filter payrolls based on authorization rules
+        List<PayrollModel> filtered = allPayrolls.stream()
+                .filter(payroll -> {
+                    EmployeeModel employee = employeeMap.get(payroll.getEmployeeId());
+                    if (employee == null) {
+                        return false; // Skip if employee not found
+                    }
+                    
+                    // Exclude COMPANY_HEAD role employees
+                    if (employee.getRoles() != null && employee.getRoles().contains("COMPANY_HEAD")) {
+                        return false;
+                    }
+                    
+                    // If employee is in HR department, check if they report to requester
+                    if (hrDepartmentIds.contains(employee.getDepartment())) {
+                        return requesterEmployeeId.equals(employee.getReportingManager());
+                    }
+                    
+                    // If not in HR department, include them
+                    return true;
+                })
+                .collect(Collectors.toList());
+
+        log.info("Filtered payrolls: {} out of {} total", filtered.size(), allPayrolls.size());
+        return filtered;
     }
-}
+ }

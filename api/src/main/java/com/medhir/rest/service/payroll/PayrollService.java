@@ -11,7 +11,7 @@ import java.util.List;
 
 public interface PayrollService {
     PayrollGenerationResponseDTO generatePayroll(PayrollRequestDTO requestDTO);
-    List<PayrollResponseDTO> getPayrolls(String companyId, int year, int month);
+    List<PayrollResponseDTO> getPayrolls(String companyId, int year, int month, String requesterEmployeeId, List<String> requesterRoles);
     
     // New methods for payslip management
     SendPayslipsResponseDTO setSendPayslipsFlag(SendPayslipsRequestDTO requestDTO);

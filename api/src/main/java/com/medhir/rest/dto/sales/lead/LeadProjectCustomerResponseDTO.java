@@ -16,4 +16,5 @@ public class LeadProjectCustomerResponseDTO {
     private String customerName;
     private String address;
     private String gst;
+    private String email;
 }

@@ -472,10 +472,10 @@ public class PayrollServiceImpl implements PayrollService {
                     .orElse(null);
 
             if (currentMonthLeaveBalance != null) {
-                leavesTakenInThisMonth = (float) currentMonthLeaveBalance.getLeavesTakenInThisMonth();
-                leavesEarnedInThisMonth = (float) currentMonthLeaveBalance.getLeavesEarnedInThisMonth();
-                compOffEarnedInThisMonth = (float) currentMonthLeaveBalance.getCompOffEarnedInThisMonth();
-                newLeaveBalance = (float) currentMonthLeaveBalance.getTotalAvailableBalance();
+                leavesTakenInThisMonth = currentMonthLeaveBalance.getLeavesTakenInThisMonth();
+                leavesEarnedInThisMonth = currentMonthLeaveBalance.getLeavesEarnedInThisMonth();
+                compOffEarnedInThisMonth = currentMonthLeaveBalance.getCompOffEarnedInThisMonth();
+                newLeaveBalance = currentMonthLeaveBalance.getTotalAvailableBalance();
             }
 
             // Get previous month leave balance for old leave balance
@@ -491,7 +491,7 @@ public class PayrollServiceImpl implements PayrollService {
                     .orElse(null);
 
             if (previousMonthLeaveBalance != null) {
-                oldLeaveBalanceFromPreviousMonth = (float) previousMonthLeaveBalance.getTotalAvailableBalance();
+                oldLeaveBalanceFromPreviousMonth = previousMonthLeaveBalance.getTotalAvailableBalance();
             }
         } catch (Exception e) {
             log.warn("Error fetching leave balance information for employee: {} in month {}-{}: {}", 
@@ -792,7 +792,7 @@ public class PayrollServiceImpl implements PayrollService {
                 newBalance.setYear(year);
                 
                             // Calculate monthly leaves
-            float earnedLeaves = (float) leaveBalanceService.calculateMonthlyLeaves(employeeId);
+            float earnedLeaves = leaveBalanceService.calculateMonthlyLeaves(employeeId);
                 newBalance.setLeavesEarnedInThisMonth(earnedLeaves);
                 newBalance.setCompOffEarnedInThisMonth(0.0f);
                 newBalance.setLeavesTakenInThisMonth(totalLeaveUtilized);
@@ -847,10 +847,10 @@ public class PayrollServiceImpl implements PayrollService {
             newBalance.setYear(nextYear);
             
             // Calculate monthly leaves
-            float earnedLeaves = (float) leaveBalanceService.calculateMonthlyLeaves(employeeId);
+            float earnedLeaves = leaveBalanceService.calculateMonthlyLeaves(employeeId);
             newBalance.setLeavesEarnedInThisMonth(earnedLeaves);
                             newBalance.setCompOffEarnedInThisMonth(0.0f);
-            newBalance.setLeavesTakenInThisMonth(0.0);
+                            newBalance.setLeavesTakenInThisMonth(0.0f);
             
             // Set carry forward from current month (which acts as previous month for next month)
             setCarryForwardFromPreviousMonth(newBalance, employeeId, nextYear, nextMonth);
@@ -919,16 +919,16 @@ public class PayrollServiceImpl implements PayrollService {
             
             if (previousBalance == null) {
                 // Case 1: No previous balance exists
-                newBalance.setLeavesCarryForwardedFromPreviousMonth(0.0);
-                newBalance.setCompOffCarryForwardedFromPreviousMonth(0.0);
+                newBalance.setLeavesCarryForwardedFromPreviousMonth(0.0f);
+                newBalance.setCompOffCarryForwardedFromPreviousMonth(0.0f);
                 log.debug("Employee: {}, No previous balance found, setting carry forward to 0", employeeId);
             } else {
                 // Case 2: Previous balance exists - Calculate carry forward
-                float totalCompOff = (float) (previousBalance.getCompOffEarnedInThisMonth() + 
-                                    previousBalance.getCompOffCarryForwardedFromPreviousMonth());
-                float totalAnnual = (float) (previousBalance.getLeavesEarnedInThisMonth() + 
-                                   previousBalance.getLeavesCarryForwardedFromPreviousMonth());
-                float leavesTaken = (float) previousBalance.getLeavesTakenInThisMonth();
+                float totalCompOff = previousBalance.getCompOffEarnedInThisMonth() + 
+                                    previousBalance.getCompOffCarryForwardedFromPreviousMonth();
+                float totalAnnual = previousBalance.getLeavesEarnedInThisMonth() + 
+                                   previousBalance.getLeavesCarryForwardedFromPreviousMonth();
+                float leavesTaken = previousBalance.getLeavesTakenInThisMonth();
                 
                 log.debug("Employee: {}, Previous balance - CompOff: {}, Annual: {}, Taken: {}", 
                         employeeId, totalCompOff, totalAnnual, leavesTaken);
@@ -942,7 +942,7 @@ public class PayrollServiceImpl implements PayrollService {
                             employeeId, totalCompOff - leavesTaken, totalAnnual);
                 } else {
                     // Comp-off fully used, remaining from annual
-                    newBalance.setCompOffCarryForwardedFromPreviousMonth(0.0);
+                    newBalance.setCompOffCarryForwardedFromPreviousMonth(0.0f);
                     newBalance.setLeavesCarryForwardedFromPreviousMonth(totalAnnual - (leavesTaken - totalCompOff));
                     log.debug("Employee: {}, Comp-off exhausted. Carry forward - CompOff: 0, Annual: {}", 
                             employeeId, totalAnnual - (leavesTaken - totalCompOff));
@@ -953,8 +953,8 @@ public class PayrollServiceImpl implements PayrollService {
             log.error("Error setting carry forward for employee: {} in {}-{}: {}", 
                     employeeId, year, month, e.getMessage());
             // Set defaults in case of error
-            newBalance.setLeavesCarryForwardedFromPreviousMonth(0.0);
-            newBalance.setCompOffCarryForwardedFromPreviousMonth(0.0);
+            newBalance.setLeavesCarryForwardedFromPreviousMonth(0.0f);
+            newBalance.setCompOffCarryForwardedFromPreviousMonth(0.0f);
         }
     }
 

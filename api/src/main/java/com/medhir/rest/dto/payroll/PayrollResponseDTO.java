@@ -10,6 +10,8 @@ public class PayrollResponseDTO {
     private int year;
     private int month;
     private float paidDays;
+    private float lossOfPayDays;
+    private int daysInMonth;
     private int monthlyCTC;
     
     // Per month amounts

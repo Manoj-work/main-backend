@@ -29,12 +29,12 @@ public class PayslipResponseDTO {
     // Attendance and Leave Summary
     private int daysInMonth;
     private float paidDays;
-    private double leavesTakenInThisMonth;
-    private int lossOfPayDays;
-    private double leavesEarnedInThisMonth;
-    private double compOffEarnedInThisMonth;
-    private double oldLeaveBalanceFromPreviousMonth;
-    private double newLeaveBalance;
+    private float lossOfPayDays;
+    private float leavesTakenInThisMonth;
+    private float leavesEarnedInThisMonth;
+    private float compOffEarnedInThisMonth;
+    private float oldLeaveBalanceFromPreviousMonth;
+    private float newLeaveBalance;
     
     // Earnings - Per Month
     private int monthlyCTC;

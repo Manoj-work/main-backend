@@ -69,6 +69,7 @@ public class PayslipResponseDTO {
     private int employeePFDeduction;
     private int advanceAdjusted;
     private int otherDeductions;
+    private int salaryAdvanceBalance;
     
     // Final Amount
     private int netPay;

@@ -20,6 +20,7 @@ import com.medhir.rest.service.leave.LeaveBalanceService;
 import com.medhir.rest.repository.payroll.PayrollGenerationStatusRepository;
 import com.medhir.rest.model.payroll.PayrollGenerationStatusModel;
 import com.medhir.rest.service.settings.DepartmentService;
+import com.medhir.rest.service.employee.EmployeeAdvanceService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -49,6 +50,7 @@ public class PayrollServiceImpl implements PayrollService {
     private final PayrollGenerationStatusRepository payrollGenerationStatusRepository;
     private final DesignationRepository designationRepository;
     private final DepartmentService departmentService;
+    private final EmployeeAdvanceService employeeAdvanceService;
 
     @Override
     public PayrollGenerationResponseDTO generatePayroll(PayrollRequestDTO requestDTO) {
@@ -393,8 +395,25 @@ public class PayrollServiceImpl implements PayrollService {
         float totalEarningsPerMonth = monthlyCTC + fuelReimbursements + phoneReimbursements + 0; // 0 for arrears per month (TODO: Fetch from arrears records)
         float totalEarningsThisMonth = calculationResult.getThisMonthSalary() + fuelReimbursementThisMonth + phoneReimbursementThisMonth + 0; // 0 for arrears this month (TODO: Fetch from arrears records)
 
-        // Calculate net pay including reimbursements
-        float netPay = (float) calculationResult.getNetPay() + fuelReimbursementThisMonth + phoneReimbursementThisMonth;
+        // Fetch advance adjustment and salary advance balance from EmployeeAdvance
+        float advanceAdjusted = 0.0f;
+        float salaryAdvanceBalance = 0.0f;
+        try {
+            var advanceResponse = employeeAdvanceService.getAdvanceForEmployee(employeeId, month, year);
+            if (advanceResponse != null) {
+                advanceAdjusted = advanceResponse.getDeductedThisMonth();
+                salaryAdvanceBalance = advanceResponse.getBalanceForNextMonth();
+                log.info("Employee: {}, Advance adjustment fetched: {}, Salary advance balance: {}", 
+                        employeeId, advanceAdjusted, salaryAdvanceBalance);
+            }
+        } catch (Exception e) {
+            log.warn("Error fetching advance details for employee: {} in month {}-{}: {}", 
+                    employeeId, year, month, e.getMessage());
+            // Continue with 0 values if there's an error
+        }
+
+        // Calculate net pay including reimbursements and advance adjustment
+        float netPay = (float) calculationResult.getNetPay() + fuelReimbursementThisMonth + phoneReimbursementThisMonth - advanceAdjusted;
 
         // Keep paid days as float (no rounding)
         float paidDays = paidDaysResult.getPaidDays();
@@ -558,8 +577,9 @@ public class PayrollServiceImpl implements PayrollService {
                 .professionalTax(roundedProfessionalTax)
                 .employerPFDeduction(roundedEmployerPFThisMonth)
                 .employeePFDeduction(roundedEmployeePFThisMonth)
-                .advanceAdjusted(0) // TODO: Fetch from advance records
+                .advanceAdjusted((int) Math.round(advanceAdjusted))
                 .otherDeductions(0) // TODO: Fetch from other deduction records
+                .salaryAdvanceBalance((int) Math.round(salaryAdvanceBalance))
                 
                 .netPay(roundedNetPay)
                 .sendPayslips(false) // Default to false for new payrolls

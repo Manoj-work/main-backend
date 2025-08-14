@@ -37,12 +37,12 @@ public class PayrollModel {
     private String designationName;
 
     // Leave balance information
-    private double leavesTakenInThisMonth;
-    private double leavesEarnedInThisMonth;
-    private double compOffEarnedInThisMonth;
-    private double oldLeaveBalanceFromPreviousMonth;
-    private double newLeaveBalance;
-        private int lossOfPayDays;
+    private float leavesTakenInThisMonth;
+    private float leavesEarnedInThisMonth;
+    private float compOffEarnedInThisMonth;
+    private float oldLeaveBalanceFromPreviousMonth;
+    private float newLeaveBalance;
+    private float lossOfPayDays;
     
     // Days in month for payslip calculation
     private int daysInMonth;
@@ -70,6 +70,10 @@ public class PayrollModel {
     private int phoneReimbursementThisMonth;
     private int fuelReimbursementThisMonth;
     private int arrears;
+
+    // Total earnings fields
+    private int totalEarningsPerMonth;
+    private int totalEarningsThisMonth;
 
     private int professionalTax;
     private int employerPFDeduction;

@@ -135,9 +135,9 @@ public class LeaveApplicationService {
         return leaveRepository.save(leave);
     }
 
-   private void handleRegularLeaveApproval(LeaveModel leave) {
+       private void handleRegularLeaveApproval(LeaveModel leave) {
         // Calculate the number of days for this leave
-        double leaveDays = calculateLeaveDays(leave);
+        float leaveDays = calculateLeaveDays(leave);
 
 //        // Get current month's leave balance
 //        LeaveBalance currentBalance = leaveBalanceService.getCurrentMonthBalance(leave.getEmployeeId());
@@ -153,7 +153,7 @@ public class LeaveApplicationService {
 
     private void handleCompOffApproval(LeaveModel leave) {
         // Calculate the number of comp-off days
-        double compOffDays = calculateLeaveDays(leave);
+        float compOffDays = calculateLeaveDays(leave);
 
         // Get current month's leave balance
         LeaveBalance currentBalance = leaveBalanceService.getCurrentMonthBalance(leave.getEmployeeId());
@@ -167,14 +167,14 @@ public class LeaveApplicationService {
 
     }
 
-    private double calculateLeaveDays(LeaveModel leave) {
-        double totalDays = leave.getLeaveDates().size();
+    private float calculateLeaveDays(LeaveModel leave) {
+        float totalDays = (float) leave.getLeaveDates().size();
         String shiftType = leave.getShiftType();
         
         if ("FULL_DAY".equals(shiftType)) {
             return totalDays;
         } else if ("FIRST_HALF".equals(shiftType) || "SECOND_HALF".equals(shiftType)) {
-            return totalDays * 0.5;
+            return totalDays * 0.5f;
         } else {
             return totalDays;
         }

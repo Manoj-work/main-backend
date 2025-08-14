@@ -27,7 +27,7 @@ public class LeaveBalanceService {
     private final LeavePolicyService leavePolicyService;
     private final LeaveTypeService leaveTypeService;
 
-    public double calculateMonthlyLeaves(String employeeId) {
+    public float calculateMonthlyLeaves(String employeeId) {
         // Get employee's department
         Optional<EmployeeWithLeaveDetailsDTO> employeeOpt = employeeService.getEmployeeById(employeeId);
         if (employeeOpt.isEmpty()) {
@@ -52,16 +52,16 @@ public class LeaveBalanceService {
 
         // Get the leave type details for accrual period
         var leaveTypeModel = leaveTypeService.getLeaveTypeById(leaveAllocation.getLeaveTypeId());
-        double daysPerYear = leaveAllocation.getDaysPerYear();
+        float daysPerYear = (float) leaveAllocation.getDaysPerYear();
 
         // Calculate monthly leaves based on accrual period
         switch (leaveTypeModel.getAccrualPeriod().toUpperCase()) {
             case "MONTHLY":
-                return daysPerYear / 12.0;
+                return (float) (daysPerYear / 12.0);
             case "QUARTERLY":
-                return daysPerYear / 4.0;
+                return (float) (daysPerYear / 4.0);
             case "ANNUALLY":
-                return daysPerYear;
+                return (float) daysPerYear;
             default:
                 throw new IllegalArgumentException("Invalid accrual period: " + leaveTypeModel.getAccrualPeriod());
         }
@@ -88,23 +88,23 @@ public class LeaveBalanceService {
         newBalance.setYear(year);
 
         // Calculate earned leaves based on policy
-        double earnedLeaves = calculateMonthlyLeaves(employeeId);
+        float earnedLeaves = calculateMonthlyLeaves(employeeId);
         newBalance.setLeavesEarnedInThisMonth(earnedLeaves);
-        newBalance.setCompOffEarnedInThisMonth(0.0);
-        newBalance.setLeavesTakenInThisMonth(0.0);
+        newBalance.setCompOffEarnedInThisMonth(0.0f);
+        newBalance.setLeavesTakenInThisMonth(0.0f);
 
         // Get previous month's balance
         LeaveBalance previousBalance = getPreviousMonthBalance(employeeId, month, year);
 
         if (previousBalance == null) {
             // Case 1: No previous balance exists
-            newBalance.setLeavesCarryForwardedFromPreviousMonth(0.0);
-            newBalance.setCompOffCarryForwardedFromPreviousMonth(0.0);
+            newBalance.setLeavesCarryForwardedFromPreviousMonth(0.0f);
+            newBalance.setCompOffCarryForwardedFromPreviousMonth(0.0f);
         } else {
             // Case 2: Previous balance exists - Calculate carry forward
-            double totalCompOff = previousBalance.getCompOffEarnedInThisMonth() + previousBalance.getCompOffCarryForwardedFromPreviousMonth();
-            double totalAnnual = previousBalance.getLeavesEarnedInThisMonth() + previousBalance.getLeavesCarryForwardedFromPreviousMonth();
-            double leavesTaken = previousBalance.getLeavesTakenInThisMonth();
+            float totalCompOff = previousBalance.getCompOffEarnedInThisMonth() + previousBalance.getCompOffCarryForwardedFromPreviousMonth();
+            float totalAnnual = previousBalance.getLeavesEarnedInThisMonth() + previousBalance.getLeavesCarryForwardedFromPreviousMonth();
+            float leavesTaken = previousBalance.getLeavesTakenInThisMonth();
 
             // First deduct from comp-off
             if (leavesTaken <= totalCompOff) {
@@ -113,7 +113,7 @@ public class LeaveBalanceService {
                 newBalance.setLeavesCarryForwardedFromPreviousMonth(totalAnnual);
             } else {
                 // Comp-off fully used, remaining from annual
-                newBalance.setCompOffCarryForwardedFromPreviousMonth(0.0);
+                newBalance.setCompOffCarryForwardedFromPreviousMonth(0.0f);
                 newBalance.setLeavesCarryForwardedFromPreviousMonth(totalAnnual - (leavesTaken - totalCompOff));
             }
         }
@@ -156,7 +156,7 @@ public class LeaveBalanceService {
             // Get or create leave balance for the month
             LeaveBalance leaveBalance = getOrCreateLeaveBalance(employeeId, monthName, year);
             
-            double currentLeavesTaken = leaveBalance.getLeavesTakenInThisMonth();
+            float currentLeavesTaken = leaveBalance.getLeavesTakenInThisMonth();
             
             if (isAdding) {
                 leaveBalance.setLeavesTakenInThisMonth(currentLeavesTaken + amount);

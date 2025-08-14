@@ -42,7 +42,7 @@ public class PayrollModel {
     private double compOffEarnedInThisMonth;
     private double oldLeaveBalanceFromPreviousMonth;
     private double newLeaveBalance;
-        private int lossOfPayDays;
+        private float lossOfPayDays;
     
     // Days in month for payslip calculation
     private int daysInMonth;

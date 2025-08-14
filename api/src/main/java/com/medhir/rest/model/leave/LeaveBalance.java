@@ -22,19 +22,19 @@ public class LeaveBalance {
     private int year;
 
     // Leaves earned in this month
-    private double leavesEarnedInThisMonth;
+    private float leavesEarnedInThisMonth;
     
     // Comp-off earned in this month
-    private double compOffEarnedInThisMonth;
+    private float compOffEarnedInThisMonth;
 
     // Leaves carry forwarded from previous month
-    private double leavesCarryForwardedFromPreviousMonth;
+    private float leavesCarryForwardedFromPreviousMonth;
     
     // Comp-off carry forwarded from previous month
-    private double compOffCarryForwardedFromPreviousMonth;
+    private float compOffCarryForwardedFromPreviousMonth;
 
     // Leaves taken in this month
-    private double leavesTakenInThisMonth;
+    private float leavesTakenInThisMonth;
 
     @CreatedDate
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "Asia/Kolkata")
@@ -45,9 +45,9 @@ public class LeaveBalance {
     private LocalDateTime updatedAt;
 
     // Computed field for total available balance
-    public double getTotalAvailableBalance() {
-        double totalEarned = leavesEarnedInThisMonth + compOffEarnedInThisMonth;
-        double totalCarryForwarded = leavesCarryForwardedFromPreviousMonth + compOffCarryForwardedFromPreviousMonth;
+    public float getTotalAvailableBalance() {
+        float totalEarned = leavesEarnedInThisMonth + compOffEarnedInThisMonth;
+        float totalCarryForwarded = leavesCarryForwardedFromPreviousMonth + compOffCarryForwardedFromPreviousMonth;
         return totalEarned + totalCarryForwarded - leavesTakenInThisMonth;
     }
 } 

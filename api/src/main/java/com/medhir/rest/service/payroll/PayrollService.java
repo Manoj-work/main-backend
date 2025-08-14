@@ -6,6 +6,7 @@ import com.medhir.rest.dto.payroll.PayrollResponseDTO;
 import com.medhir.rest.dto.payroll.PayslipResponseDTO;
 import com.medhir.rest.dto.payroll.SendPayslipsRequestDTO;
 import com.medhir.rest.dto.payroll.SendPayslipsResponseDTO;
+import com.medhir.rest.dto.payroll.PayslipMonthYearDTO;
 
 import java.util.List;
 
@@ -16,4 +17,7 @@ public interface PayrollService {
     // New methods for payslip management
     SendPayslipsResponseDTO setSendPayslipsFlag(SendPayslipsRequestDTO requestDTO);
     PayslipResponseDTO getPayslipByEmployeeId(String employeeId, int year, int month);
+    
+    // New method to get sent payslip months and years for an employee
+    List<PayslipMonthYearDTO> getSentPayslipMonths(String employeeId);
 }

@@ -24,13 +24,13 @@ public class PayslipModel {
 
     // Leave Details
     private int daysInMonth;
-    private int salaryPaidForDays;
-    private int leavesTaken;
-    private int lossOfPayDays;
-    private double compOffLeavesEarned;
-    private double annualLeavesEarned;
-    private double oldLeavesBalance;
-    private double newLeavesBalance;
+    private float salaryPaidForDays;
+    private float leavesTaken;
+    private float lossOfPayDays;
+    private float compOffLeavesEarned;
+    private float annualLeavesEarned;
+    private float oldLeavesBalance;
+    private float newLeavesBalance;
 
     // Monthly Earnings
     private double basicSalaryPerMonth;

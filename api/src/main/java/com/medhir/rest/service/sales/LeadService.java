@@ -196,6 +196,10 @@ public class LeadService {
                 customer.setEmail(lead.getEmail());
                 customerUpdated = true;
             }
+            // Sync GST from Customer to Lead (if needed)
+            if ((lead.getGst() == null || lead.getGst().trim().isEmpty()) && customer.getGst() != null) {
+                lead.setGst(customer.getGst());
+            }
             
             // Save updated customer if any changes were made
             if (customerUpdated) {
@@ -284,7 +288,7 @@ public class LeadService {
             String freezingAmountProofFileUrl = minioService.uploadDocumentsImg(freezingAmountProofFile, leadId);
             existingLead.setFreezingAmountProof(freezingAmountProofFileUrl);
         }
-        // ✅ Set isFreeze based on freezingAmount
+        // Set isFreeze based on freezingAmount
         if (existingLead.getFreezingAmount() != null && existingLead.getFreezingAmount() > 0) {
             existingLead.setIsFreeze(true);
         } else {
@@ -333,7 +337,7 @@ public class LeadService {
 
         String oldStageId = lead.getStageId();
         lead.setStageId(stage.getStageId());
-        // ✅ Set reasons if provided
+        //  Set reasons if provided
         if (reasonForLost != null && !reasonForLost.trim().isEmpty()) {
             lead.setReasonForLost(reasonForLost.trim());
         }
@@ -1149,12 +1153,14 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
             String bookingFileUrl = minioService.uploadDocumentsImg(bookingFormFile, leadId);
             lead.setBookingFormFileName(bookingFileUrl);
         }
-
+        // Call handleCustomerIdGeneration to set/update customerId and possibly customer data
+        handleCustomerIdGeneration(lead);
         // Save the lead after setting file fields
         leadRepository.save(lead);
 
         // Existing conversion logic
         LeadModel convertedLead = convertLead(leadId, conversionData, user);
+
 
         // Build and return response DTO as before
         LeadConversionResponseDTO response = new LeadConversionResponseDTO();
@@ -1182,6 +1188,7 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         private String dateOfCreation;
         private Float budget;
         private Boolean isFreeze;
+        private String address;
         // getters and setters
         public String getLeadId() { return leadId; }
         public void setLeadId(String leadId) { this.leadId = leadId; }
@@ -1201,6 +1208,8 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         public void setBudget(Float budget) { this.budget = budget; }
         public Boolean getIsFreeze() { return isFreeze; }
         public void setIsFreeze(Boolean isFreeze) { this.isFreeze = isFreeze; }
+        public String getAddress() { return address; }
+        public void setAddress(String address) { this.address = address; }
     }
 
     public static class KanbanStageGroupDTO {
@@ -1318,7 +1327,7 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
         dto.setPriority(p.getPriority());
         dto.setDateOfCreation(p.getDateOfCreation());
         dto.setBudget(p.getBudget());
-
+        dto.setAddress(p.getAddress());
         if (p.getFinalQuotation() == null) {
             dto.setIsFreeze(null);
         } else if (p.getFinalQuotation() > 0 && p.getFreezingAmount() == null) {
@@ -1402,7 +1411,8 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
                         lead.getCustomerId(),
                         lead.getName(),
                         lead.getAddress(),
-                        lead.getGst()
+                        lead.getGst(),
+                        lead.getEmail()
                 ))
                 .collect(Collectors.toList());
     }

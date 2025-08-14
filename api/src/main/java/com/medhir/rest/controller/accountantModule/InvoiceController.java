@@ -21,14 +21,14 @@ public class InvoiceController {
 
     private final InvoiceService invoiceService;
 
-    @PostMapping()
+    @PostMapping
     public ResponseEntity<?> createInvoice(@Valid @RequestBody InvoiceCreateDTO request) {
 //        // Validate companyId is provided
-//        if (request.getCompanyId() == null || request.getCompanyId().trim().isEmpty()) {
-//            return ResponseEntity.badRequest().body(Map.of(
-//                "error", "Company ID is required. Please provide companyId in the request body."
-//            ));
-//        }
+        if (request.getCompanyId() == null || request.getCompanyId().trim().isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of(
+                "error", "Company ID is required. Please provide companyId in the request body."
+            ));
+        }
 
         Invoice createdInvoice = invoiceService.createInvoice(request);
 

@@ -288,10 +288,22 @@ public class AssetSettingService {
     }
 
     public void deleteLocation(String id) {
+        // Check if any assets are using this location
+        long assetCount = assetRepository.countByLocationId(id);
+        if (assetCount > 0) {
+            throw new BadRequestException("Cannot delete location. " + assetCount + " asset(s) are currently using this location. Please reassign or delete these assets first.");
+        }
+        
         locationRepository.deleteById(id);
     }
 
     public void deleteLocationByLocationId(String locationId) {
+        // Check if any assets are using this location
+        long assetCount = assetRepository.countByLocationId(locationId);
+        if (assetCount > 0) {
+            throw new BadRequestException("Cannot delete location. " + assetCount + " asset(s) are currently using this location. Please reassign or delete these assets first.");
+        }
+        
         locationRepository.deleteByLocationId(locationId);
     }
 
@@ -677,9 +689,11 @@ public class AssetSettingService {
             .orElseThrow(() -> new RuntimeException("Sub-category not found with subCategoryId: " + subCategoryId));
         
         // Check if any assets are using this sub-category
-        // Note: This would require additional repository methods to check for assets by sub-category
-        // For now, we'll just delete the sub-category as the constraint checking
-        // would require additional repository methods
+        long assetCount = assetRepository.countBySubcategoryId(subCategoryId);
+        if (assetCount > 0) {
+            throw new BadRequestException("Cannot delete sub-category. " + assetCount + " asset(s) are currently using this sub-category. Please reassign or delete these assets first.");
+        }
+        
         assetSubCategoryRepository.deleteById(subCategory.getId());
     }
 

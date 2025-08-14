@@ -227,6 +227,12 @@ public class AssetCategoryService {
         categoryRepository.findByCategoryIdAndCompanyId(subCategory.getCategoryId(), companyId)
             .orElseThrow(() -> new ResourceNotFoundException("Parent category not found for this company"));
         
+        // Check if any assets are using this sub-category
+        long assetCount = assetRepository.countBySubcategoryId(subCategoryId);
+        if (assetCount > 0) {
+            throw new BadRequestException("Cannot delete sub-category. " + assetCount + " asset(s) are currently using this sub-category. Please reassign or delete these assets first.");
+        }
+        
         // Soft delete
         subCategory.setIsActive(false);
         subCategory.setUpdatedAt(LocalDateTime.now());

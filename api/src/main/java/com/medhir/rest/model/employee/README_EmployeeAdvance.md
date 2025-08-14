@@ -72,24 +72,17 @@ The module creates three compound indexes for optimal performance:
 
 ## API Endpoints
 
-### 1. Create Advance
+### 1. Create or Update Advance
 ```
-POST /api/employee-advances/create
+POST /api/employee-advances/create-or-update
 ```
-- Creates new advance for an employee for a specific month and year
+- **Creates** new advance if none exists for the employee-month-year combination
+- **Updates** existing advance if one already exists
+- **Smart Field Updates**: Only updates the fields that are provided in the request
+- **Optional Fields**: `thisMonthAdvance` and `deductedThisMonth` are optional
 - Automatically calculates `oldAdvance` from previous month
 - Automatically calculates `balanceForNextMonth`
-- Validates all input fields
-- Returns 201 Created on success
-
-### 2. Update Advance
-```
-PUT /api/employee-advances/update
-```
-- Updates existing advance for an employee for a specific month and year
-- Automatically recalculates `oldAdvance` and `balanceForNextMonth`
-- Validates all input fields
-- Returns 200 OK on success
+- Returns 201 Created for new advances, 200 OK for updates
 
 ### 3. Get All Advances for Company and Month
 ```
@@ -111,7 +104,7 @@ GET /api/employee-advances/employee/{employeeId}/month/{month}/year/{year}
 
 ### Creating a New Advance
 ```json
-POST /api/employee-advances/create
+POST /api/employee-advances/create-or-update
 {
   "companyId": "COMP001",
   "employeeId": "EMP123",
@@ -122,18 +115,18 @@ POST /api/employee-advances/create
 }
 ```
 
-### Updating an Existing Advance
+### Updating Only Specific Fields
 ```json
-PUT /api/employee-advances/update
+POST /api/employee-advances/create-or-update
 {
   "companyId": "COMP001",
   "employeeId": "EMP123",
   "month": 8,
   "year": 2025,
-  "thisMonthAdvance": 2500.0,
-  "deductedThisMonth": 1200.0
+  "thisMonthAdvance": 2500.0
 }
 ```
+*Note: Only `thisMonthAdvance` is provided, `deductedThisMonth` will remain unchanged*
 
 ### Response
 ```json
@@ -156,8 +149,8 @@ PUT /api/employee-advances/update
 - **Employee ID**: Required, non-blank string
 - **Month**: Required, integer between 1-12
 - **Year**: Required, integer >= 2000
-- **This Month Advance**: Required, non-negative float
-- **Deducted Amount**: Required, non-negative float
+- **This Month Advance**: Optional, non-negative float (defaults to 0.0 if not provided)
+- **Deducted Amount**: Optional, non-negative float (defaults to 0.0 if not provided)
 - **Old Advance**: Automatically calculated from previous month
 - **Balance for Next Month**: Automatically calculated (oldAdvance + thisMonthAdvance - deductedThisMonth)
 
@@ -167,6 +160,38 @@ The module provides comprehensive error handling:
 - **400 Bad Request**: Invalid input data
 - **404 Not Found**: Advance record not found
 - **500 Internal Server Error**: Server-side errors
+
+## Smart Update Behavior
+
+The module intelligently handles partial updates:
+
+### **Create Mode**
+- When no advance exists for the employee-month-year combination
+- All fields are set with provided values or defaults (0.0 for monetary fields)
+- `oldAdvance` is calculated from previous month's balance
+- `balanceForNextMonth` is calculated automatically
+
+### **Update Mode**
+- When advance already exists for the employee-month-year combination
+- Only updates the fields that are provided in the request
+- Fields not provided remain unchanged
+- `balanceForNextMonth` is recalculated based on current values
+- `oldAdvance` remains unchanged (preserves historical data)
+
+### **Example Scenarios**
+```
+Scenario 1: Create new advance
+Request: { "thisMonthAdvance": 2000.0, "deductedThisMonth": 500.0 }
+Result: New advance created with both values set
+
+Scenario 2: Update only advance amount
+Request: { "thisMonthAdvance": 2500.0 }
+Result: Only thisMonthAdvance updated, deductedThisMonth unchanged
+
+Scenario 3: Update only deduction
+Request: { "deductedThisMonth": 800.0 }
+Result: Only deductedThisMonth updated, thisMonthAdvance unchanged
+```
 
 ## Integration with Payroll
 

@@ -27,110 +27,33 @@ public class EmployeeAdvanceServiceImpl implements EmployeeAdvanceService {
     private final EmployeeService employeeService;
 
     @Override
-    public EmployeeAdvanceResponseDTO createAdvance(EmployeeAdvanceRequestDTO requestDTO) {
+    public EmployeeAdvanceResponseDTO createOrUpdateAdvance(EmployeeAdvanceRequestDTO requestDTO) {
         try {
-            log.info("Creating advance for employee {} for month {}-{}", 
+            log.info("Creating or updating advance for employee {} for month {}-{}", 
                      requestDTO.getEmployeeId(), requestDTO.getMonth(), requestDTO.getYear());
 
             // Validate company and employee existence
             validateCompanyAndEmployee(requestDTO.getCompanyId(), requestDTO.getEmployeeId());
 
             // Check if advance already exists
-            if (advanceExists(requestDTO.getEmployeeId(), requestDTO.getMonth(), requestDTO.getYear())) {
-                throw new DuplicateResourceException("Advance already exists for employee " + requestDTO.getEmployeeId() + 
-                                        " month " + requestDTO.getMonth() + "-" + requestDTO.getYear());
+            boolean advanceExists = advanceExists(requestDTO.getEmployeeId(), requestDTO.getMonth(), requestDTO.getYear());
+            
+            if (advanceExists) {
+                log.info("Advance exists, updating for employee {} month {}-{}", 
+                         requestDTO.getEmployeeId(), requestDTO.getMonth(), requestDTO.getYear());
+                return updateExistingAdvance(requestDTO);
+            } else {
+                log.info("Advance doesn't exist, creating new one for employee {} month {}-{}", 
+                         requestDTO.getEmployeeId(), requestDTO.getMonth(), requestDTO.getYear());
+                return createNewAdvance(requestDTO);
             }
-
-            // Calculate old advance from previous month
-            float oldAdvance = calculateOldAdvanceFromPreviousMonth(
-                requestDTO.getEmployeeId(), requestDTO.getMonth(), requestDTO.getYear());
-            
-            // Calculate balance for next month
-            float balanceForNextMonth = oldAdvance + requestDTO.getThisMonthAdvance() - requestDTO.getDeductedThisMonth();
-            
-            // Create the advance with calculated values
-            EmployeeAdvance employeeAdvance = EmployeeAdvance.builder()
-                .id(EmployeeAdvance.generateId(requestDTO.getEmployeeId(), requestDTO.getYear(), requestDTO.getMonth()))
-                .companyId(requestDTO.getCompanyId())
-                .employeeId(requestDTO.getEmployeeId())
-                .month(requestDTO.getMonth())
-                .year(requestDTO.getYear())
-                .oldAdvance(oldAdvance)
-                .thisMonthAdvance(requestDTO.getThisMonthAdvance())
-                .deductedThisMonth(requestDTO.getDeductedThisMonth())
-                .balanceForNextMonth(balanceForNextMonth)
-                .build();
-            
-            // Save to database
-            EmployeeAdvance savedAdvance = employeeAdvanceRepository.save(employeeAdvance);
-            
-            log.info("Successfully created advance for employee {} month {}-{}. " +
-                     "Old Advance: {}, This Month: {}, Deducted: {}, Balance: {}", 
-                     requestDTO.getEmployeeId(), requestDTO.getMonth(), requestDTO.getYear(),
-                     oldAdvance, requestDTO.getThisMonthAdvance(), requestDTO.getDeductedThisMonth(), balanceForNextMonth);
-            
-            return employeeAdvanceMapper.toDTO(savedAdvance);
-            
-        } catch (DuplicateResourceException | ResourceNotFoundException e) {
-            throw e;
-        } catch (Exception e) {
-            log.error("Error creating advance for employee {} month {}-{}: {}", 
-                     requestDTO.getEmployeeId(), requestDTO.getMonth(), requestDTO.getYear(), e.getMessage());
-            throw new RuntimeException("Failed to create advance", e);
-        }
-    }
-
-    @Override
-    public EmployeeAdvanceResponseDTO updateAdvance(EmployeeAdvanceRequestDTO requestDTO) {
-        try {
-            log.info("Updating advance for employee {} for month {}-{}", 
-                     requestDTO.getEmployeeId(), requestDTO.getMonth(), requestDTO.getYear());
-
-            // Validate company and employee existence
-            validateCompanyAndEmployee(requestDTO.getCompanyId(), requestDTO.getEmployeeId());
-
-            // Check if advance exists
-            if (!advanceExists(requestDTO.getEmployeeId(), requestDTO.getMonth(), requestDTO.getYear())) {
-                throw new ResourceNotFoundException("Advance not found for employee " + requestDTO.getEmployeeId() + 
-                                        " month " + requestDTO.getMonth() + "-" + requestDTO.getYear());
-            }
-
-            // Calculate old advance from previous month
-            float oldAdvance = calculateOldAdvanceFromPreviousMonth(
-                requestDTO.getEmployeeId(), requestDTO.getMonth(), requestDTO.getYear());
-            
-            // Calculate balance for next month
-            float balanceForNextMonth = oldAdvance + requestDTO.getThisMonthAdvance() - requestDTO.getDeductedThisMonth();
-            
-            // Create the updated advance
-            EmployeeAdvance employeeAdvance = EmployeeAdvance.builder()
-                .id(EmployeeAdvance.generateId(requestDTO.getEmployeeId(), requestDTO.getYear(), requestDTO.getMonth()))
-                .companyId(requestDTO.getCompanyId())
-                .employeeId(requestDTO.getEmployeeId())
-                .month(requestDTO.getMonth())
-                .year(requestDTO.getYear())
-                .oldAdvance(oldAdvance)
-                .thisMonthAdvance(requestDTO.getThisMonthAdvance())
-                .deductedThisMonth(requestDTO.getDeductedThisMonth())
-                .balanceForNextMonth(balanceForNextMonth)
-                .build();
-            
-            // Save to database
-            EmployeeAdvance savedAdvance = employeeAdvanceRepository.save(employeeAdvance);
-            
-            log.info("Successfully updated advance for employee {} month {}-{}. " +
-                     "Old Advance: {}, This Month: {}, Deducted: {}, Balance: {}", 
-                     requestDTO.getEmployeeId(), requestDTO.getMonth(), requestDTO.getYear(),
-                     oldAdvance, requestDTO.getThisMonthAdvance(), requestDTO.getDeductedThisMonth(), balanceForNextMonth);
-            
-            return employeeAdvanceMapper.toDTO(savedAdvance);
             
         } catch (ResourceNotFoundException e) {
             throw e;
         } catch (Exception e) {
-            log.error("Error updating advance for employee {} month {}-{}: {}", 
+            log.error("Error creating/updating advance for employee {} month {}-{}: {}", 
                      requestDTO.getEmployeeId(), requestDTO.getMonth(), requestDTO.getYear(), e.getMessage());
-            throw new RuntimeException("Failed to update advance", e);
+            throw new RuntimeException("Failed to create/update advance", e);
         }
     }
 
@@ -235,6 +158,81 @@ public class EmployeeAdvanceServiceImpl implements EmployeeAdvanceService {
                      employeeId, month, year, e.getMessage());
             return 0.0f; // Return 0 if there's an error
         }
+    }
+
+    /**
+     * Create new advance
+     */
+    private EmployeeAdvanceResponseDTO createNewAdvance(EmployeeAdvanceRequestDTO requestDTO) {
+        // Calculate old advance from previous month
+        float oldAdvance = calculateOldAdvanceFromPreviousMonth(
+            requestDTO.getEmployeeId(), requestDTO.getMonth(), requestDTO.getYear());
+        
+        // Get default values for optional fields
+        float thisMonthAdvance = requestDTO.getThisMonthAdvance() != null ? requestDTO.getThisMonthAdvance() : 0.0f;
+        float deductedThisMonth = requestDTO.getDeductedThisMonth() != null ? requestDTO.getDeductedThisMonth() : 0.0f;
+        
+        // Calculate balance for next month
+        float balanceForNextMonth = oldAdvance + thisMonthAdvance - deductedThisMonth;
+        
+        // Create the advance with calculated values
+        EmployeeAdvance employeeAdvance = EmployeeAdvance.builder()
+            .id(EmployeeAdvance.generateId(requestDTO.getEmployeeId(), requestDTO.getYear(), requestDTO.getMonth()))
+            .companyId(requestDTO.getCompanyId())
+            .employeeId(requestDTO.getEmployeeId())
+            .month(requestDTO.getMonth())
+            .year(requestDTO.getYear())
+            .oldAdvance(oldAdvance)
+            .thisMonthAdvance(thisMonthAdvance)
+            .deductedThisMonth(deductedThisMonth)
+            .balanceForNextMonth(balanceForNextMonth)
+            .build();
+        
+        // Save to database
+        EmployeeAdvance savedAdvance = employeeAdvanceRepository.save(employeeAdvance);
+        
+        log.info("Successfully created advance for employee {} month {}-{}. " +
+                 "Old Advance: {}, This Month: {}, Deducted: {}, Balance: {}", 
+                 requestDTO.getEmployeeId(), requestDTO.getMonth(), requestDTO.getYear(),
+                 oldAdvance, thisMonthAdvance, deductedThisMonth, balanceForNextMonth);
+        
+        return employeeAdvanceMapper.toDTO(savedAdvance);
+    }
+
+    /**
+     * Update existing advance
+     */
+    private EmployeeAdvanceResponseDTO updateExistingAdvance(EmployeeAdvanceRequestDTO requestDTO) {
+        // Get existing advance
+        EmployeeAdvance existingAdvance = employeeAdvanceRepository
+            .findByEmployeeIdAndMonthAndYear(requestDTO.getEmployeeId(), requestDTO.getMonth(), requestDTO.getYear())
+            .orElseThrow(() -> new ResourceNotFoundException("Advance not found for employee " + requestDTO.getEmployeeId() + 
+                                    " month " + requestDTO.getMonth() + "-" + requestDTO.getYear()));
+
+        // Update only the fields that are provided
+        if (requestDTO.getThisMonthAdvance() != null) {
+            existingAdvance.setThisMonthAdvance(requestDTO.getThisMonthAdvance());
+        }
+        if (requestDTO.getDeductedThisMonth() != null) {
+            existingAdvance.setDeductedThisMonth(requestDTO.getDeductedThisMonth());
+        }
+
+        // Recalculate balance for next month
+        float balanceForNextMonth = existingAdvance.getOldAdvance() + 
+                                   existingAdvance.getThisMonthAdvance() - 
+                                   existingAdvance.getDeductedThisMonth();
+        existingAdvance.setBalanceForNextMonth(balanceForNextMonth);
+
+        // Save to database
+        EmployeeAdvance savedAdvance = employeeAdvanceRepository.save(existingAdvance);
+        
+        log.info("Successfully updated advance for employee {} month {}-{}. " +
+                 "Old Advance: {}, This Month: {}, Deducted: {}, Balance: {}", 
+                 requestDTO.getEmployeeId(), requestDTO.getMonth(), requestDTO.getYear(),
+                 existingAdvance.getOldAdvance(), existingAdvance.getThisMonthAdvance(), 
+                 existingAdvance.getDeductedThisMonth(), balanceForNextMonth);
+        
+        return employeeAdvanceMapper.toDTO(savedAdvance);
     }
 
     /**

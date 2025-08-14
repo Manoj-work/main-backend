@@ -444,6 +444,7 @@ public class DailyAttendanceProcessingService {
 
     /**
      * Process attendance for all employees of a specific company for a given month
+     * Only processes dates up to the current date (no future dates)
      */
     public void processCompanyAttendanceForMonth(String companyId, int year, int month) {
         try {
@@ -460,12 +461,37 @@ public class DailyAttendanceProcessingService {
             log.info("Found {} employees for company: {}", companyEmployees.size(), companyId);
             
             int totalDays = getDaysInMonth(year, month);
+            LocalDate currentDate = LocalDate.now();
+            LocalDate targetMonthStart = LocalDate.of(year, month, 1);
+            LocalDate targetMonthEnd = LocalDate.of(year, month, totalDays);
+            
+            // Determine the end date for processing (either current date or end of target month, whichever is earlier)
+            LocalDate endDate = currentDate.isBefore(targetMonthEnd) ? currentDate : targetMonthEnd;
+            
+            // If the target month is in the future, don't process anything
+            if (targetMonthStart.isAfter(currentDate)) {
+                log.info("Target month {}-{} is in the future. No attendance processing needed.", year, month);
+                return;
+            }
+            
+            // Calculate the number of days to process
+            int daysToProcess = Math.min(endDate.getDayOfMonth(), totalDays);
+            
+            log.info("Processing attendance for company {} month {}-{} from day 1 to day {} (up to current date: {})", 
+                     companyId, year, month, daysToProcess, endDate);
+            
             int totalProcessed = 0;
             int totalErrors = 0;
             
-            // Process each day of the month
-            for (int day = 1; day <= totalDays; day++) {
-                LocalDate currentDate = LocalDate.of(year, month, day);
+            // Process each day of the month up to the current date
+            for (int day = 1; day <= daysToProcess; day++) {
+                LocalDate processDate = LocalDate.of(year, month, day);
+                
+                // Skip future dates
+                if (processDate.isAfter(currentDate)) {
+                    log.debug("Skipping future date: {}", processDate);
+                    continue;
+                }
                 
                 int dayProcessed = 0;
                 int dayErrors = 0;
@@ -473,22 +499,25 @@ public class DailyAttendanceProcessingService {
                 // Process each employee for this day
                 for (Employee employee : companyEmployees) {
                     try {
-                        boolean processed = processEmployeeAttendance(employee.getEmployeeId(), currentDate);
+                        boolean processed = processEmployeeAttendance(employee.getEmployeeId(), processDate);
                         if (processed) {
                             dayProcessed++;
                             totalProcessed++;
                         }
                     } catch (Exception e) {
                         log.error("Error processing attendance for employee {} on date {}: {}", 
-                                 employee.getEmployeeId(), currentDate, e.getMessage());
+                                 employee.getEmployeeId(), processDate, e.getMessage());
                         dayErrors++;
                         totalErrors++;
                     }
                 }
+                
+                log.debug("Day {} processing completed. Processed: {}, Errors: {}", day, dayProcessed, dayErrors);
             }
             
             log.info("Company attendance processing completed for company {} month {}-{}. " +
-                     "Total processed: {}, Total errors: {}", companyId, year, month, totalProcessed, totalErrors);
+                     "Processed days: 1 to {}, Total processed: {}, Total errors: {}", 
+                     companyId, year, month, daysToProcess, totalProcessed, totalErrors);
             
         } catch (Exception e) {
             log.error("Error processing company attendance for company {} month {}-{}: {}", 

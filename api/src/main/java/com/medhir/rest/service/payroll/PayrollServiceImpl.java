@@ -366,31 +366,31 @@ public class PayrollServiceImpl implements PayrollService {
         }
 
         // Get monthly CTC from employee salary details
-        double monthlyCTC = 0.0;
+        float monthlyCTC = 0.0f;
         if (employee.getSalaryDetails() != null) {
             monthlyCTC = employee.getSalaryDetails().getMonthlyCtc() != null ? 
-                employee.getSalaryDetails().getMonthlyCtc() : 0.0;
+                employee.getSalaryDetails().getMonthlyCtc().floatValue() : 0.0f;
         }
 
         // Get reimbursements from employee salary details
-        double fuelReimbursements = 0.0;
-        double phoneReimbursements = 0.0;
+        float fuelReimbursements = 0.0f;
+        float phoneReimbursements = 0.0f;
         if (employee.getSalaryDetails() != null) {
             fuelReimbursements = employee.getSalaryDetails().getFuelReimbursements() != null ? 
-                employee.getSalaryDetails().getFuelReimbursements() : 0.0;
+                employee.getSalaryDetails().getFuelReimbursements().floatValue() : 0.0f;
             phoneReimbursements = employee.getSalaryDetails().getPhoneReimbursements() != null ? 
-                employee.getSalaryDetails().getPhoneReimbursements() : 0.0;
+                employee.getSalaryDetails().getPhoneReimbursements().floatValue() : 0.0f;
         }
 
         // Calculate salary components
         PayrollCalculationResult calculationResult = calculateSalaryComponents(monthlyCTC, paidDaysResult.getPaidDays(), daysInMonth, employee.getCompanyId());
 
         // Calculate pro-rated reimbursements
-        double fuelReimbursementThisMonth = (fuelReimbursements / daysInMonth) * paidDaysResult.getPaidDays();
-        double phoneReimbursementThisMonth = (phoneReimbursements / daysInMonth) * paidDaysResult.getPaidDays();
+        float fuelReimbursementThisMonth = (fuelReimbursements / daysInMonth) * paidDaysResult.getPaidDays();
+        float phoneReimbursementThisMonth = (phoneReimbursements / daysInMonth) * paidDaysResult.getPaidDays();
 
         // Calculate net pay including reimbursements
-        double netPay = calculationResult.getNetPay() + fuelReimbursementThisMonth + phoneReimbursementThisMonth;
+        float netPay = (float) calculationResult.getNetPay() + fuelReimbursementThisMonth + phoneReimbursementThisMonth;
 
         // Keep paid days as float (no rounding)
         float paidDays = paidDaysResult.getPaidDays();
@@ -455,14 +455,14 @@ public class PayrollServiceImpl implements PayrollService {
         }
 
         // Calculate loss of pay days
-        int lossOfPayDays = daysInMonth - Math.round(paidDays);
+        float lossOfPayDays = daysInMonth - paidDays;
 
         // Fetch leave balance information
-        double leavesTakenInThisMonth = 0.0;
-        double leavesEarnedInThisMonth = 0.0;
-        double compOffEarnedInThisMonth = 0.0;
-        double oldLeaveBalanceFromPreviousMonth = 0.0;
-        double newLeaveBalance = 0.0;
+        float leavesTakenInThisMonth = 0.0f;
+        float leavesEarnedInThisMonth = 0.0f;
+        float compOffEarnedInThisMonth = 0.0f;
+        float oldLeaveBalanceFromPreviousMonth = 0.0f;
+        float newLeaveBalance = 0.0f;
 
         try {
             // Get current month leave balance
@@ -767,7 +767,7 @@ public class PayrollServiceImpl implements PayrollService {
             String monthName = getMonthName(month);
             
             // Calculate total leave utilized from attendance records
-            double totalLeaveUtilized = calculateTotalLeaveUtilized(employeeId, year, month);
+            float totalLeaveUtilized = (float) calculateTotalLeaveUtilized(employeeId, year, month);
             
             log.info("Employee: {}, Total leave utilized in {}-{}: {}", 
                     employeeId, year, month, totalLeaveUtilized);
@@ -791,10 +791,10 @@ public class PayrollServiceImpl implements PayrollService {
                 newBalance.setNumericMonth(month);
                 newBalance.setYear(year);
                 
-                // Calculate monthly leaves
-                double earnedLeaves = leaveBalanceService.calculateMonthlyLeaves(employeeId);
+                            // Calculate monthly leaves
+            float earnedLeaves = leaveBalanceService.calculateMonthlyLeaves(employeeId);
                 newBalance.setLeavesEarnedInThisMonth(earnedLeaves);
-                newBalance.setCompOffEarnedInThisMonth(0.0);
+                newBalance.setCompOffEarnedInThisMonth(0.0f);
                 newBalance.setLeavesTakenInThisMonth(totalLeaveUtilized);
                 
                 // Set carry forward from previous month
@@ -847,10 +847,10 @@ public class PayrollServiceImpl implements PayrollService {
             newBalance.setYear(nextYear);
             
             // Calculate monthly leaves
-            double earnedLeaves = leaveBalanceService.calculateMonthlyLeaves(employeeId);
+            float earnedLeaves = leaveBalanceService.calculateMonthlyLeaves(employeeId);
             newBalance.setLeavesEarnedInThisMonth(earnedLeaves);
-            newBalance.setCompOffEarnedInThisMonth(0.0);
-            newBalance.setLeavesTakenInThisMonth(0.0);
+                            newBalance.setCompOffEarnedInThisMonth(0.0f);
+                            newBalance.setLeavesTakenInThisMonth(0.0f);
             
             // Set carry forward from current month (which acts as previous month for next month)
             setCarryForwardFromPreviousMonth(newBalance, employeeId, nextYear, nextMonth);
@@ -868,11 +868,11 @@ public class PayrollServiceImpl implements PayrollService {
     /**
      * Calculate total leave utilized from attendance records for a month
      */
-    private double calculateTotalLeaveUtilized(String employeeId, int year, int month) {
+    private float calculateTotalLeaveUtilized(String employeeId, int year, int month) {
         try {
             List<DateWiseAttendance> monthlyAttendance = dateWiseAttendanceRepository.findByYearAndMonth(year, month);
             
-            double totalLeaveUtilized = 0.0;
+            float totalLeaveUtilized = 0.0f;
             
             for (DateWiseAttendance attendance : monthlyAttendance) {
                 if (attendance.getEmployeeAttendance() != null && 
@@ -893,7 +893,7 @@ public class PayrollServiceImpl implements PayrollService {
         } catch (Exception e) {
             log.error("Error calculating total leave utilized for employee: {} in {}-{}: {}", 
                     employeeId, year, month, e.getMessage());
-            return 0.0;
+            return 0.0f;
         }
     }
 
@@ -919,16 +919,16 @@ public class PayrollServiceImpl implements PayrollService {
             
             if (previousBalance == null) {
                 // Case 1: No previous balance exists
-                newBalance.setLeavesCarryForwardedFromPreviousMonth(0.0);
-                newBalance.setCompOffCarryForwardedFromPreviousMonth(0.0);
+                newBalance.setLeavesCarryForwardedFromPreviousMonth(0.0f);
+                newBalance.setCompOffCarryForwardedFromPreviousMonth(0.0f);
                 log.debug("Employee: {}, No previous balance found, setting carry forward to 0", employeeId);
             } else {
                 // Case 2: Previous balance exists - Calculate carry forward
-                double totalCompOff = previousBalance.getCompOffEarnedInThisMonth() + 
+                float totalCompOff = previousBalance.getCompOffEarnedInThisMonth() + 
                                     previousBalance.getCompOffCarryForwardedFromPreviousMonth();
-                double totalAnnual = previousBalance.getLeavesEarnedInThisMonth() + 
+                float totalAnnual = previousBalance.getLeavesEarnedInThisMonth() + 
                                    previousBalance.getLeavesCarryForwardedFromPreviousMonth();
-                double leavesTaken = previousBalance.getLeavesTakenInThisMonth();
+                float leavesTaken = previousBalance.getLeavesTakenInThisMonth();
                 
                 log.debug("Employee: {}, Previous balance - CompOff: {}, Annual: {}, Taken: {}", 
                         employeeId, totalCompOff, totalAnnual, leavesTaken);
@@ -942,7 +942,7 @@ public class PayrollServiceImpl implements PayrollService {
                             employeeId, totalCompOff - leavesTaken, totalAnnual);
                 } else {
                     // Comp-off fully used, remaining from annual
-                    newBalance.setCompOffCarryForwardedFromPreviousMonth(0.0);
+                    newBalance.setCompOffCarryForwardedFromPreviousMonth(0.0f);
                     newBalance.setLeavesCarryForwardedFromPreviousMonth(totalAnnual - (leavesTaken - totalCompOff));
                     log.debug("Employee: {}, Comp-off exhausted. Carry forward - CompOff: 0, Annual: {}", 
                             employeeId, totalAnnual - (leavesTaken - totalCompOff));
@@ -953,8 +953,8 @@ public class PayrollServiceImpl implements PayrollService {
             log.error("Error setting carry forward for employee: {} in {}-{}: {}", 
                     employeeId, year, month, e.getMessage());
             // Set defaults in case of error
-            newBalance.setLeavesCarryForwardedFromPreviousMonth(0.0);
-            newBalance.setCompOffCarryForwardedFromPreviousMonth(0.0);
+            newBalance.setLeavesCarryForwardedFromPreviousMonth(0.0f);
+            newBalance.setCompOffCarryForwardedFromPreviousMonth(0.0f);
         }
     }
 
@@ -983,7 +983,7 @@ public class PayrollServiceImpl implements PayrollService {
     /**
      * Calculate salary components based on monthly CTC and paid days
      */
-    private PayrollCalculationResult calculateSalaryComponents(double monthlyCTC, double paidDays, int daysInMonth, String companyId) {
+    private PayrollCalculationResult calculateSalaryComponents(float monthlyCTC, float paidDays, int daysInMonth, String companyId) {
         // Fetch company payroll settings
         CompanyPayrollSettingsModel companySettings = companyPayrollSettingsRepository.findByCompanyId(companyId)
                 .orElseGet(() -> {
@@ -996,24 +996,24 @@ public class PayrollServiceImpl implements PayrollService {
                 companySettings.getEmployeePfPercentage(), companySettings.getPfCap());
         
         // Calculate this month's salary based on paid days
-        double thisMonthSalary = (monthlyCTC / daysInMonth) * paidDays;
+        float thisMonthSalary = (monthlyCTC / daysInMonth) * paidDays;
         
         // Calculate basic salary using company settings
-        double basicPerMonth = monthlyCTC * (companySettings.getBasicPercentage() / 100.0);
+        float basicPerMonth = monthlyCTC * (companySettings.getBasicPercentage() != null ? (float) (companySettings.getBasicPercentage() / 100.0) : 0.0f);
         // Round basic salary to nearest 1000
-        basicPerMonth = Math.round(basicPerMonth / 1000.0) * 1000.0;
-        double basicThisMonth = (basicPerMonth / daysInMonth) * paidDays;
+        basicPerMonth = Math.round(basicPerMonth / 1000.0f) * 1000.0f;
+        float basicThisMonth = (basicPerMonth / daysInMonth) * paidDays;
         
         // Calculate HRA using company settings
-        double hraPerMonth = basicPerMonth * (companySettings.getHraPercentage() / 100.0);
-        double hraThisMonth = basicThisMonth * (companySettings.getHraPercentage() / 100.0);
+        float hraPerMonth = basicPerMonth * (companySettings.getHraPercentage() != null ? (float) (companySettings.getHraPercentage() / 100.0) : 0.0f);
+        float hraThisMonth = basicThisMonth * (companySettings.getHraPercentage() != null ? (float) (companySettings.getHraPercentage() / 100.0) : 0.0f);
         
         // Calculate PF contributions using company settings
-        double employeePFPerMonth = basicPerMonth * (companySettings.getEmployeePfPercentage() / 100.0);
-        double employerPFPerMonth = basicPerMonth * (companySettings.getEmployerPfPercentage() / 100.0);
+        float employeePFPerMonth = basicPerMonth * (companySettings.getEmployeePfPercentage() != null ? (float) (companySettings.getEmployeePfPercentage() / 100.0) : 0.0f);
+        float employerPFPerMonth = basicPerMonth * (companySettings.getEmployerPfPercentage() != null ? (float) (companySettings.getEmployerPfPercentage() / 100.0) : 0.0f);
         
         // Apply PF capping from company settings
-        double pfCap = companySettings.getPfCap();
+        float pfCap = companySettings.getPfCap() != null ? companySettings.getPfCap().floatValue() : 1800.0f;
         if (employeePFPerMonth > pfCap) {
             employeePFPerMonth = pfCap;
         }
@@ -1021,8 +1021,8 @@ public class PayrollServiceImpl implements PayrollService {
             employerPFPerMonth = pfCap;
         }
         
-        double employeePFThisMonth = basicThisMonth * (companySettings.getEmployeePfPercentage() / 100.0);
-        double employerPFThisMonth = basicThisMonth * (companySettings.getEmployerPfPercentage() / 100.0);
+        float employeePFThisMonth = basicThisMonth * (companySettings.getEmployeePfPercentage() != null ? (float) (companySettings.getEmployeePfPercentage() / 100.0) : 0.0f);
+        float employerPFThisMonth = basicThisMonth * (companySettings.getEmployerPfPercentage() != null ? (float) (companySettings.getEmployerPfPercentage() / 100.0) : 0.0f);
 
         // Apply PF capping from company settings
         if (employeePFThisMonth > pfCap) {
@@ -1032,19 +1032,19 @@ public class PayrollServiceImpl implements PayrollService {
             employerPFThisMonth = pfCap;
         }
         // Calculate professional tax using company settings
-        double professionalTax = calculateProfessionalTaxFromCompanySettings(monthlyCTC, companySettings);
+        float professionalTax = (float) calculateProfessionalTaxFromCompanySettings(monthlyCTC, companySettings);
 
         // Calculate other allowances
-        double otherAllowancesPerMonth = monthlyCTC - (basicPerMonth + hraPerMonth + employeePFPerMonth + employerPFPerMonth + professionalTax);
-        double otherAllowancesThisMonth = thisMonthSalary -(basicThisMonth + hraThisMonth+ employeePFThisMonth + employerPFThisMonth + professionalTax);
+        float otherAllowancesPerMonth = monthlyCTC - (basicPerMonth + hraPerMonth + employeePFPerMonth + employerPFPerMonth + professionalTax);
+        float otherAllowancesThisMonth = thisMonthSalary -(basicThisMonth + hraThisMonth+ employeePFThisMonth + employerPFThisMonth + professionalTax);
         
 
         // Calculate net pay
-        double advanceAdjusted = 0.0; // TODO: Fetch from advance records
-        double otherDeductions = 0.0; // TODO: Fetch from other deduction records
+        float advanceAdjusted = 0.0f; // TODO: Fetch from advance records
+        float otherDeductions = 0.0f; // TODO: Fetch from other deduction records
         
         // Net pay = This month salary - Employee PF - Employer PF - Professional Tax - Advance - Other deductions
-        double netPay = thisMonthSalary - employeePFThisMonth -employerPFThisMonth- professionalTax - advanceAdjusted - otherDeductions;
+        float netPay = thisMonthSalary - employeePFThisMonth -employerPFThisMonth- professionalTax - advanceAdjusted - otherDeductions;
         
         return new PayrollCalculationResult(
                 basicPerMonth, basicThisMonth,
@@ -1080,8 +1080,8 @@ public class PayrollServiceImpl implements PayrollService {
     /**
      * Calculate professional tax using company settings
      */
-    private double calculateProfessionalTaxFromCompanySettings(double monthlyCTC, CompanyPayrollSettingsModel settings) {
-        return settings.getProfessionalTaxAmount(monthlyCTC);
+    private float calculateProfessionalTaxFromCompanySettings(float monthlyCTC, CompanyPayrollSettingsModel settings) {
+        return settings.getProfessionalTaxAmount((double) monthlyCTC).floatValue();
     }
 
     /**
@@ -1107,26 +1107,26 @@ public class PayrollServiceImpl implements PayrollService {
      * Helper class to hold calculation results
      */
     private static class PayrollCalculationResult {
-        private final double basicPerMonth;
-        private final double basicThisMonth;
-        private final double hraPerMonth;
-        private final double hraThisMonth;
-        private final double employeePFPerMonth;
-        private final double employeePFThisMonth;
-        private final double employerPFPerMonth;
-        private final double employerPFThisMonth;
-        private final double otherAllowancesPerMonth;
-        private final double otherAllowancesThisMonth;
-        private final double thisMonthSalary;
-        private final double netPay;
-        private final double professionalTax;
+        private final float basicPerMonth;
+        private final float basicThisMonth;
+        private final float hraPerMonth;
+        private final float hraThisMonth;
+        private final float employeePFPerMonth;
+        private final float employeePFThisMonth;
+        private final float employerPFPerMonth;
+        private final float employerPFThisMonth;
+        private final float otherAllowancesPerMonth;
+        private final float otherAllowancesThisMonth;
+        private final float thisMonthSalary;
+        private final float netPay;
+        private final float professionalTax;
 
-        public PayrollCalculationResult(double basicPerMonth, double basicThisMonth,
-                                     double hraPerMonth, double hraThisMonth,
-                                     double employeePFPerMonth, double employeePFThisMonth,
-                                     double employerPFPerMonth, double employerPFThisMonth,
-                                     double otherAllowancesPerMonth, double otherAllowancesThisMonth,
-                                     double thisMonthSalary, double netPay, double professionalTax) {
+        public PayrollCalculationResult(float basicPerMonth, float basicThisMonth,
+                                     float hraPerMonth, float hraThisMonth,
+                                     float employeePFPerMonth, float employeePFThisMonth,
+                                     float employerPFPerMonth, float employerPFThisMonth,
+                                     float otherAllowancesPerMonth, float otherAllowancesThisMonth,
+                                     float thisMonthSalary, float netPay, float professionalTax) {
             this.basicPerMonth = basicPerMonth;
             this.basicThisMonth = basicThisMonth;
             this.hraPerMonth = hraPerMonth;
@@ -1142,19 +1142,19 @@ public class PayrollServiceImpl implements PayrollService {
             this.professionalTax = professionalTax;
         }
 
-        public double getBasicPerMonth() { return basicPerMonth; }
-        public double getBasicThisMonth() { return basicThisMonth; }
-        public double getHraPerMonth() { return hraPerMonth; }
-        public double getHraThisMonth() { return hraThisMonth; }
-        public double getEmployeePFPerMonth() { return employeePFPerMonth; }
-        public double getEmployeePFThisMonth() { return employeePFThisMonth; }
-        public double getEmployerPFPerMonth() { return employerPFPerMonth; }
-        public double getEmployerPFThisMonth() { return employerPFThisMonth; }
-        public double getOtherAllowancesPerMonth() { return otherAllowancesPerMonth; }
-        public double getOtherAllowancesThisMonth() { return otherAllowancesThisMonth; }
-                 public double getThisMonthSalary() { return thisMonthSalary; }
-         public double getNetPay() { return netPay; }
-         public double getProfessionalTax() { return professionalTax; }
+        public float getBasicPerMonth() { return basicPerMonth; }
+        public float getBasicThisMonth() { return basicThisMonth; }
+        public float getHraPerMonth() { return hraPerMonth; }
+        public float getHraThisMonth() { return hraThisMonth; }
+        public float getEmployeePFPerMonth() { return employeePFPerMonth; }
+        public float getEmployeePFThisMonth() { return employeePFThisMonth; }
+        public float getEmployerPFPerMonth() { return employerPFPerMonth; }
+        public float getEmployerPFThisMonth() { return employerPFThisMonth; }
+        public float getOtherAllowancesPerMonth() { return otherAllowancesPerMonth; }
+        public float getOtherAllowancesThisMonth() { return otherAllowancesThisMonth; }
+                 public float getThisMonthSalary() { return thisMonthSalary; }
+         public float getNetPay() { return netPay; }
+         public float getProfessionalTax() { return professionalTax; }
      }
 
     /**

@@ -19,4 +19,7 @@ public interface PayrollRepository extends MongoRepository<PayrollModel, String>
     List<PayrollModel> findByEmployeeId(String employeeId);
     
     Optional<PayrollModel> findByEmployeeIdAndYearAndMonth(String employeeId, int year, int month);
+    
+    // Method to find sent payslips for an employee
+    List<PayrollModel> findByEmployeeIdAndSendPayslipsTrue(String employeeId);
 }

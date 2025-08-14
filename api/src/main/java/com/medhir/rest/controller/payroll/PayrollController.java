@@ -6,6 +6,7 @@ import com.medhir.rest.dto.payroll.PayrollResponseDTO;
 import com.medhir.rest.dto.payroll.PayslipResponseDTO;
 import com.medhir.rest.dto.payroll.SendPayslipsRequestDTO;
 import com.medhir.rest.dto.payroll.SendPayslipsResponseDTO;
+import com.medhir.rest.dto.payroll.PayslipMonthYearDTO;
 import com.medhir.rest.service.payroll.PayrollService;
 import com.medhir.rest.service.auth.JwtService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -63,6 +64,12 @@ public class PayrollController {
         @RequestParam int month) {
         
         PayslipResponseDTO response = payrollService.getPayslipByEmployeeId(employeeId, year, month);
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/employee/{employeeId}/sent-payslips")
+    public ResponseEntity<List<PayslipMonthYearDTO>> getSentPayslipMonths(@PathVariable String employeeId) {
+        List<PayslipMonthYearDTO> response = payrollService.getSentPayslipMonths(employeeId);
         return ResponseEntity.ok(response);
     }
 }

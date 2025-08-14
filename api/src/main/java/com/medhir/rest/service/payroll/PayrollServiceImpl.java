@@ -389,6 +389,10 @@ public class PayrollServiceImpl implements PayrollService {
         float fuelReimbursementThisMonth = (fuelReimbursements / daysInMonth) * paidDaysResult.getPaidDays();
         float phoneReimbursementThisMonth = (phoneReimbursements / daysInMonth) * paidDaysResult.getPaidDays();
 
+        // Calculate total earnings
+        float totalEarningsPerMonth = monthlyCTC + fuelReimbursements + phoneReimbursements + 0; // 0 for arrears per month (TODO: Fetch from arrears records)
+        float totalEarningsThisMonth = calculationResult.getThisMonthSalary() + fuelReimbursementThisMonth + phoneReimbursementThisMonth + 0; // 0 for arrears this month (TODO: Fetch from arrears records)
+
         // Calculate net pay including reimbursements
         float netPay = (float) calculationResult.getNetPay() + fuelReimbursementThisMonth + phoneReimbursementThisMonth;
 
@@ -545,6 +549,10 @@ public class PayrollServiceImpl implements PayrollService {
                 .phoneReimbursementThisMonth(roundedPhoneReimbursementThisMonth)
                 .fuelReimbursementThisMonth(roundedFuelReimbursementThisMonth)
                 .arrears(0) // TODO: Fetch from arrears records
+                
+                // Total earnings
+                .totalEarningsPerMonth((int) Math.round(totalEarningsPerMonth))
+                .totalEarningsThisMonth((int) Math.round(totalEarningsThisMonth))
                 
                 // Deductions
                 .professionalTax(roundedProfessionalTax)

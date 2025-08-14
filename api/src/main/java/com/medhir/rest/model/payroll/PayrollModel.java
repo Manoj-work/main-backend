@@ -71,6 +71,10 @@ public class PayrollModel {
     private int fuelReimbursementThisMonth;
     private int arrears;
 
+    // Total earnings fields
+    private int totalEarningsPerMonth;
+    private int totalEarningsThisMonth;
+
     private int professionalTax;
     private int employerPFDeduction;
     private int employeePFDeduction;

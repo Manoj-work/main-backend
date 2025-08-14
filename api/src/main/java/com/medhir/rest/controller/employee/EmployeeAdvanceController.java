@@ -20,26 +20,23 @@ public class EmployeeAdvanceController {
 
     private final EmployeeAdvanceService employeeAdvanceService;
 
-    @PostMapping("/create")
-    public ResponseEntity<EmployeeAdvanceResponseDTO> createAdvance(
+    @PostMapping("/create-or-update")
+    public ResponseEntity<EmployeeAdvanceResponseDTO> createOrUpdateAdvance(
             @Valid @RequestBody EmployeeAdvanceRequestDTO requestDTO) {
-        log.info("Received request to create advance for employee {} month {}-{}", 
+        log.info("Received request to create or update advance for employee {} month {}-{}", 
                  requestDTO.getEmployeeId(), requestDTO.getMonth(), requestDTO.getYear());
         
-        EmployeeAdvanceResponseDTO response = employeeAdvanceService.createAdvance(requestDTO);
+        EmployeeAdvanceResponseDTO response = employeeAdvanceService.createOrUpdateAdvance(requestDTO);
         
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
-    }
-
-    @PutMapping("/update")
-    public ResponseEntity<EmployeeAdvanceResponseDTO> updateAdvance(
-            @Valid @RequestBody EmployeeAdvanceRequestDTO requestDTO) {
-        log.info("Received request to update advance for employee {} month {}-{}", 
-                 requestDTO.getEmployeeId(), requestDTO.getMonth(), requestDTO.getYear());
+        // Return 201 if created, 200 if updated
+        boolean isNewAdvance = !employeeAdvanceService.advanceExists(
+            requestDTO.getEmployeeId(), requestDTO.getMonth(), requestDTO.getYear());
         
-        EmployeeAdvanceResponseDTO response = employeeAdvanceService.updateAdvance(requestDTO);
-        
-        return ResponseEntity.ok(response);
+        if (isNewAdvance) {
+            return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        } else {
+            return ResponseEntity.ok(response);
+        }
     }
 
     @GetMapping("/company/{companyId}/month/{month}/year/{year}")

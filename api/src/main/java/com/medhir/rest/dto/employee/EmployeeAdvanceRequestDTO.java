@@ -30,11 +30,9 @@ public class EmployeeAdvanceRequestDTO {
     @NotNull(message = "Year is required")
     private Integer year;
 
-    @NotNull(message = "This month advance amount is required")
     @Min(value = 0, message = "This month advance amount cannot be negative")
     private Float thisMonthAdvance;
 
-    @NotNull(message = "Deducted amount is required")
     @Min(value = 0, message = "Deducted amount cannot be negative")
     private Float deductedThisMonth;
 }

@@ -7,9 +7,12 @@ import java.util.List;
 
 public interface EmployeeAdvanceService {
 
-    EmployeeAdvanceResponseDTO createAdvance(EmployeeAdvanceRequestDTO requestDTO);
-
-    EmployeeAdvanceResponseDTO updateAdvance(EmployeeAdvanceRequestDTO requestDTO);
+    /**
+     * Create or update advance details for an employee for a specific month and year
+     * If advance exists, it will update only the provided fields
+     * If advance doesn't exist, it will create a new one
+     */
+    EmployeeAdvanceResponseDTO createOrUpdateAdvance(EmployeeAdvanceRequestDTO requestDTO);
 
     List<EmployeeAdvanceResponseDTO> getAllAdvancesForCompanyAndMonth(String companyId, int month, int year);
 

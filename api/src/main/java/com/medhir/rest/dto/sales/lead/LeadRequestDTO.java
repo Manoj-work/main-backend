@@ -73,7 +73,7 @@ public class LeadRequestDTO {
     private Float initialQuote;
     private String completionTimeline;
     private String requirements;
-
+    private String dateOfLost;
     private String assignedSalesRep;  // Optional field for assignment
     private String assignedDesigner;  // Optional field for assignment
     private String dateOfCreation; // Added: Date of creation (ISO date string)

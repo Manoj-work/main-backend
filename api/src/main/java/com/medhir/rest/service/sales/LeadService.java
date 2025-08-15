@@ -329,7 +329,7 @@ public class LeadService {
         
         return leadRepository.save(lead);
     }
-    public LeadModel updateLeadStageByFormType(String leadId, FormType formType,String reasonForLost, String reasonForJunk) {
+    public LeadModel updateLeadStageByFormType(String leadId, FormType formType,String reasonForLost,String dateOfLost, String reasonForJunk) {
         LeadModel lead = getLeadByLeadId(leadId);
 
         // Find the stage that matches the given formType and is active
@@ -341,6 +341,9 @@ public class LeadService {
         //  Set reasons if provided
         if (reasonForLost != null && !reasonForLost.trim().isEmpty()) {
             lead.setReasonForLost(reasonForLost.trim());
+        }
+        if (dateOfLost != null && !dateOfLost.trim().isEmpty()) {
+            lead.setDateOfLost (dateOfLost.trim());
         }
         if (reasonForJunk != null && !reasonForJunk.trim().isEmpty()) {
             lead.setReasonForJunk(reasonForJunk.trim());

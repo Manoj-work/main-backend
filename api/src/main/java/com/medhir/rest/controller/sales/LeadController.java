@@ -194,7 +194,9 @@ public LeadResponseDTO updateActivityWithFile(
     @PatchMapping("/{leadId}/stage")
     public LeadResponseDTO updateLeadStageByFormType(
             @PathVariable String leadId,
-            @RequestParam FormType formType ,@RequestParam(required = false) String reasonForLost,
+            @RequestParam FormType formType ,
+            @RequestParam(required = false) String reasonForLost,
+            @RequestParam(required = false) String dateOfLost,
             @RequestParam(required = false) String reasonForJunk) {
 
         if (formType == null) {
@@ -202,7 +204,7 @@ public LeadResponseDTO updateActivityWithFile(
         }
 
         return LeadMapper.mapToResponseDTO(
-                leadService.updateLeadStageByFormType(leadId, formType, reasonForLost, reasonForJunk),
+                leadService.updateLeadStageByFormType(leadId, formType, reasonForLost,dateOfLost, reasonForJunk),
                 pipelineStageService,
                 employeeService);
     }

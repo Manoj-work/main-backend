@@ -7,10 +7,10 @@ The Arrears API provides comprehensive functionality for managing employee arrea
 The API follows a clean, layered architecture:
 
 - **Model**: `Arrears` entity with MongoDB annotations
-- **DTO**: Request and Response Data Transfer Objects
+- **DTO**: Request and Response Data Transfer Objects with validation annotations
 - **Repository**: Data access layer with custom query methods
-- **Service**: Business logic layer with validation and error handling
-- **Controller**: REST API endpoints
+- **Service**: Business logic layer with business validation and error handling
+- **Controller**: REST API endpoints with automatic validation using `@Valid`
 - **Mapper**: MapStruct-based object mapping
 - **Exception**: Global exception handling
 
@@ -21,6 +21,8 @@ The API follows a clean, layered architecture:
 - ✅ Fetch arrears for a specific employee in a particular month
 - ✅ Comprehensive validation and error handling
 - ✅ MongoDB integration with proper indexing
+- ✅ Company and Employee existence validation
+- ✅ Automatic DTO validation at controller level
 
 ## Data Model
 
@@ -39,7 +41,7 @@ public class Arrears {
 ```
 
 ### DTOs
-- **ArrearsRequestDTO**: For creating/updating arrears
+- **ArrearsRequestDTO**: For creating/updating arrears with validation annotations
 - **ArrearsResponseDTO**: For API responses
 
 ## API Endpoints
@@ -167,11 +169,17 @@ Fetches arrears for a specific employee in a particular month and year.
 ## Business Logic
 
 ### Create/Update Logic
-1. **Validation**: Validates all required fields and constraints
+1. **Automatic Validation**: DTO validation handled by Spring's `@Valid` annotation
 2. **Employee Check**: Verifies employee exists in the system
-3. **Duplicate Check**: Checks if arrears already exist for the same employee, company, month, and year
-4. **Update vs Create**: Updates existing record or creates new one
-5. **Arrears ID**: Automatically generates composite arrears identifier
+3. **Company Check**: Verifies company exists in the system
+4. **Duplicate Check**: Checks if arrears already exist for the same employee, company, month, and year
+5. **Update vs Create**: Updates existing record or creates new one
+6. **Arrears ID**: Automatically generates composite arrears identifier
+
+### Validation Strategy
+- **Controller Level**: Automatic validation using `@Valid` annotation and DTO validation annotations
+- **Service Level**: Business validation (employee/company existence, business rules)
+- **DTO Level**: Field-level validation with Jakarta Validation annotations
 
 ## Database Design
 
@@ -204,20 +212,32 @@ Fetches arrears for a specific employee in a particular month and year.
     "timestamp": "2024-12-19T10:30:00.000+00:00",
     "status": 400,
     "error": "Bad Request",
-    "message": "Month must be between 1 and 12",
+    "message": "Company not found with ID: INVALID_COMP",
     "path": "/api/arrears"
 }
 ```
 
+### Common Error Scenarios
+- **Invalid Employee**: "Employee not found with ID: {employeeId}" (404)
+- **Invalid Company**: "Company not found with ID: {companyId}" (404)
+- **Invalid Month**: "Month must be between 1 and 12" (400 - DTO validation)
+- **Invalid Year**: "Year must be valid" (400 - DTO validation)
+- **Negative Amounts**: "Arrears paid cannot be negative" (400 - DTO validation)
+
 ## Validation Rules
 
-### ArrearsRequestDTO Validation
-- `employeeId`: Required, non-empty string
-- `companyId`: Required, non-empty string
-- `month`: Required, integer between 1 and 12
-- `year`: Required, integer >= 1900
-- `arrearsPaid`: Optional, float >= 0
-- `arrearsDeducted`: Optional, float >= 0
+### DTO Validation (Automatic via @Valid)
+- `employeeId`: Required, non-empty string (`@NotBlank`)
+- `companyId`: Required, non-empty string (`@NotBlank`)
+- `month`: Required, integer between 1 and 12 (`@NotNull`, `@Min(1)`, `@Max(12)`)
+- `year`: Required, integer (`@NotNull`)
+- `arrearsPaid`: Optional, float >= 0 (`@Min(0)`)
+- `arrearsDeducted`: Optional, float >= 0 (`@Min(0)`)
+
+### Business Validation (Service Level)
+- Employee existence verification
+- Company existence verification
+- Business rule enforcement
 
 ## Usage Examples
 
@@ -260,6 +280,8 @@ The API includes comprehensive unit tests covering:
 - ✅ Fetching by employee and month
 - ✅ Error scenarios
 - ✅ Validation rules
+- ✅ Company validation
+- ✅ Employee validation
 
 Run tests with:
 ```bash
@@ -272,7 +294,7 @@ Run tests with:
 - **Spring Data MongoDB**: Database integration
 - **MapStruct**: Object mapping
 - **Lombok**: Code generation
-- **Jakarta Validation**: Input validation
+- **Jakarta Validation**: Input validation (automatic via @Valid)
 - **JUnit 5**: Testing framework
 
 ## Performance Considerations
@@ -284,7 +306,7 @@ Run tests with:
 
 ## Security
 
-- **Input Validation**: Comprehensive validation on all inputs
+- **Input Validation**: Comprehensive validation on all inputs via DTO annotations
 - **SQL Injection Protection**: MongoDB driver protection
 - **CORS**: Configured for cross-origin requests
 - **Authentication**: Ready for JWT integration

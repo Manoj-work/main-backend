@@ -2,8 +2,12 @@ package com.medhir.rest;
 
 import com.medhir.rest.dto.ArrearsRequestDTO;
 import com.medhir.rest.dto.ArrearsResponseDTO;
+import com.medhir.rest.exception.BadRequestException;
+import com.medhir.rest.exception.ResourceNotFoundException;
 import com.medhir.rest.model.Arrears;
 import com.medhir.rest.repository.ArrearsRepository;
+import com.medhir.rest.repository.employee.EmployeeRepository;
+import com.medhir.rest.repository.company.CompanyRepository;
 import com.medhir.rest.service.ArrearsService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +20,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 @SpringBootTest
@@ -23,6 +28,12 @@ public class ArrearsApiTest {
 
     @MockBean
     private ArrearsRepository arrearsRepository;
+
+    @MockBean
+    private EmployeeRepository employeeRepository;
+
+    @MockBean
+    private CompanyRepository companyRepository;
 
     @Autowired
     private ArrearsService arrearsService;
@@ -47,6 +58,8 @@ public class ArrearsApiTest {
         savedArrears.setArrearsPaid(5000.0f);
         savedArrears.setArrearsDeducted(1000.0f);
 
+        when(employeeRepository.findByEmployeeId("EMP001")).thenReturn(Optional.of(new com.medhir.rest.model.employee.EmployeeModel()));
+        when(companyRepository.existsByCompanyId("COMP001")).thenReturn(true);
         when(arrearsRepository.findByEmployeeIdAndCompanyIdAndMonthAndYear(
                 anyString(), anyString(), anyInt(), anyInt()))
                 .thenReturn(Optional.empty());
@@ -61,6 +74,47 @@ public class ArrearsApiTest {
         assertEquals(2024, response.getYear());
         assertEquals(5000.0f, response.getArrearsPaid());
         assertEquals(1000.0f, response.getArrearsDeducted());
+    }
+
+    @Test
+    public void testCreateArrearsWithInvalidCompany() {
+        ArrearsRequestDTO requestDTO = ArrearsRequestDTO.builder()
+                .employeeId("EMP001")
+                .companyId("INVALID_COMP")
+                .month(12)
+                .year(2024)
+                .arrearsPaid(5000.0f)
+                .arrearsDeducted(1000.0f)
+                .build();
+
+        when(employeeRepository.findByEmployeeId("EMP001")).thenReturn(Optional.of(new com.medhir.rest.model.employee.EmployeeModel()));
+        when(companyRepository.existsByCompanyId("INVALID_COMP")).thenReturn(false);
+
+        ResourceNotFoundException exception = assertThrows(ResourceNotFoundException.class, () -> {
+            arrearsService.createOrUpdateArrears(requestDTO);
+        });
+
+        assertTrue(exception.getMessage().contains("Company not found with ID: INVALID_COMP"));
+    }
+
+    @Test
+    public void testCreateArrearsWithInvalidEmployee() {
+        ArrearsRequestDTO requestDTO = ArrearsRequestDTO.builder()
+                .employeeId("INVALID_EMP")
+                .companyId("COMP001")
+                .month(12)
+                .year(2024)
+                .arrearsPaid(5000.0f)
+                .arrearsDeducted(1000.0f)
+                .build();
+
+        when(employeeRepository.findByEmployeeId("INVALID_EMP")).thenReturn(Optional.empty());
+
+        ResourceNotFoundException exception = assertThrows(ResourceNotFoundException.class, () -> {
+            arrearsService.createOrUpdateArrears(requestDTO);
+        });
+
+        assertTrue(exception.getMessage().contains("Employee not found with ID: INVALID_EMP"));
     }
 
     @Test
@@ -83,6 +137,8 @@ public class ArrearsApiTest {
         existingArrears.setArrearsPaid(5000.0f);
         existingArrears.setArrearsDeducted(1000.0f);
 
+        when(employeeRepository.findByEmployeeId("EMP001")).thenReturn(Optional.of(new com.medhir.rest.model.employee.EmployeeModel()));
+        when(companyRepository.existsByCompanyId("COMP001")).thenReturn(true);
         when(arrearsRepository.findByEmployeeIdAndCompanyIdAndMonthAndYear(
                 anyString(), anyString(), anyInt(), anyInt()))
                 .thenReturn(Optional.of(existingArrears));
@@ -102,6 +158,7 @@ public class ArrearsApiTest {
                 createArrears("EMP002", "COMP001", 12, 2024, 3000.0f, 500.0f)
         );
 
+        when(companyRepository.existsByCompanyId("COMP001")).thenReturn(true);
         when(arrearsRepository.findByCompanyIdAndMonthAndYearOrderByEmployeeId(
                 anyString(), anyInt(), anyInt()))
                 .thenReturn(arrearsList);
@@ -115,12 +172,24 @@ public class ArrearsApiTest {
     }
 
     @Test
+    public void testGetArrearsByCompanyAndMonthWithInvalidCompany() {
+        when(companyRepository.existsByCompanyId("INVALID_COMP")).thenReturn(false);
+
+        ResourceNotFoundException exception = assertThrows(ResourceNotFoundException.class, () -> {
+            arrearsService.getArrearsByCompanyAndMonth("INVALID_COMP", 12, 2024);
+        });
+
+        assertTrue(exception.getMessage().contains("Company not found with ID: INVALID_COMP"));
+    }
+
+    @Test
     public void testGetArrearsByEmployee() {
         List<Arrears> arrearsList = Arrays.asList(
                 createArrears("EMP001", "COMP001", 12, 2024, 5000.0f, 1000.0f),
                 createArrears("EMP001", "COMP001", 11, 2024, 3000.0f, 500.0f)
         );
 
+        when(employeeRepository.findByEmployeeId("EMP001")).thenReturn(Optional.of(new com.medhir.rest.model.employee.EmployeeModel()));
         when(arrearsRepository.findByEmployeeIdOrderByYearDescMonthDesc(anyString()))
                 .thenReturn(arrearsList);
 
@@ -133,9 +202,22 @@ public class ArrearsApiTest {
     }
 
     @Test
+    public void testGetArrearsByEmployeeWithInvalidEmployee() {
+        when(employeeRepository.findByEmployeeId("INVALID_EMP")).thenReturn(Optional.empty());
+
+        ResourceNotFoundException exception = assertThrows(ResourceNotFoundException.class, () -> {
+            arrearsService.getArrearsByEmployee("INVALID_EMP");
+        });
+
+        assertTrue(exception.getMessage().contains("Employee not found with ID: INVALID_EMP"));
+    }
+
+    @Test
     public void testGetArrearsByEmployeeAndMonth() {
         Arrears arrears = createArrears("EMP001", "COMP001", 12, 2024, 5000.0f, 1000.0f);
 
+        when(employeeRepository.findByEmployeeId("EMP001")).thenReturn(Optional.of(new com.medhir.rest.model.employee.EmployeeModel()));
+        when(companyRepository.existsByCompanyId("COMP001")).thenReturn(true);
         when(arrearsRepository.findByEmployeeIdAndCompanyIdAndMonthAndYear(
                 anyString(), anyString(), anyInt(), anyInt()))
                 .thenReturn(Optional.of(arrears));
@@ -147,6 +229,29 @@ public class ArrearsApiTest {
         assertEquals("COMP001", response.getCompanyId());
         assertEquals(12, response.getMonth());
         assertEquals(2024, response.getYear());
+    }
+
+    @Test
+    public void testGetArrearsByEmployeeAndMonthWithInvalidCompany() {
+        when(employeeRepository.findByEmployeeId("EMP001")).thenReturn(Optional.of(new com.medhir.rest.model.employee.EmployeeModel()));
+        when(companyRepository.existsByCompanyId("INVALID_COMP")).thenReturn(false);
+
+        ResourceNotFoundException exception = assertThrows(ResourceNotFoundException.class, () -> {
+            arrearsService.getArrearsByEmployeeAndMonth("EMP001", "INVALID_COMP", 12, 2024);
+        });
+
+        assertTrue(exception.getMessage().contains("Company not found with ID: INVALID_COMP"));
+    }
+
+    @Test
+    public void testGetArrearsByEmployeeAndMonthWithInvalidEmployee() {
+        when(employeeRepository.findByEmployeeId("INVALID_EMP")).thenReturn(Optional.empty());
+
+        ResourceNotFoundException exception = assertThrows(ResourceNotFoundException.class, () -> {
+            arrearsService.getArrearsByEmployeeAndMonth("INVALID_EMP", "COMP001", 12, 2024);
+        });
+
+        assertTrue(exception.getMessage().contains("Employee not found with ID: INVALID_EMP"));
     }
 
     private Arrears createArrears(String employeeId, String companyId, int month, int year, 

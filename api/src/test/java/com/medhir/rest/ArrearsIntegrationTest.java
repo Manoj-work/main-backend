@@ -2,6 +2,8 @@ package com.medhir.rest;
 
 import com.medhir.rest.dto.ArrearsRequestDTO;
 import com.medhir.rest.dto.ArrearsResponseDTO;
+import com.medhir.rest.exception.BadRequestException;
+import com.medhir.rest.exception.ResourceNotFoundException;
 import com.medhir.rest.model.Arrears;
 import com.medhir.rest.repository.ArrearsRepository;
 import com.medhir.rest.service.ArrearsService;
@@ -151,7 +153,7 @@ public class ArrearsIntegrationTest {
                 .arrearsDeducted(1000.0f)
                 .build();
 
-        assertThrows(Exception.class, () -> {
+        assertThrows(BadRequestException.class, () -> {
             arrearsService.createOrUpdateArrears(invalidMonthRequest);
         });
 
@@ -164,8 +166,26 @@ public class ArrearsIntegrationTest {
                 .arrearsDeducted(1000.0f)
                 .build();
 
-        assertThrows(Exception.class, () -> {
+        assertThrows(BadRequestException.class, () -> {
             arrearsService.createOrUpdateArrears(negativeArrearsRequest);
         });
+    }
+
+    @Test
+    public void testCompanyValidation() {
+        ArrearsRequestDTO request = ArrearsRequestDTO.builder()
+                .employeeId("TEST_EMP_001")
+                .companyId("INVALID_COMP")
+                .month(12)
+                .year(2024)
+                .arrearsPaid(5000.0f)
+                .arrearsDeducted(1000.0f)
+                .build();
+
+        ResourceNotFoundException exception = assertThrows(ResourceNotFoundException.class, () -> {
+            arrearsService.createOrUpdateArrears(request);
+        });
+
+        assertTrue(exception.getMessage().contains("Company not found with ID: INVALID_COMP"));
     }
 }

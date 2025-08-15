@@ -67,7 +67,8 @@ public class CustomFormController {
             CustomForm createdForm = customFormService.createCustomForm(formDTO);
             return ResponseEntity.ok(Map.of(
                 "message", "Custom form created successfully",
-                "formId", createdForm.getId(),
+                "formId", createdForm.getFormId(), // Use custom formId, not MongoDB _id
+                "id", createdForm.getId(), // MongoDB _id for reference
                 "form", createdForm
             ));
         } catch (RuntimeException e) {
@@ -82,7 +83,8 @@ public class CustomFormController {
             CustomForm createdForm = customFormService.createCustomForm(formDTO);
             return ResponseEntity.ok(Map.of(
                 "message", "Custom form created successfully",
-                "formId", createdForm.getId(),
+                "formId", createdForm.getFormId(), // Use custom formId, not MongoDB _id
+                "id", createdForm.getId(), // MongoDB _id for reference
                 "form", createdForm
             ));
         } catch (RuntimeException e) {
@@ -322,13 +324,109 @@ public class CustomFormController {
     }
     
     @PatchMapping("/{formId}/toggle-status")
-    public ResponseEntity<Map<String, Object>> toggleFormStatus(@PathVariable String formId) {
+    public ResponseEntity<Map<String, Object>> toggleFormStatus(
+            @PathVariable String formId,
+            @RequestBody Map<String, Object> request) {
         try {
-            CustomForm updatedForm = customFormService.toggleFormStatus(formId);
+            String companyId = extractCompanyIdFromJWT();
+            
+            // Extract the enabled status from request body
+            Boolean enabled = null;
+            if (request.containsKey("enabled")) {
+                Object enabledObj = request.get("enabled");
+                if (enabledObj instanceof Boolean) {
+                    enabled = (Boolean) enabledObj;
+                } else if (enabledObj instanceof String) {
+                    enabled = Boolean.parseBoolean((String) enabledObj);
+                }
+            }
+            
+            if (enabled == null) {
+                return ResponseEntity.badRequest().body(Map.of("error", "enabled field is required and must be a boolean"));
+            }
+            
+            CustomForm updatedForm = customFormService.updateFormStatus(formId, enabled, companyId);
             return ResponseEntity.ok(Map.of(
                 "message", "Form status updated successfully",
                 "enabled", updatedForm.isActive(),
                 "form", updatedForm
+            ));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+    
+    /**
+     * Set form status explicitly (alternative to toggle-status)
+     * @param formId Form ID
+     * @param request Request containing enabled status and companyId
+     * @return Updated custom form
+     */
+    @PatchMapping("/{formId}/status")
+    public ResponseEntity<Map<String, Object>> setFormStatus(
+            @PathVariable String formId,
+            @RequestBody Map<String, Object> request) {
+        try {
+            String companyId = extractCompanyIdFromJWT();
+            
+            // Extract the enabled status from request body
+            Boolean enabled = null;
+            if (request.containsKey("enabled")) {
+                Object enabledObj = request.get("enabled");
+                if (enabledObj instanceof Boolean) {
+                    enabled = (Boolean) enabledObj;
+                } else if (enabledObj instanceof String) {
+                    enabled = Boolean.parseBoolean((String) enabledObj);
+                }
+            }
+            
+            if (enabled == null) {
+                return ResponseEntity.badRequest().body(Map.of("error", "enabled field is required and must be a boolean"));
+            }
+            
+            CustomForm updatedForm = customFormService.updateFormStatus(formId, enabled, companyId);
+            return ResponseEntity.ok(Map.of(
+                "message", "Form status updated successfully",
+                "enabled", updatedForm.isActive(),
+                "form", updatedForm
+            ));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+    
+    /**
+     * Alternative endpoint using native MongoDB update (bypasses entity mapping issues)
+     * @param formId Form ID
+     * @param request Request containing enabled status and companyId
+     * @return Success message
+     */
+    @PatchMapping("/{formId}/status-native")
+    public ResponseEntity<Map<String, Object>> setFormStatusNative(
+            @PathVariable String formId,
+            @RequestBody Map<String, Object> request) {
+        try {
+            String companyId = extractCompanyIdFromJWT();
+            
+            // Extract the enabled status from request body
+            Boolean enabled = null;
+            if (request.containsKey("enabled")) {
+                Object enabledObj = request.get("enabled");
+                if (enabledObj instanceof Boolean) {
+                    enabled = (Boolean) enabledObj;
+                } else if (enabledObj instanceof String) {
+                    enabled = Boolean.parseBoolean((String) enabledObj);
+                }
+            }
+            
+            if (enabled == null) {
+                return ResponseEntity.badRequest().body(Map.of("error", "enabled field is required and must be a boolean"));
+            }
+            
+            customFormService.updateFormStatusNative(formId, enabled, companyId);
+            return ResponseEntity.ok(Map.of(
+                "message", "Form status updated successfully using native update",
+                "enabled", enabled
             ));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));

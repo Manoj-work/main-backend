@@ -4,6 +4,7 @@ import com.medhir.rest.model.assets.CustomForm;
 import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,4 +18,13 @@ public interface CustomFormRepository extends MongoRepository<CustomForm, String
     
     // Add this missing method
     List<CustomForm> findByAssignedCategoryId(String categoryId);
+    
+    // Add method to find by formId (not MongoDB _id)
+    Optional<CustomForm> findByFormId(String formId);
+    
+    // Add method to find by formId and companyId for security
+    Optional<CustomForm> findByFormIdAndCompanyId(String formId, String companyId);
+    
+    // Add method to delete by formId
+    void deleteByFormId(String formId);
 } 

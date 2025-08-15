@@ -181,7 +181,8 @@ public class AssetSettingController {
 
     @GetMapping("/categories/{categoryId}")
     public ResponseEntity<CategoryGetDTO> getCategoryByCategoryId(@PathVariable String categoryId) {
-        CategoryGetDTO category = assetSettingService.getCategoryByCategoryId(categoryId);
+        String companyId = extractCompanyIdFromJWT();
+        CategoryGetDTO category = assetSettingService.getCategoryByCategoryIdForCompany(companyId, categoryId);
         return ResponseEntity.ok(category);
     }
 
@@ -238,13 +239,15 @@ public class AssetSettingController {
 
     @PatchMapping("/categories/{categoryId}")
     public ResponseEntity<Map<String, String>> updateCategory(@PathVariable String categoryId, @RequestBody CategoryDTO categoryDTO) {
-        assetSettingService.updateCategoryByCategoryId(categoryId, categoryDTO);
+        String companyId = extractCompanyIdFromJWT();
+        assetSettingService.updateCategoryByCategoryIdForCompany(categoryId, categoryDTO, companyId);
         return ResponseEntity.ok(Map.of("message", "Updated successfully"));
     }
 
     @PatchMapping("/categories/batch")
     public ResponseEntity<Map<String, String>> updateCategoriesBatch(@RequestBody List<CategoryDTO> categoryDTOs) {
-        assetSettingService.updateCategoriesBatch(categoryDTOs);
+        String companyId = extractCompanyIdFromJWT();
+        assetSettingService.updateCategoriesBatchForCompany(companyId, categoryDTOs);
         return ResponseEntity.ok(Map.of("message", "Categories updated successfully"));
     }
 
@@ -255,7 +258,8 @@ public class AssetSettingController {
             
             // First, check if the category exists
             try {
-                CategoryGetDTO existingCategory = assetSettingService.getCategoryByCategoryId(categoryId);
+                String companyId = extractCompanyIdFromJWT();
+                CategoryGetDTO existingCategory = assetSettingService.getCategoryByCategoryIdForCompany(companyId, categoryId);
                 System.out.println("Found category: " + existingCategory.getName() + " with CategoryID: " + existingCategory.getCategoryId());
             } catch (Exception e) {
                 System.out.println("Category not found: " + e.getMessage());
@@ -282,9 +286,10 @@ public class AssetSettingController {
         return ResponseEntity.ok(subCategories);
     }
 
-    @GetMapping("/sub-categories/{subCategoryId}")
+    @GetMapping("/subcategories/{subCategoryId}")
     public ResponseEntity<AssetSubCategoryGetDTO> getSubCategoryBySubCategoryId(@PathVariable String subCategoryId) {
-        AssetSubCategoryGetDTO subCategory = assetSettingService.getSubCategoryBySubCategoryId(subCategoryId);
+        String companyId = extractCompanyIdFromJWT();
+        AssetSubCategoryGetDTO subCategory = assetSettingService.getSubCategoryBySubCategoryIdForCompany(companyId, subCategoryId);
         return ResponseEntity.ok(subCategory);
     }
 
@@ -342,8 +347,8 @@ public class AssetSettingController {
             @PathVariable String subCategoryId,
             @RequestBody AssetSubCategoryDTO subCategoryDTO) {
         String userId = extractUserIdFromJWT();
+        AssetSubCategoryGetDTO updated = assetSettingService.getSubCategoryBySubCategoryIdForCompany(extractCompanyIdFromJWT(), subCategoryId);
         assetSettingService.updateSubCategoryBySubCategoryId(subCategoryId, subCategoryDTO, userId);
-        AssetSubCategoryGetDTO updated = assetSettingService.getSubCategoryBySubCategoryId(subCategoryId);
         return ResponseEntity.ok(updated);
     }
 
@@ -419,13 +424,15 @@ public class AssetSettingController {
 
     @PatchMapping("/locations/{locationId}")
     public ResponseEntity<Map<String, String>> updateLocation(@PathVariable String locationId, @RequestBody LocationDTO locationDTO) {
-        assetSettingService.updateLocationByLocationId(locationId, locationDTO);
+        String companyId = extractCompanyIdFromJWT();
+        assetSettingService.updateLocationByLocationIdForCompany(locationId, locationDTO, companyId);
         return ResponseEntity.ok(Map.of("message", "Updated successfully"));
     }
 
     @PatchMapping("/locations/batch")
     public ResponseEntity<Map<String, String>> updateLocationsBatch(@RequestBody List<LocationDTO> locationDTOs) {
-        assetSettingService.updateLocationsBatch(locationDTOs);
+        String companyId = extractCompanyIdFromJWT();
+        assetSettingService.updateLocationsBatchForCompany(companyId, locationDTOs);
         return ResponseEntity.ok(Map.of("message", "Locations updated successfully"));
     }
 
@@ -543,13 +550,15 @@ public class AssetSettingController {
             return ResponseEntity.badRequest().body(Map.of("error", "Invalid status label ID. Please provide a valid status label ID."));
         }
         
-        assetSettingService.updateStatusLabelByStatusLabelId(statusLabelId, statusLabelDTO);
+        String companyId = extractCompanyIdFromJWT();
+        assetSettingService.updateStatusLabelByStatusLabelIdForCompany(statusLabelId, statusLabelDTO, companyId);
         return ResponseEntity.ok(Map.of("message", "Updated successfully"));
     }
 
     @PatchMapping("/status-labels/batch")
     public ResponseEntity<Map<String, String>> updateStatusLabelsBatch(@RequestBody List<StatusLabelDTO> statusLabelDTOs) {
-        assetSettingService.updateStatusLabelsBatch(statusLabelDTOs);
+        String companyId = extractCompanyIdFromJWT();
+        assetSettingService.updateStatusLabelsBatchForCompany(companyId, statusLabelDTOs);
         return ResponseEntity.ok(Map.of("message", "Status labels updated successfully"));
     }
 
@@ -599,10 +608,7 @@ public class AssetSettingController {
         
         if (categoryId != null && !categoryId.isEmpty()) {
             // Validate that the category belongs to the user's company
-            CategoryGetDTO category = assetSettingService.getCategoryByCategoryId(categoryId);
-            if (!companyId.equals(category.getCompanyId())) {
-                return ResponseEntity.status(403).body(null);
-            }
+            CategoryGetDTO category = assetSettingService.getCategoryByCategoryIdForCompany(companyId, categoryId);
             customFields = assetSettingService.getCustomFieldsByCategoryId(categoryId);
         } else {
             customFields = assetSettingService.getAllCustomFieldsByCompany(companyId);
@@ -621,7 +627,7 @@ public class AssetSettingController {
         String companyId = extractCompanyIdFromJWT();
         
         // Validate that the category belongs to the user's company
-        CategoryGetDTO category = assetSettingService.getCategoryByCategoryId(categoryId);
+        CategoryGetDTO category = assetSettingService.getCategoryByCategoryIdForCompany(companyId, categoryId);
         if (!companyId.equals(category.getCompanyId())) {
             return ResponseEntity.status(403).body(null);
         }

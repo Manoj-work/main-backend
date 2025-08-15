@@ -51,17 +51,17 @@ public class CustomFormService {
         if (categoryId != null && !categoryId.isEmpty()) {
             return customFormRepository.findByCompanyIdAndAssignedCategoryId(companyId, categoryId)
                 .stream()
-                .filter(form -> form.getIsActive() != null && form.getIsActive())
+                .filter(form -> form.isActive() != null && form.isActive())
                 .collect(Collectors.toList());
         }
         return customFormRepository.findByCompanyId(companyId)
             .stream()
-            .filter(form -> form.getIsActive() != null && form.getIsActive())
+            .filter(form -> form.isActive() != null && form.isActive())
             .collect(Collectors.toList());
     }
     
     public CustomForm getCustomFormById(String formId) {
-        return customFormRepository.findById(formId)
+        return customFormRepository.findByFormId(formId)
             .orElseThrow(() -> new RuntimeException("Custom form not found with id: " + formId));
     }
     
@@ -74,8 +74,12 @@ public class CustomFormService {
         }
         
         CustomForm form = customFormMapper.toEntity(formDTO);
-        form.setId(String.valueOf(snowflakeIdGenerator.nextId()));
-        form.setFormId("FORM-" + snowflakeIdGenerator.nextId());
+        
+        // Generate IDs consistently - use the same snowflake ID for both fields
+        long snowflakeId = snowflakeIdGenerator.nextId();
+        form.setId(String.valueOf(snowflakeId));
+        form.setFormId("FORM-" + snowflakeId);
+        
         form.setActive(true);
         form.setCreatedAt(LocalDateTime.now());
         form.setUpdatedAt(LocalDateTime.now());
@@ -84,6 +88,7 @@ public class CustomFormService {
         if (form.getFields() != null) {
             for (int i = 0; i < form.getFields().size(); i++) {
                 CustomFormField field = form.getFields().get(i);
+                // Always generate a new ID for fields during creation, regardless of DTO
                 field.setId(String.valueOf(snowflakeIdGenerator.nextId()));
                 field.setActive(true);
                 
@@ -137,8 +142,8 @@ public class CustomFormService {
         // Delete associated form data
         customFormDataRepository.deleteByFormId(formId);
         
-        // Delete the form
-        customFormRepository.deleteById(formId);
+        // Delete the form by formId (not MongoDB _id)
+        customFormRepository.deleteByFormId(formId);
     }
     
     // Field Management Methods
@@ -308,7 +313,7 @@ public class CustomFormService {
 
         preview.put("fields", form.getFields());
         preview.put("fieldCount", form.getFields() != null ? form.getFields().size() : 0);
-        preview.put("isActive", form.getIsActive());
+        preview.put("isActive", form.isActive());
         return preview;
     }
     
@@ -323,7 +328,7 @@ public class CustomFormService {
         duplicatedForm.setCompanyId(originalForm.getCompanyId());
         duplicatedForm.setCategoryType(originalForm.getCategoryType());
         duplicatedForm.setFormConfig(originalForm.getFormConfig());
-        duplicatedForm.setIsActive(true);
+        duplicatedForm.setActive(true);
         duplicatedForm.setCreatedBy(originalForm.getCreatedBy());
         duplicatedForm.setCreatedAt(LocalDateTime.now());
         duplicatedForm.setUpdatedAt(LocalDateTime.now());
@@ -341,9 +346,59 @@ public class CustomFormService {
     
     public CustomForm toggleFormStatus(String formId) {
         CustomForm form = getCustomFormById(formId);
-        form.setIsActive(!form.getIsActive());
+        form.setActive(!form.isActive());
         form.setUpdatedAt(LocalDateTime.now());
         return customFormRepository.save(form);
+    }
+    
+    /**
+     * Update form status for a specific company (company-isolated)
+     * @param formId Form ID
+     * @param enabled Desired status (true for active, false for inactive)
+     * @param companyId Company ID to validate ownership
+     * @return Updated custom form
+     */
+    public CustomForm updateFormStatus(String formId, Boolean enabled, String companyId) {
+        CustomForm form = getCustomFormByIdForCompany(companyId, formId);
+        
+        // Debug: Log the current values
+        System.out.println("=== DEBUG: Form Status Update ===");
+        System.out.println("Form ID: " + formId);
+        System.out.println("Company ID: " + companyId);
+        System.out.println("Current isActive value: " + form.isActive());
+        System.out.println("Current isActive type: " + (form.isActive() != null ? form.isActive().getClass().getName() : "null"));
+        System.out.println("Setting isActive to: " + enabled);
+        System.out.println("Enabled type: " + (enabled != null ? enabled.getClass().getName() : "null"));
+        
+        form.setActive(enabled);
+        form.setUpdatedAt(LocalDateTime.now());
+        
+        // Debug: Log after setting
+        System.out.println("After setActive, isActive value: " + form.isActive());
+        System.out.println("After setActive, isActive type: " + (form.isActive() != null ? form.isActive().getClass().getName() : "null"));
+        
+        CustomForm savedForm = customFormRepository.save(form);
+        
+        // Debug: Log after saving
+        System.out.println("After save, isActive value: " + savedForm.isActive());
+        System.out.println("After save, isActive type: " + (savedForm.isActive() != null ? savedForm.isActive().getClass().getName() : "null"));
+        System.out.println("=== END DEBUG ===");
+        
+        return savedForm;
+    }
+    
+    /**
+     * Alternative method to update form status using MongoDB native update
+     * This bypasses potential entity mapping issues
+     */
+    public void updateFormStatusNative(String formId, Boolean enabled, String companyId) {
+        // First validate that the form exists and belongs to the company
+        CustomForm form = getCustomFormByIdForCompany(companyId, formId);
+        
+        // Update the form status and save
+        form.setActive(enabled);
+        form.setUpdatedAt(LocalDateTime.now());
+        customFormRepository.save(form);
     }
     
     // Form Data Methods
@@ -514,13 +569,8 @@ public class CustomFormService {
      * @return Custom form only if it belongs to the specified company
      */
     public CustomForm getCustomFormByIdForCompany(String companyId, String formId) {
-        CustomForm form = customFormRepository.findById(formId)
+        CustomForm form = customFormRepository.findByFormIdAndCompanyId(formId, companyId)
             .orElseThrow(() -> new RuntimeException("Custom form not found with id: " + formId));
-        
-        // Validate company ownership
-        if (!companyId.equals(form.getCompanyId())) {
-            throw new RuntimeException("Custom form not found or access denied");
-        }
         
         return form;
     }

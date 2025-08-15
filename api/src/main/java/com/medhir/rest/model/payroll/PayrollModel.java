@@ -69,7 +69,6 @@ public class PayrollModel {
     private int fuelReimbursementPerMonth;
     private int phoneReimbursementThisMonth;
     private int fuelReimbursementThisMonth;
-    private int arrears;
 
     // Total earnings fields
     private int totalEarningsPerMonth;

@@ -597,8 +597,7 @@ public class PayrollServiceImpl implements PayrollService {
                 .fuelReimbursementPerMonth(roundedFuelReimbursementPerMonth)
                 .phoneReimbursementThisMonth(roundedPhoneReimbursementThisMonth)
                 .fuelReimbursementThisMonth(roundedFuelReimbursementThisMonth)
-                .arrears(0) // TODO: Fetch from arrears records
-                
+
                 // Total earnings
                 .totalEarningsPerMonth((int) Math.round(totalEarningsPerMonth))
                 .totalEarningsThisMonth((int) Math.round(totalEarningsThisMonth))

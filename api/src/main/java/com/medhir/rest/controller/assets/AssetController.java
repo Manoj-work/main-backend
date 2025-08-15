@@ -232,7 +232,7 @@ public class AssetController {
         String companyId = extractCompanyIdFromJWT();
         // Validate category exists if provided
         if (assetDTO.getCategoryId() != null) {
-            assetSettingService.getCategoryByCategoryId(assetDTO.getCategoryId());
+            assetSettingService.getCategoryByCategoryIdForCompany(companyId, assetDTO.getCategoryId());
         }
 
         Asset asset = assetMapper.toModel(assetDTO);
@@ -256,7 +256,7 @@ public class AssetController {
         AssetDTO assetDTO = mapper.readValue(assetJson, AssetDTO.class);
         String companyId = extractCompanyIdFromJWT();
         if (assetDTO.getCategoryId() != null) {
-            assetSettingService.getCategoryByCategoryId(assetDTO.getCategoryId());
+            assetSettingService.getCategoryByCategoryIdForCompany(companyId, assetDTO.getCategoryId());
         }
 
         Asset asset = assetMapper.toModel(assetDTO);
@@ -284,7 +284,7 @@ public class AssetController {
             Map<String, String> result = assetService.suggestLastAndNextAssetId(companyId, null, subcategoryId);
             
             // Get subcategory details for better context
-            AssetSubCategoryGetDTO sub = assetSettingService.getSubCategoryBySubCategoryId(subcategoryId);
+            AssetSubCategoryGetDTO sub = assetSettingService.getSubCategoryBySubCategoryIdForCompany(companyId, subcategoryId);
             String subcategoryName = sub != null ? sub.getName() : "Unknown";
             String prefix = sub != null ? sub.getPrefix() : "";
             
@@ -329,7 +329,7 @@ public class AssetController {
             String nextAssetId = assetService.suggestNextAssetIdForSubcategory(companyId, subcategoryId);
             
             // Get subcategory details
-            AssetSubCategoryGetDTO sub = assetSettingService.getSubCategoryBySubCategoryId(subcategoryId);
+            AssetSubCategoryGetDTO sub = assetSettingService.getSubCategoryBySubCategoryIdForCompany(companyId, subcategoryId);
             String subcategoryName = sub != null ? sub.getName() : "Unknown";
             String prefix = sub != null ? sub.getPrefix() : "";
             
@@ -383,7 +383,7 @@ public class AssetController {
             String companyId = extractCompanyIdFromJWT();
             // Validate category exists
             if (assetDTO.getCategoryId() != null) {
-                assetSettingService.getCategoryByCategoryId(assetDTO.getCategoryId());
+                assetSettingService.getCategoryByCategoryIdForCompany(companyId, assetDTO.getCategoryId());
             }
             
             Asset asset = assetMapper.toModel(assetDTO);
@@ -410,7 +410,7 @@ public class AssetController {
         try {
             String companyId = extractCompanyIdFromJWT();
             if (assetDTO.getCategoryId() != null) {
-                assetSettingService.getCategoryByCategoryId(assetDTO.getCategoryId());
+                assetSettingService.getCategoryByCategoryIdForCompany(companyId, assetDTO.getCategoryId());
             }
 
             Asset asset = assetMapper.toModel(assetDTO);

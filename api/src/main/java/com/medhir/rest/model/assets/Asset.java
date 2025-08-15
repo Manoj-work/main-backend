@@ -26,7 +26,8 @@ import java.util.Map;
 @CompoundIndexes({
     @CompoundIndex(name = "uniq_company_asset", def = "{ 'companyId': 1, 'assetId': 1 }", unique = true)
 })
-public class Asset {
+public class
+Asset {
     
     @JsonIgnore
     @Id

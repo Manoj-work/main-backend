@@ -120,8 +120,19 @@ public class AssetSettingService {
     }
 
     public CategoryGetDTO getCategoryByCategoryId(String categoryId) {
-        Category category = categoryRepository.findByCategoryId(categoryId)
-            .orElseThrow(() -> new RuntimeException("Category not found with categoryId: " + categoryId));
+        // This method is deprecated - use getCategoryByCategoryIdForCompany instead for security
+        throw new RuntimeException("This method is deprecated for security reasons. Use getCategoryByCategoryIdForCompany(companyId, categoryId) instead.");
+    }
+    
+    /**
+     * Get category by categoryId for a specific company (company-isolated)
+     * @param companyId Company ID to validate
+     * @param categoryId Category ID
+     * @return Category for the specified company
+     */
+    public CategoryGetDTO getCategoryByCategoryIdForCompany(String companyId, String categoryId) {
+        Category category = categoryRepository.findByCategoryIdAndCompanyId(categoryId, companyId)
+            .orElseThrow(() -> new RuntimeException("Category not found with categoryId: " + categoryId + " for company: " + companyId));
         return mapCategoryToGetDTO(category);
     }
 
@@ -182,12 +193,25 @@ public class AssetSettingService {
         return categoryRepository.save(category);
     }
 
-    public Category updateCategoryByCategoryId(String categoryId, CategoryDTO categoryDTO) {
-        Category category = categoryRepository.findByCategoryId(categoryId)
-            .orElseThrow(() -> new RuntimeException("Category not found with categoryId: " + categoryId));
-        categoryMapper.updateEntityFromDTO(categoryDTO, category);
+    public void updateCategoryByCategoryId(String categoryId, CategoryDTO categoryDTO) {
+        // This method is deprecated - use updateCategoryByCategoryIdForCompany instead for security
+        throw new RuntimeException("This method is deprecated for security reasons. Use updateCategoryByCategoryIdForCompany(categoryId, categoryDTO, companyId) instead.");
+    }
+    
+    /**
+     * Update category by categoryId for a specific company (company-isolated)
+     * @param categoryId Category ID
+     * @param categoryDTO Category data to update
+     * @param companyId Company ID to validate
+     */
+    public void updateCategoryByCategoryIdForCompany(String categoryId, CategoryDTO categoryDTO, String companyId) {
+        Category category = categoryRepository.findByCategoryIdAndCompanyId(categoryId, companyId)
+            .orElseThrow(() -> new RuntimeException("Category not found: " + categoryId + " for company: " + companyId));
         
-        return categoryRepository.save(category);
+        categoryMapper.updateEntityFromDTO(categoryDTO, category);
+        category.setUpdatedAt(LocalDateTime.now());
+        
+        categoryRepository.save(category);
     }
 
     public void deleteCategory(String id) {
@@ -235,9 +259,19 @@ public class AssetSettingService {
     }
 
     public void updateCategoriesBatch(List<CategoryDTO> categoryDTOs) {
+        // This method is deprecated - use updateCategoriesBatchForCompany instead for security
+        throw new RuntimeException("This method is deprecated for security reasons. Use updateCategoriesBatchForCompany(companyId, categoryDTOs) instead.");
+    }
+    
+    /**
+     * Update categories batch for a specific company (company-isolated)
+     * @param companyId Company ID to validate
+     * @param categoryDTOs List of category DTOs to update
+     */
+    public void updateCategoriesBatchForCompany(String companyId, List<CategoryDTO> categoryDTOs) {
         for (CategoryDTO dto : categoryDTOs) {
-            Category category = categoryRepository.findByCategoryId(dto.getCategoryId())
-                .orElseThrow(() -> new RuntimeException("Category not found: " + dto.getCategoryId()));
+            Category category = categoryRepository.findByCategoryIdAndCompanyId(dto.getCategoryId(), companyId)
+                .orElseThrow(() -> new RuntimeException("Category not found: " + dto.getCategoryId() + " for company: " + companyId));
             categoryMapper.updateEntityFromDTO(dto, category);
             
             categoryRepository.save(category);
@@ -271,9 +305,8 @@ public class AssetSettingService {
     }
 
     public LocationGetDTO getLocationByLocationId(String locationId) {
-        Location location = locationRepository.findByLocationId(locationId)
-            .orElseThrow(() -> new RuntimeException("Location not found with locationId: " + locationId));
-        return mapLocationToGetDTO(location);
+        // This method is deprecated - use getLocationByLocationIdForCompany instead for security
+        throw new RuntimeException("This method is deprecated for security reasons. Use getLocationByLocationIdForCompany(companyId, locationId) instead.");
     }
 
     /**
@@ -309,12 +342,25 @@ public class AssetSettingService {
         return locationRepository.save(location);
     }
 
-    public Location updateLocationByLocationId(String locationId, LocationDTO locationDTO) {
-        Location location = locationRepository.findByLocationId(locationId)
-            .orElseThrow(() -> new RuntimeException("Location not found with locationId: " + locationId));
-        locationMapper.updateEntityFromDTO(locationDTO, location);
+    public void updateLocationByLocationId(String locationId, LocationDTO locationDTO) {
+        // This method is deprecated - use updateLocationByLocationIdForCompany instead for security
+        throw new RuntimeException("This method is deprecated for security reasons. Use updateLocationByLocationIdForCompany(locationId, locationDTO, companyId) instead.");
+    }
+    
+    /**
+     * Update location by locationId for a specific company (company-isolated)
+     * @param locationId Location ID
+     * @param locationDTO Location data to update
+     * @param companyId Company ID to validate
+     */
+    public void updateLocationByLocationIdForCompany(String locationId, LocationDTO locationDTO, String companyId) {
+        Location location = locationRepository.findByLocationIdAndCompanyId(locationId, companyId)
+            .orElseThrow(() -> new RuntimeException("Location not found: " + locationId + " for company: " + companyId));
         
-        return locationRepository.save(location);
+        locationMapper.updateEntityFromDTO(locationDTO, location);
+        // Note: Location model doesn't have updatedAt field
+        
+        locationRepository.save(location);
     }
 
     public void deleteLocation(String id) {
@@ -338,9 +384,19 @@ public class AssetSettingService {
     }
 
     public void updateLocationsBatch(List<LocationDTO> locationDTOs) {
+        // This method is deprecated - use updateLocationsBatchForCompany instead for security
+        throw new RuntimeException("This method is deprecated for security reasons. Use updateLocationsBatchForCompany(companyId, locationDTOs) instead.");
+    }
+    
+    /**
+     * Update locations batch for a specific company (company-isolated)
+     * @param companyId Company ID to validate
+     * @param locationDTOs List of location DTOs to update
+     */
+    public void updateLocationsBatchForCompany(String companyId, List<LocationDTO> locationDTOs) {
         for (LocationDTO dto : locationDTOs) {
-            Location location = locationRepository.findByLocationId(dto.getLocationId())
-                .orElseThrow(() -> new RuntimeException("Location not found: " + dto.getLocationId()));
+            Location location = locationRepository.findByLocationIdAndCompanyId(dto.getLocationId(), companyId)
+                .orElseThrow(() -> new RuntimeException("Location not found: " + dto.getLocationId() + " for company: " + companyId));
             locationMapper.updateEntityFromDTO(dto, location);
             
             locationRepository.save(location);
@@ -374,14 +430,8 @@ public class AssetSettingService {
     }
 
     public StatusLabelGetDTO getStatusLabelByStatusLabelId(String statusLabelId) {
-        // Validate the statusLabelId parameter
-        if (statusLabelId == null || statusLabelId.trim().isEmpty() || "undefined".equals(statusLabelId)) {
-            throw new BadRequestException("Invalid status label ID. Please provide a valid status label ID.");
-        }
-        
-        StatusLabel statusLabel = statusLabelRepository.findByStatusLabelId(statusLabelId)
-            .orElseThrow(() -> new RuntimeException("Status Label not found with statusLabelId: " + statusLabelId));
-        return mapStatusLabelToGetDTO(statusLabel);
+        // This method is deprecated - use getStatusLabelByStatusLabelIdForCompany instead for security
+        throw new RuntimeException("This method is deprecated for security reasons. Use getStatusLabelByStatusLabelIdForCompany(companyId, statusLabelId) instead.");
     }
 
     /**
@@ -467,6 +517,22 @@ public class AssetSettingService {
         
         return statusLabelRepository.save(statusLabel);
     }
+    
+    /**
+     * Update status label by statusLabelId for a specific company (company-isolated)
+     * @param statusLabelId Status Label ID
+     * @param statusLabelDTO Status Label data to update
+     * @param companyId Company ID to validate
+     */
+    public StatusLabel updateStatusLabelByStatusLabelIdForCompany(String statusLabelId, StatusLabelDTO statusLabelDTO, String companyId) {
+        StatusLabel statusLabel = statusLabelRepository.findByStatusLabelIdAndCompanyId(statusLabelId, companyId)
+            .orElseThrow(() -> new RuntimeException("Status label not found: " + statusLabelId + " for company: " + companyId));
+        
+        statusLabelMapper.updateEntityFromDTO(statusLabelDTO, statusLabel);
+        statusLabel.setUpdatedAt(LocalDateTime.now());
+        
+        return statusLabelRepository.save(statusLabel);
+    }
 
     public void deleteStatusLabel(String id) {
         // Check if any assets are using this status label
@@ -499,9 +565,19 @@ public class AssetSettingService {
     }
 
     public void updateStatusLabelsBatch(List<StatusLabelDTO> statusLabelDTOs) {
+        // This method is deprecated - use updateStatusLabelsBatchForCompany instead for security
+        throw new RuntimeException("This method is deprecated for security reasons. Use updateStatusLabelsBatchForCompany(companyId, statusLabelDTOs) instead.");
+    }
+    
+    /**
+     * Update status labels batch for a specific company (company-isolated)
+     * @param companyId Company ID to validate
+     * @param statusLabelDTOs List of status label DTOs to update
+     */
+    public void updateStatusLabelsBatchForCompany(String companyId, List<StatusLabelDTO> statusLabelDTOs) {
         for (StatusLabelDTO dto : statusLabelDTOs) {
-            StatusLabel statusLabel = statusLabelRepository.findByStatusLabelId(dto.getStatusLabelId())
-                .orElseThrow(() -> new RuntimeException("Status label not found: " + dto.getStatusLabelId()));
+            StatusLabel statusLabel = statusLabelRepository.findByStatusLabelIdAndCompanyId(dto.getStatusLabelId(), companyId)
+                .orElseThrow(() -> new RuntimeException("Status label not found: " + dto.getStatusLabelId() + " for company: " + companyId));
             statusLabelMapper.updateEntityFromDTO(dto, statusLabel);
             
             // Handle optional fields
@@ -672,8 +748,25 @@ public class AssetSettingService {
     }
 
     public AssetSubCategoryGetDTO getSubCategoryBySubCategoryId(String subCategoryId) {
+        // This method is deprecated - use getSubCategoryBySubCategoryIdForCompany instead for security
+        throw new RuntimeException("This method is deprecated for security reasons. Use getSubCategoryBySubCategoryIdForCompany(companyId, subCategoryId) instead.");
+    }
+    
+    /**
+     * Get sub-category by subCategoryId for a specific company (company-isolated)
+     * @param companyId Company ID to validate
+     * @param subCategoryId Sub-category ID
+     * @return Sub-category for the specified company
+     */
+    public AssetSubCategoryGetDTO getSubCategoryBySubCategoryIdForCompany(String companyId, String subCategoryId) {
+        // First find the subcategory
         AssetSubCategory subCategory = assetSubCategoryRepository.findBySubCategoryId(subCategoryId)
             .orElseThrow(() -> new RuntimeException("Sub-category not found with subCategoryId: " + subCategoryId));
+        
+        // Then validate that the parent category belongs to the company
+        Category parentCategory = categoryRepository.findByCategoryIdAndCompanyId(subCategory.getCategoryId(), companyId)
+            .orElseThrow(() -> new RuntimeException("Sub-category " + subCategoryId + " does not belong to company " + companyId));
+        
         return mapSubCategoryToGetDTO(subCategory);
     }
 

@@ -1,7 +1,6 @@
 package com.medhir.rest.model.assets;
 
 import lombok.AllArgsConstructor;
-import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
@@ -12,7 +11,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
-@Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Document(collection = "custom_forms")
@@ -92,8 +90,57 @@ public class CustomForm {
         return this.isActive;
     }
     
+    // Explicit getters and setters for all fields
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
+    
+    public String getFormId() { return formId; }
+    public void setFormId(String formId) { this.formId = formId; }
+    
+    public String getCompanyId() { return companyId; }
+    public void setCompanyId(String companyId) { this.companyId = companyId; }
+    
+    public String getTitle() { return title; }
+    public void setTitle(String title) { this.title = title; }
+    
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+    
+    public String getCategoryType() { return categoryType; }
+    public void setCategoryType(String categoryType) { this.categoryType = categoryType; }
+    
+    public String getCategoryId() { return categoryId; }
+    public void setCategoryId(String categoryId) { this.categoryId = categoryId; }
+    
+    public JsonNode getFormConfig() { return formConfig; }
+    public void setFormConfig(JsonNode formConfig) { this.formConfig = formConfig; }
+    
+    public String getCreatedBy() { return createdBy; }
+    public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
+    
+    public String getUpdatedBy() { return updatedBy; }
+    public void setUpdatedBy(String updatedBy) { this.updatedBy = updatedBy; }
+    
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+    
+    public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+    
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+    
+    public String getAssignedCategoryId() { return assignedCategoryId; }
+    public void setAssignedCategoryId(String assignedCategoryId) { this.assignedCategoryId = assignedCategoryId; }
+    
+    public String getAssignedSubCategoryId() { return assignedSubCategoryId; }
+    public void setAssignedSubCategoryId(String assignedSubCategoryId) { this.assignedSubCategoryId = assignedSubCategoryId; }
+    
+    public List<CustomFormField> getFields() { return fields; }
+    public void setFields(List<CustomFormField> fields) { this.fields = fields; }
+    
     // Inner class for Custom Form Field
-    @Data
+    @lombok.Data
     @NoArgsConstructor
     @AllArgsConstructor
     public static class CustomFormField {
@@ -147,7 +194,7 @@ public class CustomForm {
     }
     
     // Inner class for Custom Form Data
-    @Data
+    @lombok.Data
     @NoArgsConstructor
     @AllArgsConstructor
     @Document(collection = "customFormData")

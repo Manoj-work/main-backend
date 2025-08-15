@@ -1,6 +1,7 @@
 package com.medhir.rest.controller.sales;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.medhir.rest.dto.sales.SalesRepMetricsDTO;
 import com.medhir.rest.dto.sales.activity.ActivityDTO;
 import com.medhir.rest.dto.sales.activity.ActivityLogDTO;
 import com.medhir.rest.dto.sales.activity.ActivityLogRequestDTO;
@@ -11,6 +12,7 @@ import com.medhir.rest.model.sales.Activity;
 import com.medhir.rest.model.sales.FormType;
 import com.medhir.rest.model.sales.LeadModel;
 import com.medhir.rest.repository.sales.LeadRepository;
+import com.medhir.rest.service.sales.DashboardService;
 import com.medhir.rest.service.sales.LeadService;
 import com.medhir.rest.service.sales.PipelineStageService;
 import com.medhir.rest.service.employee.EmployeeService;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/leads")
@@ -39,6 +42,8 @@ public class LeadController {
 
     @Autowired
     private LeadRepository leadRepository;
+    @Autowired
+    private DashboardService dashboardService;
 
     @Autowired
     private MinioService minioService;
@@ -189,7 +194,9 @@ public LeadResponseDTO updateActivityWithFile(
     @PatchMapping("/{leadId}/stage")
     public LeadResponseDTO updateLeadStageByFormType(
             @PathVariable String leadId,
-            @RequestParam FormType formType ,@RequestParam(required = false) String reasonForLost,
+            @RequestParam FormType formType ,
+            @RequestParam(required = false) String reasonForLost,
+            @RequestParam(required = false) String dateOfLost,
             @RequestParam(required = false) String reasonForJunk) {
 
         if (formType == null) {
@@ -197,7 +204,7 @@ public LeadResponseDTO updateActivityWithFile(
         }
 
         return LeadMapper.mapToResponseDTO(
-                leadService.updateLeadStageByFormType(leadId, formType, reasonForLost, reasonForJunk),
+                leadService.updateLeadStageByFormType(leadId, formType, reasonForLost,dateOfLost, reasonForJunk),
                 pipelineStageService,
                 employeeService);
     }
@@ -393,7 +400,19 @@ public LeadResponseDTO updateActivityWithFile(
             @RequestParam(value = "assignedSalesRep", required = false) String assignedSalesRep) {
         return leadService.getKanbanLeadsForBoard(companyId, assignedSalesRep);
     }
+    @GetMapping("/dashboard/{companyId}")
+    public Map<String, Object> getDashboard(
+            @PathVariable String companyId,
+            @RequestParam(value = "salesRep", required = false) String salesRep) {
 
+        if (salesRep != null && !salesRep.trim().isEmpty()) {
+            // Return sales rep dashboard
+            return dashboardService.getSalesRepDashboard(companyId, salesRep);
+        } else {
+            // Return company dashboard
+            return dashboardService.getCompanyDashboard(companyId);
+        }
+    }
 
 
 

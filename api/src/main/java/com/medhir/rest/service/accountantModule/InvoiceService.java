@@ -142,7 +142,7 @@ public class InvoiceService {
         Customer customer = customerRepository.findByCustomerId(invoice.getCustomerId()).orElse(null);
 
         InvoiceResponse.ProjectInfo projectInfo = (project != null)
-                ? new InvoiceResponse.ProjectInfo(project.getProjectId(), project.getProjectName(), project.getAddress())
+                ? new InvoiceResponse.ProjectInfo(project.getLeadId(), project.getProjectId(), project.getAddress())
                 : null;
 
         InvoiceResponse.CustomerInfo customerInfo = (customer != null)
@@ -219,7 +219,7 @@ public class InvoiceService {
             InvoiceResponse.ProjectInfo projectInfo = (project != null)
                     ? new InvoiceResponse.ProjectInfo(
                     project.getLeadId(),
-                    project.getProjectName(),
+                    project.getProjectId(),
                     project.getAddress()
             ) : null;
 
@@ -296,7 +296,7 @@ public class InvoiceService {
             InvoiceResponse.ProjectInfo projectInfo = (project != null)
                     ? new InvoiceResponse.ProjectInfo(
                     project.getLeadId(),
-                    project.getProjectName(),
+                    project.getProjectId(),
                     project.getAddress()
             ) : null;
 

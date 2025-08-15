@@ -1396,9 +1396,6 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
 }
 
 
-
-
-
     public List<LeadProjectCustomerResponseDTO> getAllProjectCustomerInfo(String companyId) {
         List<LeadModel> leads = leadRepository.findAllByCompanyId(companyId);
 
@@ -1406,7 +1403,7 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
                 .filter(lead -> lead.getCustomerId() != null)
                 .map(lead -> new LeadProjectCustomerResponseDTO(
                         lead.getLeadId(),
-                        lead.getProjectName(),
+                        lead.getProjectId(),
                         lead.getCustomerId(),
                         lead.getName(),
                         lead.getAddress(),
@@ -1415,7 +1412,6 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
                 ))
                 .collect(Collectors.toList());
     }
-
 
 
 }

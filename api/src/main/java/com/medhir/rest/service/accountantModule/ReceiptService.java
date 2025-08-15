@@ -160,7 +160,7 @@ public class ReceiptService {
         ReceiptResponse.ProjectInfo projectInfo = (lead != null)
                 ? new ReceiptResponse.ProjectInfo(
                 lead.getLeadId(),
-                lead.getProjectName(),
+                lead.getProjectId(),
                 lead.getAddress()
         )
                 : null;
@@ -248,7 +248,7 @@ public class ReceiptService {
             ReceiptResponse.ProjectInfo projectInfo = (project != null)
                     ? new ReceiptResponse.ProjectInfo(
                     project.getLeadId(),
-                    project.getProjectName()  ,
+                    project.getProjectId()  ,
                     project.getAddress()
             )
                     : null;
@@ -318,7 +318,7 @@ public class ReceiptService {
             ReceiptResponse.ProjectInfo projectInfo = (lead != null)
                     ? new ReceiptResponse.ProjectInfo(
                     lead.getLeadId(),
-                    lead.getProjectName(),
+                    lead.getProjectId(),
                     lead.getAddress()
             )
                     : null;
@@ -386,7 +386,7 @@ public class ReceiptService {
                     Customer customer = customerMap.get(r.getCustomerId());
 
                     ReceiptResponse.ProjectInfo projectInfo = (lead != null)
-                            ? new ReceiptResponse.ProjectInfo(lead.getProjectId(), lead.getProjectName(), lead.getAddress())
+                            ? new ReceiptResponse.ProjectInfo(lead.getLeadId(), lead.getProjectId(), lead.getAddress())
                             : null;
 
                     ReceiptResponse.CustomerInfo customerInfo = (customer != null)

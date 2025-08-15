@@ -14,6 +14,7 @@ public class CustomFormDTO {
     private String id;
     private String formId;
     private String name;
+    private String description;
     private String companyId;
     private String assignedCategoryId;
     private String assignedSubCategoryId;

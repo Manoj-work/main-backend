@@ -23,7 +23,6 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.stream.Collectors;
 
 @Service
 public class CustomFormService {
@@ -544,7 +543,10 @@ public class CustomFormService {
             existingForm.setDescription(formDTO.getDescription());
         }
         if (formDTO.getFields() != null) {
-            existingForm.setFields(formDTO.getFields());
+            List<CustomFormField> entityFields = formDTO.getFields().stream()
+                .map(this::convertFieldDTOToEntity)
+                .collect(Collectors.toList());
+            existingForm.setFields(entityFields);
         }
         
         existingForm.setUpdatedAt(LocalDateTime.now());
@@ -570,7 +572,24 @@ public class CustomFormService {
     public List<CustomFormFieldDTO> getFormFieldsForCompany(String companyId, String formId) {
         CustomForm form = getCustomFormByIdForCompany(companyId, formId);
         return form.getFields().stream()
-            .map(customFormDataMapper::toFieldDTO)
+            .map(this::mapFieldToDTO)
             .collect(Collectors.toList());
+    }
+
+    private CustomFormField convertFieldDTOToEntity(CustomFormFieldDTO fieldDTO) {
+        CustomFormField field = new CustomFormField();
+        field.setId(fieldDTO.getId());
+        field.setFieldName(fieldDTO.getFieldName());
+        field.setFieldType(fieldDTO.getFieldType());
+        field.setFieldLabel(fieldDTO.getFieldLabel());
+        field.setRequired(fieldDTO.isRequired());
+        field.setDefaultValue(fieldDTO.getDefaultValue());
+        field.setValidationRules(fieldDTO.getValidationRules());
+        field.setFieldOrder(fieldDTO.getFieldOrder());
+        field.setActive(fieldDTO.isActive());
+        field.setOptions(fieldDTO.getOptions());
+        field.setAllowedFileTypes(fieldDTO.getAllowedFileTypes());
+        field.setMaxFileSize(fieldDTO.getMaxFileSize());
+        return field;
     }
 } 

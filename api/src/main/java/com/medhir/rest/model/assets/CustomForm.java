@@ -30,6 +30,9 @@ public class CustomForm {
     @Field("title")
     private String title;
     
+    @Field("description")
+    private String description;
+    
     @Field("categoryType")
     private String categoryType; // "asset", "employee", "sales", "hr"
     

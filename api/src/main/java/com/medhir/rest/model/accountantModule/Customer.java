@@ -26,7 +26,7 @@ public class Customer {
 
     @NotBlank(message = "Client name is required")
     private String customerName;
-    
+    private String companyId;
     private String companyName;
     
     @NotBlank(message = "Email is required")

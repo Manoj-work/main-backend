@@ -19,23 +19,26 @@ import java.util.List;
 public class CustomerService {
 
     private final CustomerRepository customerRepository;
-//    private final SnowflakeIdGenerator snowflakeIdGenerator;
 
     @Autowired
     private SnowflakeIdGenerator snowflakeIdGenerator;
 
-
-    public Customer createCustomerFromDTO(CustomerCreateDTO customerDTO) {
-        // Check if customer with same email already exists
-        if (customerRepository.existsByEmail(customerDTO.getEmail())) {
-            throw new DuplicateResourceException("Customer with email " + customerDTO.getEmail() + " already exists");
+    // ---------------------- CREATE ----------------------
+    public Customer createCustomerFromDTO(String companyId, CustomerCreateDTO customerDTO) {
+        if (customerRepository.existsByEmailAndCompanyId(customerDTO.getEmail(), companyId)) {
+            throw new DuplicateResourceException(
+                    "Customer with email " + customerDTO.getEmail() + " already exists in this company"
+            );
         }
-        if (customerRepository.existsByContactNumber(customerDTO.getContactNumber())) {
-            throw new DuplicateResourceException("Customer with phone number " + customerDTO.getContactNumber() + " already exists");
+        if (customerRepository.existsByContactNumberAndCompanyId(customerDTO.getContactNumber(), companyId)) {
+            throw new DuplicateResourceException(
+                    "Customer with phone number " + customerDTO.getContactNumber() + " already exists in this company"
+            );
         }
 
         Customer customer = Customer.builder()
                 .customerId("CUS-" + snowflakeIdGenerator.nextId())
+                .companyId(companyId)
                 .customerName(customerDTO.getCustomerName())
                 .companyName(customerDTO.getCompanyName())
                 .email(customerDTO.getEmail())
@@ -43,48 +46,48 @@ public class CustomerService {
                 .address(customerDTO.getAddress())
                 .gst(customerDTO.getGst())
                 .leadId(customerDTO.getLeadId())
-                .addressDetails(customerDTO.getAddressDetails() != null ? 
-                    Customer.AddressDetails.builder()
-                        .address(customerDTO.getAddressDetails().getAddress())
-                        .city(customerDTO.getAddressDetails().getCity())
-                        .state(customerDTO.getAddressDetails().getState())
-                        .build() : null)
+                .addressDetails(customerDTO.getAddressDetails() != null ?
+                        Customer.AddressDetails.builder()
+                                .address(customerDTO.getAddressDetails().getAddress())
+                                .city(customerDTO.getAddressDetails().getCity())
+                                .state(customerDTO.getAddressDetails().getState())
+                                .build()
+                        : null)
                 .build();
 
         return customerRepository.save(customer);
-
     }
 
-    public Customer updateCustomer(String customerId, CustomerUpdateDTO customerUpdateDTO) {
-        Customer existingCustomer = getCustomerById(customerId);
-        
-        // Check if email is being changed and if the new email already exists for another customer
-        if (!existingCustomer.getEmail().equals(customerUpdateDTO.getEmail()) && 
-            customerRepository.existsByEmail(customerUpdateDTO.getEmail())) {
-            throw new DuplicateResourceException("Customer with email " + customerUpdateDTO.getEmail() + " already exists");
-        }
-        if (!existingCustomer.getContactNumber().equals(customerUpdateDTO.getContactNumber()) &&
-                customerRepository.existsByContactNumber(customerUpdateDTO.getContactNumber())) {
-            throw new DuplicateResourceException("Customer with phone number " + customerUpdateDTO.getContactNumber() + " already exists");
+    // ---------------------- UPDATE ----------------------
+    public Customer updateCustomer(String companyId, String customerId, CustomerUpdateDTO dto) {
+        Customer existingCustomer = getCustomerById(companyId, customerId);
+
+        if (!existingCustomer.getEmail().equals(dto.getEmail()) &&
+                customerRepository.existsByEmailAndCompanyId(dto.getEmail(), companyId)) {
+            throw new DuplicateResourceException("Customer with email already exists in this company");
         }
 
-        // Update the customer fields
-        existingCustomer.setCustomerName(customerUpdateDTO.getCustomerName());
-        existingCustomer.setCompanyName(customerUpdateDTO.getCompanyName());
-        existingCustomer.setEmail(customerUpdateDTO.getEmail());
-        existingCustomer.setContactNumber(customerUpdateDTO.getContactNumber());
-        existingCustomer.setAddress(customerUpdateDTO.getAddress());
-        existingCustomer.setLeadId(customerUpdateDTO.getLeadId());
-        existingCustomer.setGst(customerUpdateDTO.getGst());
-        
-        // Update address details
-        if (customerUpdateDTO.getAddressDetails() != null) {
-            Customer.AddressDetails addressDetails = Customer.AddressDetails.builder()
-                    .address(customerUpdateDTO.getAddressDetails().getAddress())
-                    .city(customerUpdateDTO.getAddressDetails().getCity())
-                    .state(customerUpdateDTO.getAddressDetails().getState())
-                    .build();
-            existingCustomer.setAddressDetails(addressDetails);
+        if (!existingCustomer.getContactNumber().equals(dto.getContactNumber()) &&
+                customerRepository.existsByContactNumberAndCompanyId(dto.getContactNumber(), companyId)) {
+            throw new DuplicateResourceException("Customer with phone number already exists in this company");
+        }
+
+        existingCustomer.setCustomerName(dto.getCustomerName());
+        existingCustomer.setCompanyName(dto.getCompanyName());
+        existingCustomer.setEmail(dto.getEmail());
+        existingCustomer.setContactNumber(dto.getContactNumber());
+        existingCustomer.setAddress(dto.getAddress());
+        existingCustomer.setGst(dto.getGst());
+        existingCustomer.setLeadId(dto.getLeadId());
+
+        if (dto.getAddressDetails() != null) {
+            existingCustomer.setAddressDetails(
+                    Customer.AddressDetails.builder()
+                            .address(dto.getAddressDetails().getAddress())
+                            .city(dto.getAddressDetails().getCity())
+                            .state(dto.getAddressDetails().getState())
+                            .build()
+            );
         } else {
             existingCustomer.setAddressDetails(null);
         }
@@ -92,48 +95,53 @@ public class CustomerService {
         return customerRepository.save(existingCustomer);
     }
 
-    public List<Customer> getAllCustomers() {
-        return customerRepository.findAll();
+    // ---------------------- GET ALL ----------------------
+    public List<Customer> getAllCustomers(String companyId) {
+        return customerRepository.findByCompanyId(companyId);
     }
 
-    public Customer getCustomerById(String customerId) {
-        return customerRepository.findByCustomerId(customerId)
-                .orElseThrow(() -> new ResourceNotFoundException("Customer not found with ID: " + customerId));
+    // ---------------------- GET BY ID ----------------------
+    public Customer getCustomerById(String companyId, String customerId) {
+        return customerRepository.findByCustomerIdAndCompanyId(customerId, companyId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Customer not found in this company with ID: " + customerId));
     }
 
-    // New method to get customers by Lead ID
-    public List<Customer> getCustomersByLeadId(String leadId) {
-        return customerRepository.findByLeadId(leadId);
+    // ---------------------- GET BY LEAD ----------------------
+    public List<Customer> getCustomersByLeadId(String companyId, String leadId) {
+        return customerRepository.findByLeadIdAndCompanyId(leadId, companyId);
     }
 
-
-    // New method to get customer by email
-    public Customer getCustomerByEmail(String email) {
-        return customerRepository.findByEmail(email)
-                .orElseThrow(() -> new ResourceNotFoundException("Customer not found with email: " + email));
+    // ---------------------- GET BY EMAIL ----------------------
+    public Customer getCustomerByEmail(String companyId, String email) {
+        return customerRepository.findByEmailAndCompanyId(email, companyId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Customer not found in this company with email: " + email));
     }
 
-    // New method to check if customer exists by email
-    public boolean customerExistsByEmail(String email) {
-        return customerRepository.existsByEmail(email);
+    // ---------------------- EXISTS ----------------------
+    public boolean customerExistsByEmail(String companyId, String email) {
+        return customerRepository.existsByEmailAndCompanyId(email, companyId);
     }
 
+    // ---------------------- RESPONSE MAPPING ----------------------
     public CustomerResponse mapToResponse(Customer customer) {
         return CustomerResponse.builder()
                 .customerId(customer.getCustomerId())
+                .companyId(customer.getCompanyId())
                 .customerName(customer.getCustomerName())
                 .companyName(customer.getCompanyName())
                 .email(customer.getEmail())
                 .contactNumber(customer.getContactNumber())
                 .address(customer.getAddress())
                 .leadId(customer.getLeadId())
-                .addressDetails(customer.getAddressDetails() != null ? 
-                    CustomerResponse.AddressDetails.builder()
-                        .address(customer.getAddressDetails().getAddress())
-                        .city(customer.getAddressDetails().getCity())
-                        .state(customer.getAddressDetails().getState())
-                        .build() : null)
+                .addressDetails(customer.getAddressDetails() != null ?
+                        CustomerResponse.AddressDetails.builder()
+                                .address(customer.getAddressDetails().getAddress())
+                                .city(customer.getAddressDetails().getCity())
+                                .state(customer.getAddressDetails().getState())
+                                .build()
+                        : null)
                 .build();
     }
-
 }

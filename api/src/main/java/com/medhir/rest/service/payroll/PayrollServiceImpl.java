@@ -385,7 +385,7 @@ public class PayrollServiceImpl implements PayrollService {
         }
 
         // Calculate salary components
-        PayrollCalculationResult calculationResult = calculateSalaryComponents(monthlyCTC, paidDaysResult.getPaidDays(), daysInMonth, employee.getCompanyId());
+        PayrollCalculationResult calculationResult = calculateSalaryComponents(monthlyCTC, paidDaysResult.getPaidDays(), daysInMonth, employee.getCompanyId(), employeeId, month, year);
 
         // Calculate pro-rated reimbursements
         float fuelReimbursementThisMonth = (fuelReimbursements / daysInMonth) * paidDaysResult.getPaidDays();
@@ -1011,7 +1011,7 @@ public class PayrollServiceImpl implements PayrollService {
     /**
      * Calculate salary components based on monthly CTC and paid days
      */
-    private PayrollCalculationResult calculateSalaryComponents(float monthlyCTC, float paidDays, int daysInMonth, String companyId) {
+    private PayrollCalculationResult calculateSalaryComponents(float monthlyCTC, float paidDays, int daysInMonth, String companyId, String employeeId, int month, int year) {
         // Fetch company payroll settings
         CompanyPayrollSettingsModel companySettings = companyPayrollSettingsRepository.findByCompanyId(companyId)
                 .orElseGet(() -> {
@@ -1068,8 +1068,21 @@ public class PayrollServiceImpl implements PayrollService {
         
 
         // Calculate net pay
-        float advanceAdjusted = 0.0f; // TODO: Fetch from advance records
+        float advanceAdjusted = 0.0f;
         float otherDeductions = 0.0f; // TODO: Fetch from other deduction records
+        
+        // Fetch advance adjustment from EmployeeAdvance
+        try {
+            var advanceResponse = employeeAdvanceService.getAdvanceForEmployee(employeeId, month, year);
+            if (advanceResponse != null) {
+                advanceAdjusted = advanceResponse.getDeductedThisMonth();
+                log.debug("Employee: {}, Advance adjustment for salary components: {}", employeeId, advanceAdjusted);
+            }
+        } catch (Exception e) {
+            log.debug("Error fetching advance adjustment for salary components for employee: {} in month {}-{}: {}", 
+                    employeeId, year, month, e.getMessage());
+            // Continue with 0 advance adjustment if there's an error
+        }
         
         // Net pay = This month salary - Employee PF - Employer PF - Professional Tax - Advance - Other deductions
         float netPay = thisMonthSalary - employeePFThisMonth -employerPFThisMonth- professionalTax - advanceAdjusted - otherDeductions;

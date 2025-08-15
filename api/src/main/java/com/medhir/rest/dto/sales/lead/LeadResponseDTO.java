@@ -69,6 +69,7 @@ public class LeadResponseDTO {
     private String createdAt;
     private String updatedAt;
     private String dateOfCreation;
+    private String dateOfLost;
     private List<ActivityDTO> activities;
     private List<NoteDTO> notesList;
     private List<ActivityLogDTO> activityLogs;

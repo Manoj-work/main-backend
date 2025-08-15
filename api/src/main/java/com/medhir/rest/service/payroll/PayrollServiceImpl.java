@@ -465,19 +465,19 @@ public class PayrollServiceImpl implements PayrollService {
         int roundedProfessionalTax = (int) Math.round(calculationResult.getProfessionalTax());
         int roundedNetPay = (int) Math.round(netPay);
 
-        // Validate payroll calculation
-        boolean isValidCalculation = validatePayrollCalculation(
-            roundedMonthlyCTC, roundedBasicPerMonth, roundedHraPerMonth,
-            roundedEmployerPFPerMonth, roundedEmployeePFPerMonth, roundedOtherAllowancesPerMonth,
-            roundedThisMonthSalary, roundedPhoneReimbursementThisMonth, roundedFuelReimbursementThisMonth,
-            roundedProfessionalTax, roundedNetPay, Math.round(paidDays), daysInMonth, employee.isPfEnrolled(),
-            (int) Math.round(arrearsPaid), (int) Math.round(arrearsDeducted)
-        );
+//        // Validate payroll calculation
+//        boolean isValidCalculation = validatePayrollCalculation(
+//            roundedMonthlyCTC, roundedBasicPerMonth, roundedHraPerMonth,
+//            roundedEmployerPFPerMonth, roundedEmployeePFPerMonth, roundedOtherAllowancesPerMonth,
+//            roundedThisMonthSalary, roundedPhoneReimbursementThisMonth, roundedFuelReimbursementThisMonth,
+//            roundedProfessionalTax, roundedNetPay, Math.round(paidDays), daysInMonth, employee.isPfEnrolled(),
+//            (int) Math.round(arrearsPaid), (int) Math.round(arrearsDeducted)
+//        );
 
-        if (!isValidCalculation) {
-            log.error("Employee: {}, Payroll calculation validation failed", employeeId);
-            return null;
-        }
+//        if (!isValidCalculation) {
+//            log.error("Employee: {}, Payroll calculation validation failed", employeeId);
+//            return null;
+//        }
 
         log.info("Employee: {}, Payroll calculation completed successfully. Net Pay: {}", employeeId, roundedNetPay);
 

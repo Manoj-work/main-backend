@@ -44,5 +44,6 @@ public class PayrollResponseDTO {
     private int employeePFDeduction;
     private int advanceAdjusted;
     private int otherDeductions;
+    private int salaryAdvanceBalance;
     private int netPay;
 }

@@ -69,7 +69,6 @@ public class PayrollModel {
     private int fuelReimbursementPerMonth;
     private int phoneReimbursementThisMonth;
     private int fuelReimbursementThisMonth;
-    private int arrears;
 
     // Total earnings fields
     private int totalEarningsPerMonth;
@@ -80,6 +79,14 @@ public class PayrollModel {
     private int employeePFDeduction;
     private int advanceAdjusted;
     private int otherDeductions;
+    private int salaryAdvanceBalance;
+
+    // Arrears fields
+    private int arrearsPaid;
+    private int arrearsDeducted;
+
+    // Total deductions field
+    private int totalDeductions;
 
     private int netPay;
     

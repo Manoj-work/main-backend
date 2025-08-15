@@ -50,8 +50,12 @@ public class ArrearsService {
             Arrears arrears;
             if (existingArrears.isPresent()) {
                 arrears = existingArrears.get();
-                arrears.setArrearsPaid(requestDTO.getArrearsPaid());
-                arrears.setArrearsDeducted(requestDTO.getArrearsDeducted());
+                if (requestDTO.getArrearsPaid() != null) {
+                    arrears.setArrearsPaid(requestDTO.getArrearsPaid());
+                }
+                if (requestDTO.getArrearsDeducted() != null) {
+                    arrears.setArrearsDeducted(requestDTO.getArrearsDeducted());
+                }
             } else {
                 arrears = arrearsMapper.toModel(requestDTO);
             }

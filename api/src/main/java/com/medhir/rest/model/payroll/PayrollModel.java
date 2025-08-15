@@ -82,6 +82,13 @@ public class PayrollModel {
     private int otherDeductions;
     private int salaryAdvanceBalance;
 
+    // Arrears fields
+    private int arrearsPaid;
+    private int arrearsDeducted;
+
+    // Total deductions field
+    private int totalDeductions;
+
     private int netPay;
     
     // Flag to indicate if payslip should be sent

@@ -21,6 +21,8 @@ import com.medhir.rest.repository.payroll.PayrollGenerationStatusRepository;
 import com.medhir.rest.model.payroll.PayrollGenerationStatusModel;
 import com.medhir.rest.service.settings.DepartmentService;
 import com.medhir.rest.service.employee.EmployeeAdvanceService;
+import com.medhir.rest.service.ArrearsService;
+import com.medhir.rest.model.Arrears;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -51,6 +53,7 @@ public class PayrollServiceImpl implements PayrollService {
     private final DesignationRepository designationRepository;
     private final DepartmentService departmentService;
     private final EmployeeAdvanceService employeeAdvanceService;
+    private final ArrearsService arrearsService;
 
     @Override
     public PayrollGenerationResponseDTO generatePayroll(PayrollRequestDTO requestDTO) {
@@ -385,15 +388,13 @@ public class PayrollServiceImpl implements PayrollService {
         }
 
         // Calculate salary components
-        PayrollCalculationResult calculationResult = calculateSalaryComponents(monthlyCTC, paidDaysResult.getPaidDays(), daysInMonth, employee.getCompanyId(), employeeId, month, year);
+        PayrollCalculationResult calculationResult = calculateSalaryComponents(monthlyCTC, paidDaysResult.getPaidDays(), daysInMonth, employee.getCompanyId(), employeeId, month, year, employee);
 
         // Calculate pro-rated reimbursements
         float fuelReimbursementThisMonth = (fuelReimbursements / daysInMonth) * paidDaysResult.getPaidDays();
         float phoneReimbursementThisMonth = (phoneReimbursements / daysInMonth) * paidDaysResult.getPaidDays();
 
-        // Calculate total earnings
-        float totalEarningsPerMonth = monthlyCTC + fuelReimbursements + phoneReimbursements + 0; // 0 for arrears per month (TODO: Fetch from arrears records)
-        float totalEarningsThisMonth = calculationResult.getThisMonthSalary() + fuelReimbursementThisMonth + phoneReimbursementThisMonth + 0; // 0 for arrears this month (TODO: Fetch from arrears records)
+        // Calculate total earnings (will be calculated after fetching arrears)
 
         // Fetch advance adjustment and salary advance balance from EmployeeAdvance
         float advanceAdjusted = 0.0f;
@@ -412,8 +413,36 @@ public class PayrollServiceImpl implements PayrollService {
             // Continue with 0 values if there's an error
         }
 
-        // Calculate net pay including reimbursements and advance adjustment
-        float netPay = (float) calculationResult.getNetPay() + fuelReimbursementThisMonth + phoneReimbursementThisMonth - advanceAdjusted;
+        // Fetch arrears for the current month
+        float arrearsPaid = 0.0f;
+        float arrearsDeducted = 0.0f;
+        try {
+            var arrearsResponse = arrearsService.getArrearsByEmployeeAndMonth(
+                employeeId, 
+                employee.getCompanyId(), 
+                month, 
+                year
+            );
+            
+            if (arrearsResponse != null) {
+                arrearsPaid = arrearsResponse.getArrearsPaid() != null ? arrearsResponse.getArrearsPaid() : 0.0f;
+                arrearsDeducted = arrearsResponse.getArrearsDeducted() != null ? arrearsResponse.getArrearsDeducted() : 0.0f;
+                
+                log.info("Employee: {}, Arrears for month {}-{}: Paid: {}, Deducted: {}", 
+                        employeeId, year, month, arrearsPaid, arrearsDeducted);
+            }
+        } catch (Exception e) {
+            log.warn("Error fetching arrears for employee: {} in month {}-{}: {}", 
+                    employeeId, year, month, e.getMessage());
+            // Continue with 0 arrears if there's an error
+        }
+
+        // Calculate total earnings including arrears
+        float totalEarningsPerMonth = monthlyCTC + fuelReimbursements + phoneReimbursements ;
+        float totalEarningsThisMonth = calculationResult.getThisMonthSalary() + fuelReimbursementThisMonth + phoneReimbursementThisMonth + arrearsPaid;
+
+        // Calculate net pay including reimbursements, advance adjustment, and arrears
+        float netPay = (float) calculationResult.getNetPay() + fuelReimbursementThisMonth + phoneReimbursementThisMonth - advanceAdjusted + arrearsPaid - arrearsDeducted;
 
         // Keep paid days as float (no rounding)
         float paidDays = paidDaysResult.getPaidDays();
@@ -436,18 +465,19 @@ public class PayrollServiceImpl implements PayrollService {
         int roundedProfessionalTax = (int) Math.round(calculationResult.getProfessionalTax());
         int roundedNetPay = (int) Math.round(netPay);
 
-//        // Validate payroll calculation
-//        boolean isValidCalculation = validatePayrollCalculation(
-//            roundedMonthlyCTC, roundedBasicPerMonth, roundedHraPerMonth,
-//            roundedEmployerPFPerMonth, roundedEmployeePFPerMonth, roundedOtherAllowancesPerMonth,
-//            roundedThisMonthSalary, roundedPhoneReimbursementThisMonth, roundedFuelReimbursementThisMonth,
-//            roundedProfessionalTax, roundedNetPay, Math.round(paidDays), daysInMonth
-//        );
-//
-//        if (!isValidCalculation) {
-//            log.error("Employee: {}, Payroll calculation validation failed", employeeId);
-//            return null;
-//        }
+        // Validate payroll calculation
+        boolean isValidCalculation = validatePayrollCalculation(
+            roundedMonthlyCTC, roundedBasicPerMonth, roundedHraPerMonth,
+            roundedEmployerPFPerMonth, roundedEmployeePFPerMonth, roundedOtherAllowancesPerMonth,
+            roundedThisMonthSalary, roundedPhoneReimbursementThisMonth, roundedFuelReimbursementThisMonth,
+            roundedProfessionalTax, roundedNetPay, Math.round(paidDays), daysInMonth, employee.isPfEnrolled(),
+            (int) Math.round(arrearsPaid), (int) Math.round(arrearsDeducted)
+        );
+
+        if (!isValidCalculation) {
+            log.error("Employee: {}, Payroll calculation validation failed", employeeId);
+            return null;
+        }
 
         log.info("Employee: {}, Payroll calculation completed successfully. Net Pay: {}", employeeId, roundedNetPay);
 
@@ -581,6 +611,13 @@ public class PayrollServiceImpl implements PayrollService {
                 .otherDeductions(0) // TODO: Fetch from other deduction records
                 .salaryAdvanceBalance((int) Math.round(salaryAdvanceBalance))
                 
+                // Arrears fields
+                .arrearsPaid((int) Math.round(arrearsPaid))
+                .arrearsDeducted((int) Math.round(arrearsDeducted))
+                
+                // Total deductions calculation
+                .totalDeductions(roundedEmployerPFThisMonth + roundedEmployeePFThisMonth + roundedProfessionalTax + 0 + (int) Math.round(advanceAdjusted) + (int) Math.round(arrearsDeducted)) // 0 for TDS (to be implemented later)
+                
                 .netPay(roundedNetPay)
                 .sendPayslips(false) // Default to false for new payrolls
                 .build();
@@ -593,42 +630,53 @@ public class PayrollServiceImpl implements PayrollService {
             int monthlyCTC, int basicPerMonth, int hraPerMonth, 
             int employerPFPerMonth, int employeePFPerMonth, int otherAllowancesPerMonth,
             int thisMonthSalary, int phoneReimbursementThisMonth, int fuelReimbursementThisMonth,
-            int professionalTax, int netPay, int paidDays, int daysInMonth) {
+            int professionalTax, int netPay, int paidDays, int daysInMonth, boolean isPfEnrolled,
+            int arrearsPaid, int arrearsDeducted) {
         
         // Validate monthly components add up to monthly CTC
-        int calculatedMonthlyCTC = basicPerMonth + hraPerMonth + employerPFPerMonth + employeePFPerMonth + otherAllowancesPerMonth;
+        int calculatedMonthlyCTC = basicPerMonth + hraPerMonth + otherAllowancesPerMonth;
+        
+        // Add PF components only if employee is PF enrolled
+        if (isPfEnrolled) {
+            calculatedMonthlyCTC += employerPFPerMonth + employeePFPerMonth;
+        }
+        
         boolean monthlyComponentsValid = Math.abs(calculatedMonthlyCTC - monthlyCTC) <= 1; // Allow 1 rupee difference due to rounding
         
         // Validate this month salary calculation
         int expectedThisMonthSalary = (monthlyCTC * paidDays) / daysInMonth;
         boolean thisMonthSalaryValid = Math.abs(expectedThisMonthSalary - thisMonthSalary) <= 1;
         
-        // Calculate pro-rated basic for PF calculations
+        // Calculate pro-rated basic for PF calculations (only if PF enrolled)
         int basicThisMonth = (basicPerMonth * paidDays) / daysInMonth;
+        int employeePFThisMonth = 0;
+        int employerPFThisMonth = 0;
         
-        // Calculate PF using the same logic as calculateSalaryComponents (percentage-based with capping)
-        int employeePFThisMonth = (basicThisMonth * 12) / 100; // 12% of basic
-        int employerPFThisMonth = (basicThisMonth * 12) / 100; // 12% of basic
-        
-        // Apply PF capping (1800)
-        if (employeePFThisMonth > 1800) {
-            employeePFThisMonth = 1800;
-        }
-        if (employerPFThisMonth > 1800) {
-            employerPFThisMonth = 1800;
+        if (isPfEnrolled) {
+            // Calculate PF using the same logic as calculateSalaryComponents (percentage-based with capping)
+            employeePFThisMonth = (basicThisMonth * 12) / 100; // 12% of basic
+            employerPFThisMonth = (basicThisMonth * 12) / 100; // 12% of basic
+            
+            // Apply PF capping (1800)
+            if (employeePFThisMonth > 1800) {
+                employeePFThisMonth = 1800;
+            }
+            if (employerPFThisMonth > 1800) {
+                employerPFThisMonth = 1800;
+            }
         }
         
         // Validate net pay calculation
-        int expectedNetPay = thisMonthSalary - employeePFThisMonth - employerPFThisMonth - professionalTax + phoneReimbursementThisMonth + fuelReimbursementThisMonth;
+        int expectedNetPay = thisMonthSalary - employeePFThisMonth - employerPFThisMonth - professionalTax + phoneReimbursementThisMonth + fuelReimbursementThisMonth + arrearsPaid - arrearsDeducted;
         boolean netPayValid = Math.abs(expectedNetPay - netPay) <= 1;
         
         // Log validation results
-        log.info("Payroll validation - Monthly CTC: expected={}, calculated={}, valid={}", 
-                monthlyCTC, calculatedMonthlyCTC, monthlyComponentsValid);
+        log.info("Payroll validation - Monthly CTC: expected={}, calculated={}, valid={}, PF Enrolled={}", 
+                monthlyCTC, calculatedMonthlyCTC, monthlyComponentsValid, isPfEnrolled);
         log.info("Payroll validation - This Month Salary: expected={}, calculated={}, valid={}", 
                 expectedThisMonthSalary, thisMonthSalary, thisMonthSalaryValid);
-        log.info("Payroll validation - Net Pay: expected={}, calculated={}, valid={}", 
-                expectedNetPay, netPay, netPayValid);
+        log.info("Payroll validation - Net Pay: expected={}, calculated={}, valid={}, Arrears Paid: {}, Arrears Deducted: {}", 
+                expectedNetPay, netPay, netPayValid, arrearsPaid, arrearsDeducted);
         
         return monthlyComponentsValid && thisMonthSalaryValid && netPayValid;
     }
@@ -1011,7 +1059,7 @@ public class PayrollServiceImpl implements PayrollService {
     /**
      * Calculate salary components based on monthly CTC and paid days
      */
-    private PayrollCalculationResult calculateSalaryComponents(float monthlyCTC, float paidDays, int daysInMonth, String companyId, String employeeId, int month, int year) {
+    private PayrollCalculationResult calculateSalaryComponents(float monthlyCTC, float paidDays, int daysInMonth, String companyId, String employeeId, int month, int year, EmployeeModel employee) {
         // Fetch company payroll settings
         CompanyPayrollSettingsModel companySettings = companyPayrollSettingsRepository.findByCompanyId(companyId)
                 .orElseGet(() -> {
@@ -1026,46 +1074,71 @@ public class PayrollServiceImpl implements PayrollService {
         // Calculate this month's salary based on paid days
         float thisMonthSalary = (monthlyCTC / daysInMonth) * paidDays;
         
-        // Calculate basic salary using company settings
-        float basicPerMonth = monthlyCTC * (companySettings.getBasicPercentage() != null ? (float) (companySettings.getBasicPercentage() / 100.0) : 0.0f);
-        // Round basic salary to nearest 1000
-        basicPerMonth = Math.round(basicPerMonth / 1000.0f) * 1000.0f;
+        // Get pre-calculated salary components from employee model
+        float basicPerMonth = 0.0f;
+        float hraPerMonth = 0.0f;
+        float employeePFPerMonth = 0.0f;
+        float employerPFPerMonth = 0.0f;
+        float otherAllowancesPerMonth = 0.0f;
+        
+        if (employee.getSalaryDetails() != null) {
+            basicPerMonth = employee.getSalaryDetails().getBasicSalary() != null ? 
+                employee.getSalaryDetails().getBasicSalary().floatValue() : 0.0f;
+            hraPerMonth = employee.getSalaryDetails().getHra() != null ? 
+                employee.getSalaryDetails().getHra().floatValue() : 0.0f;
+            
+            log.info("Employee: {} - Using pre-calculated values - Basic: {}, HRA: {}, PF Enrolled: {}", 
+                    employeeId, basicPerMonth, hraPerMonth, employee.isPfEnrolled());
+            
+            // Only calculate PF if employee is enrolled
+            if (employee.isPfEnrolled()) {
+                employeePFPerMonth = employee.getSalaryDetails().getEmployeePfContribution() != null ? 
+                    employee.getSalaryDetails().getEmployeePfContribution().floatValue() : 0.0f;
+                employerPFPerMonth = employee.getSalaryDetails().getEmployerPfContribution() != null ? 
+                    employee.getSalaryDetails().getEmployerPfContribution().floatValue() : 0.0f;
+                
+                // Apply PF capping from company settings
+                float pfCap = companySettings.getPfCap() != null ? companySettings.getPfCap().floatValue() : 1800.0f;
+                if (employeePFPerMonth > pfCap) {
+                    employeePFPerMonth = pfCap;
+                }
+                if (employerPFPerMonth > pfCap) {
+                    employerPFPerMonth = pfCap;
+                }
+                
+                log.info("Employee: {} - PF calculations applied - Employee PF: {}, Employer PF: {}, PF Cap: {}", 
+                        employeeId, employeePFPerMonth, employerPFPerMonth, pfCap);
+            } else {
+                log.info("Employee: {} is not PF enrolled, skipping PF calculations", employeeId);
+            }
+            
+            // Calculate other allowances from employee model
+            otherAllowancesPerMonth = employee.getSalaryDetails().getAllowances() != null ? 
+                employee.getSalaryDetails().getAllowances().floatValue() : 0.0f;
+                
+            log.info("Employee: {} - Other Allowances: {}", employeeId, otherAllowancesPerMonth);
+        } else {
+            log.warn("Employee: {} has no salary details, using default values", employeeId);
+        }
+        
+        // Calculate this month's components based on paid days
         float basicThisMonth = (basicPerMonth / daysInMonth) * paidDays;
+        float hraThisMonth = (hraPerMonth / daysInMonth) * paidDays;
+        float employeePFThisMonth = (employeePFPerMonth / daysInMonth) * paidDays;
+        float employerPFThisMonth = (employerPFPerMonth / daysInMonth) * paidDays;
+        float otherAllowancesThisMonth = (otherAllowancesPerMonth / daysInMonth) * paidDays;
         
-        // Calculate HRA using company settings
-        float hraPerMonth = basicPerMonth * (companySettings.getHraPercentage() != null ? (float) (companySettings.getHraPercentage() / 100.0) : 0.0f);
-        float hraThisMonth = basicThisMonth * (companySettings.getHraPercentage() != null ? (float) (companySettings.getHraPercentage() / 100.0) : 0.0f);
-        
-        // Calculate PF contributions using company settings
-        float employeePFPerMonth = basicPerMonth * (companySettings.getEmployeePfPercentage() != null ? (float) (companySettings.getEmployeePfPercentage() / 100.0) : 0.0f);
-        float employerPFPerMonth = basicPerMonth * (companySettings.getEmployerPfPercentage() != null ? (float) (companySettings.getEmployerPfPercentage() / 100.0) : 0.0f);
-        
-        // Apply PF capping from company settings
-        float pfCap = companySettings.getPfCap() != null ? companySettings.getPfCap().floatValue() : 1800.0f;
-        if (employeePFPerMonth > pfCap) {
-            employeePFPerMonth = pfCap;
-        }
-        if (employerPFPerMonth > pfCap) {
-            employerPFPerMonth = pfCap;
-        }
-        
-        float employeePFThisMonth = basicThisMonth * (companySettings.getEmployeePfPercentage() != null ? (float) (companySettings.getEmployeePfPercentage() / 100.0) : 0.0f);
-        float employerPFThisMonth = basicThisMonth * (companySettings.getEmployerPfPercentage() != null ? (float) (companySettings.getEmployerPfPercentage() / 100.0) : 0.0f);
-
-        // Apply PF capping from company settings
-        if (employeePFThisMonth > pfCap) {
-            employeePFThisMonth = pfCap;
-        }
-        if (employerPFThisMonth > pfCap) {
-            employerPFThisMonth = pfCap;
-        }
         // Calculate professional tax using company settings
         float professionalTax = (float) calculateProfessionalTaxFromCompanySettings(monthlyCTC, companySettings);
 
-        // Calculate other allowances
-        float otherAllowancesPerMonth = monthlyCTC - (basicPerMonth + hraPerMonth + employeePFPerMonth + employerPFPerMonth + professionalTax);
-        float otherAllowancesThisMonth = thisMonthSalary -(basicThisMonth + hraThisMonth+ employeePFThisMonth + employerPFThisMonth + professionalTax);
-        
+        log.info("Employee: {} - Final calculated values - Basic: {} ({}), HRA: {} ({}), Employee PF: {} ({}), Employer PF: {} ({}), Other Allowances: {} ({}), Professional Tax: {}", 
+                employeeId, 
+                basicPerMonth, basicThisMonth, 
+                hraPerMonth, hraThisMonth, 
+                employeePFPerMonth, employeePFThisMonth, 
+                employerPFPerMonth, employerPFThisMonth, 
+                otherAllowancesPerMonth, otherAllowancesThisMonth, 
+                professionalTax);
 
         // Calculate net pay
         float advanceAdjusted = 0.0f;
@@ -1085,7 +1158,7 @@ public class PayrollServiceImpl implements PayrollService {
         }
         
         // Net pay = This month salary - Employee PF - Employer PF - Professional Tax - Advance - Other deductions
-        float netPay = thisMonthSalary - employeePFThisMonth -employerPFThisMonth- professionalTax - advanceAdjusted - otherDeductions;
+        float netPay = thisMonthSalary - employeePFThisMonth - employerPFThisMonth - professionalTax - advanceAdjusted - otherDeductions;
         
         return new PayrollCalculationResult(
                 basicPerMonth, basicThisMonth,

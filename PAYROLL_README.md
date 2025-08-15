@@ -82,29 +82,54 @@ float otherAllowancesPerMonth = employee.getSalaryDetails().getAllowances();
 ```java
 // Only calculate PF if employee is enrolled
 if (employee.isPfEnrolled()) {
-    employeePFPerMonth = employee.getSalaryDetails().getEmployeePfContribution();
-    employerPFPerMonth = employee.getSalaryDetails().getEmployerPfContribution();
-    
-    // Apply PF capping from company settings
+    // Get PF percentages from company settings
+    float employeePfPercentage = companySettings.getEmployeePfPercentage(); // Default: 12%
+    float employerPfPercentage = companySettings.getEmployerPfPercentage(); // Default: 12%
     float pfCap = companySettings.getPfCap(); // Default: 1800
-    if (employeePFPerMonth > pfCap) employeePFPerMonth = pfCap;
-    if (employerPFPerMonth > pfCap) employerPFPerMonth = pfCap;
+    
+    // Calculate PF from basic this month (pro-rated)
+    employeePFThisMonth = (basicThisMonth * employeePfPercentage) / 100.0f;
+    employerPFThisMonth = (basicThisMonth * employerPfPercentage) / 100.0f;
+    
+    // Apply PF capping
+    if (employeePFThisMonth > pfCap) {
+        employeePFThisMonth = pfCap;
+    }
+    if (employerPFThisMonth > pfCap) {
+        employerPFThisMonth = pfCap;
+    }
+    
+    // Calculate monthly PF values (for display purposes)
+    employeePFPerMonth = (basicPerMonth * employeePfPercentage) / 100.0f;
+    employerPFPerMonth = (basicPerMonth * employerPfPercentage) / 100.0f;
+    
+    // Apply PF capping to monthly values as well
+    if (employeePFPerMonth > pfCap) {
+        employeePFPerMonth = pfCap;
+    }
+    if (employerPFPerMonth > pfCap) {
+        employerPFPerMonth = pfCap;
+    }
 }
 ```
 
 **PF Logic:**
-- **Employee PF**: 12% of basic salary (capped at ₹1800)
-- **Employer PF**: 12% of basic salary (capped at ₹1800)
+- **Employee PF**: Calculated from `basicThisMonth` using company PF percentage (default: 12%)
+- **Employer PF**: Calculated from `basicThisMonth` using company PF percentage (default: 12%)
+- **PF Capping**: Applied from company settings (default: ₹1800)
 - **Condition**: Only if `employee.isPfEnrolled() = true`
+- **Source**: PF percentages and caps from `CompanyPayrollSettings`
+- **Calculation**: `(basicThisMonth * pfPercentage) / 100` then capped
 
 ##### 2.2.3 This Month Calculations (Pro-rated)
 ```java
 // Calculate this month's components based on paid days
 float basicThisMonth = (basicPerMonth / daysInMonth) * paidDays;
 float hraThisMonth = (hraPerMonth / daysInMonth) * paidDays;
-float employeePFThisMonth = (employeePFPerMonth / daysInMonth) * paidDays;
-float employerPFThisMonth = (employerPFPerMonth / daysInMonth) * paidDays;
 float otherAllowancesThisMonth = (otherAllowancesPerMonth / daysInMonth) * paidDays;
+
+// PF is calculated from basicThisMonth (not pro-rated from monthly values)
+// See PF Calculation section above for details
 ```
 
 #### 2.3 Reimbursements
@@ -219,6 +244,18 @@ int calculatedMonthlyCTC = basicPerMonth + hraPerMonth + otherAllowancesPerMonth
 
 // Add PF components only if employee is PF enrolled
 if (isPfEnrolled) {
+    // PF is calculated from basicPerMonth using company settings
+    float employeePfPercentage = companySettings.getEmployeePfPercentage();
+    float employerPfPercentage = companySettings.getEmployerPfPercentage();
+    float pfCap = companySettings.getPfCap();
+    
+    float employeePFPerMonth = (basicPerMonth * employeePfPercentage) / 100.0f;
+    float employerPFPerMonth = (basicPerMonth * employerPfPercentage) / 100.0f;
+    
+    // Apply PF capping
+    if (employeePFPerMonth > pfCap) employeePFPerMonth = pfCap;
+    if (employerPFPerMonth > pfCap) employerPFPerMonth = pfCap;
+    
     calculatedMonthlyCTC += employerPFPerMonth + employeePFPerMonth;
 }
 
@@ -235,6 +272,19 @@ boolean thisMonthSalaryValid = Math.abs(expectedThisMonthSalary - thisMonthSalar
 ### 3. Net Pay Validation
 ```java
 // Validate net pay calculation including arrears
+// PF is calculated from basicThisMonth using company settings
+float employeePfPercentage = companySettings.getEmployeePfPercentage();
+float employerPfPercentage = companySettings.getEmployerPfPercentage();
+float pfCap = companySettings.getPfCap();
+
+float basicThisMonth = (basicPerMonth * paidDays) / daysInMonth;
+float employeePFThisMonth = (basicThisMonth * employeePfPercentage) / 100.0f;
+float employerPFThisMonth = (basicThisMonth * employerPfPercentage) / 100.0f;
+
+// Apply PF capping
+if (employeePFThisMonth > pfCap) employeePFThisMonth = pfCap;
+if (employerPFThisMonth > pfCap) employerPFThisMonth = pfCap;
+
 int expectedNetPay = thisMonthSalary - employeePFThisMonth - employerPFThisMonth - 
                      professionalTax + phoneReimbursementThisMonth + 
                      fuelReimbursementThisMonth + arrearsPaid - arrearsDeducted;
@@ -387,3 +437,15 @@ boolean netPayValid = Math.abs(expectedNetPay - netPay) <= 1;
 ## Conclusion
 
 The Payroll System provides a robust, scalable solution for employee salary calculations with comprehensive integration of attendance, leave, arrears, and advance systems. The conditional PF calculation, arrears integration, and detailed validation ensure accurate payroll processing while maintaining flexibility for different company configurations.
+
+## Recent Updates
+
+### PF Calculation Enhancement (Latest)
+- **PF Source**: Now calculated from `basicThisMonth` (pro-rated basic salary) instead of pre-calculated employee model values
+- **Company Settings**: Uses PF percentages and caps from `CompanyPayrollSettings` for company-specific configurations
+- **Calculation Method**: `(basicThisMonth * pfPercentage) / 100` then applies PF cap
+- **Benefits**: 
+  - More accurate pro-rated PF calculations based on actual working days
+  - Company-specific PF configurations
+  - Consistent with statutory PF calculation requirements
+  - Better handling of partial month scenarios

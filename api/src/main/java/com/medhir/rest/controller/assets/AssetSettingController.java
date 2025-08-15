@@ -360,15 +360,26 @@ public class AssetSettingController {
     }
 
     // Location endpoints
+    /**
+     * Get all locations for the authenticated user's company
+     * @return List of locations for the user's company only
+     */
     @GetMapping("/locations")
     public ResponseEntity<List<LocationGetDTO>> getAllLocations() {
-        List<LocationGetDTO> locations = assetSettingService.getAllLocations();
+        String companyId = extractCompanyIdFromJWT();
+        List<LocationGetDTO> locations = assetSettingService.getAllLocationsByCompany(companyId);
         return ResponseEntity.ok(locations);
     }
 
+    /**
+     * Get location by locationId for the authenticated user's company
+     * @param locationId Location ID
+     * @return Location for the user's company only
+     */
     @GetMapping("/locations/{locationId}")
     public ResponseEntity<LocationGetDTO> getLocationByLocationId(@PathVariable String locationId) {
-        LocationGetDTO location = assetSettingService.getLocationByLocationId(locationId);
+        String companyId = extractCompanyIdFromJWT();
+        LocationGetDTO location = assetSettingService.getLocationByLocationIdForCompany(companyId, locationId);
         return ResponseEntity.ok(location);
     }
 
@@ -425,10 +436,15 @@ public class AssetSettingController {
     }
 
     // Status Label endpoints
+    /**
+     * Get all status labels for the authenticated user's company
+     * @return List of status labels for the user's company only
+     */
     @GetMapping("/status-labels")
     public ResponseEntity<Map<String, Object>> getAllStatusLabels() {
         try {
-            List<StatusLabelGetDTO> statusLabels = assetSettingService.getAllStatusLabels();
+            String companyId = extractCompanyIdFromJWT();
+            List<StatusLabelGetDTO> statusLabels = assetSettingService.getAllStatusLabelsByCompany(companyId);
             
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
@@ -459,43 +475,11 @@ public class AssetSettingController {
         }
     }
     
-    @GetMapping("/status-labels/debug")
-    public ResponseEntity<Map<String, Object>> getStatusLabelsDebugInfo() {
-        try {
-            List<StatusLabelGetDTO> statusLabels = assetSettingService.getAllStatusLabels();
-            
-            // Add detailed debug information
-            List<Map<String, Object>> debugInfo = statusLabels.stream()
-                .map(label -> {
-                    Map<String, Object> info = new HashMap<>();
-                    info.put("statusLabelId", label.getStatusLabelId() != null ? label.getStatusLabelId() : "null");
-                    info.put("name", label.getName() != null ? label.getName() : "null");
-                    info.put("companyId", label.getCompanyId() != null ? label.getCompanyId() : "null");
-                    info.put("isActive", label.getIsActive());
-                    info.put("isSystemDefault", label.getIsSystemDefault());
-                    info.put("deleteUrl", "/api/asset-settings/status-labels/" + label.getStatusLabelId());
-                    info.put("note", "Use statusLabelId for DELETE requests");
-                    return info;
-                })
-                .collect(Collectors.toList());
-            
-            Map<String, Object> response = new HashMap<>();
-            response.put("success", true);
-            response.put("message", "Status labels debug information");
-            response.put("companyId", extractCompanyIdFromJWT());
-            response.put("count", statusLabels.size());
-            response.put("data", debugInfo);
-            
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            Map<String, Object> errorResponse = new HashMap<>();
-            errorResponse.put("success", false);
-            errorResponse.put("error", e.getMessage());
-            errorResponse.put("timestamp", java.time.LocalDateTime.now().toString());
-            return ResponseEntity.status(500).body(errorResponse);
-        }
-    }
-
+    /**
+     * Get status label by statusLabelId for the authenticated user's company
+     * @param statusLabelId Status Label ID
+     * @return Status Label for the user's company only
+     */
     @GetMapping("/status-labels/{statusLabelId}")
     public ResponseEntity<Object> getStatusLabelByStatusLabelId(@PathVariable String statusLabelId) {
         try {
@@ -504,7 +488,8 @@ public class AssetSettingController {
                 return ResponseEntity.badRequest().body(Map.of("error", "Invalid status label ID. Please provide a valid status label ID."));
             }
             
-            StatusLabelGetDTO statusLabel = assetSettingService.getStatusLabelByStatusLabelId(statusLabelId);
+            String companyId = extractCompanyIdFromJWT();
+            StatusLabelGetDTO statusLabel = assetSettingService.getStatusLabelByStatusLabelIdForCompany(companyId, statusLabelId);
             return ResponseEntity.ok(statusLabel);
         } catch (BadRequestException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
@@ -603,19 +588,44 @@ public class AssetSettingController {
     }
 
     // Custom Field endpoints
+    /**
+     * Get all custom fields for the authenticated user's company
+     * @return List of custom fields for the user's company only
+     */
     @GetMapping("/custom-fields")
     public ResponseEntity<List<CustomField>> getAllCustomFields(@RequestParam(required = false) String categoryId) {
+        String companyId = extractCompanyIdFromJWT();
         List<CustomField> customFields;
+        
         if (categoryId != null && !categoryId.isEmpty()) {
+            // Validate that the category belongs to the user's company
+            CategoryGetDTO category = assetSettingService.getCategoryByCategoryId(categoryId);
+            if (!companyId.equals(category.getCompanyId())) {
+                return ResponseEntity.status(403).body(null);
+            }
             customFields = assetSettingService.getCustomFieldsByCategoryId(categoryId);
         } else {
-            customFields = assetSettingService.getAllCustomFields();
+            customFields = assetSettingService.getAllCustomFieldsByCompany(companyId);
         }
+        
         return ResponseEntity.ok(customFields);
     }
 
+    /**
+     * Get custom fields by category ID for the authenticated user's company
+     * @param categoryId Category ID
+     * @return List of custom fields for the category (company-validated)
+     */
     @GetMapping("/custom-fields/category/{categoryId}")
     public ResponseEntity<List<CustomField>> getCustomFieldsByCategoryId(@PathVariable String categoryId) {
+        String companyId = extractCompanyIdFromJWT();
+        
+        // Validate that the category belongs to the user's company
+        CategoryGetDTO category = assetSettingService.getCategoryByCategoryId(categoryId);
+        if (!companyId.equals(category.getCompanyId())) {
+            return ResponseEntity.status(403).body(null);
+        }
+        
         List<CustomField> customFields = assetSettingService.getCustomFieldsByCategoryId(categoryId);
         return ResponseEntity.ok(customFields);
     }
@@ -689,6 +699,44 @@ public class AssetSettingController {
             ));
         } catch (Exception e) {
             return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/status-labels/debug")
+    public ResponseEntity<Map<String, Object>> getStatusLabelsDebugInfo() {
+        try {
+            String companyId = extractCompanyIdFromJWT();
+            List<StatusLabelGetDTO> statusLabels = assetSettingService.getAllStatusLabelsByCompany(companyId);
+            
+            // Add detailed debug information
+            List<Map<String, Object>> debugInfo = statusLabels.stream()
+                .map(label -> {
+                    Map<String, Object> info = new HashMap<>();
+                    info.put("statusLabelId", label.getStatusLabelId() != null ? label.getStatusLabelId() : "null");
+                    info.put("name", label.getName() != null ? label.getName() : "null");
+                    info.put("companyId", label.getCompanyId() != null ? label.getCompanyId() : "null");
+                    info.put("isActive", label.getIsActive());
+                    info.put("isSystemDefault", label.getIsSystemDefault());
+                    info.put("deleteUrl", "/api/asset-settings/status-labels/" + label.getStatusLabelId());
+                    info.put("note", "Use statusLabelId for DELETE requests");
+                    return info;
+                })
+                .collect(Collectors.toList());
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("message", "Status labels debug information");
+            response.put("companyId", companyId);
+            response.put("count", statusLabels.size());
+            response.put("data", debugInfo);
+            
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("error", e.getMessage());
+            errorResponse.put("timestamp", java.time.LocalDateTime.now().toString());
+            return ResponseEntity.status(500).body(errorResponse);
         }
     }
 } 

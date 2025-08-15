@@ -245,6 +245,24 @@ public class AssetSettingService {
     }
 
     // Location methods
+    /**
+     * Get all locations for a specific company (company-isolated)
+     * @param companyId Company ID to filter locations
+     * @return List of locations for the specified company
+     */
+    public List<LocationGetDTO> getAllLocationsByCompany(String companyId) {
+        List<Location> locations = locationRepository.findByCompanyId(companyId);
+        return locations.stream()
+            .map(this::mapLocationToGetDTO)
+            .collect(Collectors.toList());
+    }
+
+    /**
+     * Get all locations (DEPRECATED - use getAllLocationsByCompany instead for security)
+     * @deprecated This method returns ALL locations from ALL companies - security risk
+     * @return List of all locations (use with caution)
+     */
+    @Deprecated
     public List<LocationGetDTO> getAllLocations() {
         List<Location> locations = locationRepository.findAll();
         return locations.stream()
@@ -255,6 +273,18 @@ public class AssetSettingService {
     public LocationGetDTO getLocationByLocationId(String locationId) {
         Location location = locationRepository.findByLocationId(locationId)
             .orElseThrow(() -> new RuntimeException("Location not found with locationId: " + locationId));
+        return mapLocationToGetDTO(location);
+    }
+
+    /**
+     * Get location by locationId for a specific company (company-isolated)
+     * @param companyId Company ID to filter location
+     * @param locationId Location ID
+     * @return Location for the specified company
+     */
+    public LocationGetDTO getLocationByLocationIdForCompany(String companyId, String locationId) {
+        Location location = locationRepository.findByLocationIdAndCompanyId(locationId, companyId)
+            .orElseThrow(() -> new RuntimeException("Location not found with locationId: " + locationId + " for company: " + companyId));
         return mapLocationToGetDTO(location);
     }
 
@@ -318,6 +348,24 @@ public class AssetSettingService {
     }
 
     // Status Label methods
+    /**
+     * Get all status labels for a specific company (company-isolated)
+     * @param companyId Company ID to filter status labels
+     * @return List of status labels for the specified company
+     */
+    public List<StatusLabelGetDTO> getAllStatusLabelsByCompany(String companyId) {
+        List<StatusLabel> statusLabels = statusLabelRepository.findByCompanyId(companyId);
+        return statusLabels.stream()
+            .map(this::mapStatusLabelToGetDTO)
+            .collect(Collectors.toList());
+    }
+
+    /**
+     * Get all status labels (DEPRECATED - use getAllStatusLabelsByCompany instead for security)
+     * @deprecated This method returns ALL status labels from ALL companies - security risk
+     * @return List of all status labels (use with caution)
+     */
+    @Deprecated
     public List<StatusLabelGetDTO> getAllStatusLabels() {
         List<StatusLabel> statusLabels = statusLabelRepository.findAll();
         return statusLabels.stream()
@@ -333,6 +381,23 @@ public class AssetSettingService {
         
         StatusLabel statusLabel = statusLabelRepository.findByStatusLabelId(statusLabelId)
             .orElseThrow(() -> new RuntimeException("Status Label not found with statusLabelId: " + statusLabelId));
+        return mapStatusLabelToGetDTO(statusLabel);
+    }
+
+    /**
+     * Get status label by statusLabelId for a specific company (company-isolated)
+     * @param companyId Company ID to filter status label
+     * @param statusLabelId Status Label ID
+     * @return Status Label for the specified company
+     */
+    public StatusLabelGetDTO getStatusLabelByStatusLabelIdForCompany(String companyId, String statusLabelId) {
+        // Validate the statusLabelId parameter
+        if (statusLabelId == null || statusLabelId.trim().isEmpty() || "undefined".equals(statusLabelId)) {
+            throw new BadRequestException("Invalid status label ID. Please provide a valid status label ID.");
+        }
+        
+        StatusLabel statusLabel = statusLabelRepository.findByStatusLabelIdAndCompanyId(statusLabelId, companyId)
+            .orElseThrow(() -> new RuntimeException("Status Label not found with statusLabelId: " + statusLabelId + " for company: " + companyId));
         return mapStatusLabelToGetDTO(statusLabel);
     }
 
@@ -455,6 +520,27 @@ public class AssetSettingService {
     }
 
     // Custom Field methods
+    /**
+     * Get all custom fields for a specific company (company-isolated)
+     * @param companyId Company ID to filter custom fields
+     * @return List of custom fields for the specified company
+     */
+    public List<CustomField> getAllCustomFieldsByCompany(String companyId) {
+        // Custom fields are linked to categories, so filter by company through categories
+        List<Category> companyCategories = categoryRepository.findByCompanyId(companyId);
+        List<String> companyCategoryIds = companyCategories.stream()
+            .map(Category::getCategoryId)
+            .collect(Collectors.toList());
+        
+        return customFieldRepository.findByCategoryIdIn(companyCategoryIds);
+    }
+
+    /**
+     * Get all custom fields (DEPRECATED - use getAllCustomFieldsByCompany instead for security)
+     * @deprecated This method returns ALL custom fields from ALL companies - security risk
+     * @return List of all custom fields (use with caution)
+     */
+    @Deprecated
     public List<CustomField> getAllCustomFields() {
         return customFieldRepository.findAll();
     }

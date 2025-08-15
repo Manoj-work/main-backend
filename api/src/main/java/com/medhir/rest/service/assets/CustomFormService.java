@@ -507,4 +507,70 @@ public class CustomFormService {
         duplicatedField.setMaxFileSize(originalField.getMaxFileSize());
         return duplicatedField;
     }
+
+    /**
+     * Get custom form by ID for a specific company (company-isolated)
+     * @param companyId Company ID to validate
+     * @param formId Form ID
+     * @return Custom form only if it belongs to the specified company
+     */
+    public CustomForm getCustomFormByIdForCompany(String companyId, String formId) {
+        CustomForm form = customFormRepository.findById(formId)
+            .orElseThrow(() -> new RuntimeException("Custom form not found with id: " + formId));
+        
+        // Validate company ownership
+        if (!companyId.equals(form.getCompanyId())) {
+            throw new RuntimeException("Custom form not found or access denied");
+        }
+        
+        return form;
+    }
+
+    /**
+     * Update custom form for a specific company (company-isolated)
+     * @param companyId Company ID to validate
+     * @param formId Form ID
+     * @param formDTO Updated form data
+     * @return Updated custom form
+     */
+    public CustomForm updateCustomFormForCompany(String companyId, String formId, CustomFormDTO formDTO) {
+        CustomForm existingForm = getCustomFormByIdForCompany(companyId, formId);
+        
+        // Update form fields
+        if (formDTO.getName() != null) {
+            existingForm.setName(formDTO.getName());
+        }
+        if (formDTO.getDescription() != null) {
+            existingForm.setDescription(formDTO.getDescription());
+        }
+        if (formDTO.getFields() != null) {
+            existingForm.setFields(formDTO.getFields());
+        }
+        
+        existingForm.setUpdatedAt(LocalDateTime.now());
+        return customFormRepository.save(existingForm);
+    }
+
+    /**
+     * Delete custom form for a specific company (company-isolated)
+     * @param companyId Company ID to validate
+     * @param formId Form ID
+     */
+    public void deleteCustomFormForCompany(String companyId, String formId) {
+        CustomForm form = getCustomFormByIdForCompany(companyId, formId);
+        customFormRepository.delete(form);
+    }
+
+    /**
+     * Get form fields for a specific company (company-isolated)
+     * @param companyId Company ID to validate
+     * @param formId Form ID
+     * @return Form fields only if form belongs to the company
+     */
+    public List<CustomFormFieldDTO> getFormFieldsForCompany(String companyId, String formId) {
+        CustomForm form = getCustomFormByIdForCompany(companyId, formId);
+        return form.getFields().stream()
+            .map(customFormDataMapper::toFieldDTO)
+            .collect(Collectors.toList());
+    }
 } 

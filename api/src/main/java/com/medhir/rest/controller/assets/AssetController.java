@@ -24,6 +24,7 @@ import org.springframework.http.HttpStatus;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
+import java.util.ArrayList;
 
 @RestController
 @RequestMapping("/api/assets")
@@ -44,22 +45,34 @@ public class AssetController {
     private AssetHistoryService assetHistoryService;
 
     /**
-     * Get all assets
-     * @return List of all assets
+     * Get all assets for the authenticated user's company
+     * @return List of assets for the user's company only
      */
     @GetMapping
     public ResponseEntity<List<Asset>> getAllAssets() {
-        List<Asset> assets = assetService.getAllAssets();
+        System.out.println("DEBUG: getAllAssets endpoint called");
+        String companyId = extractCompanyIdFromJWT();
+        System.out.println("DEBUG: Extracted companyId from JWT: " + companyId);
+        
+        List<Asset> assets = assetService.getAllAssetsByCompany(companyId);
+        System.out.println("DEBUG: Service returned " + assets.size() + " assets");
+        
+        // Log each asset's company ID for debugging
+        for (Asset asset : assets) {
+            System.out.println("DEBUG: Asset " + asset.getAssetId() + " has companyId: " + asset.getCompanyId());
+        }
+        
         return ResponseEntity.ok(assets);
     }
     
     /**
-     * Get all assets with detailed information (categories, locations, status labels)
-     * @return List of assets with detailed information
+     * Get all assets with detailed information for the authenticated user's company
+     * @return List of assets with detailed information for the user's company only
      */
     @GetMapping("/detailed")
     public ResponseEntity<List<AssetResponseDTO>> getAllAssetsDetailed() {
-        List<Asset> assets = assetService.getAllAssets();
+        String companyId = extractCompanyIdFromJWT();
+        List<Asset> assets = assetService.getAllAssetsByCompany(companyId);
         List<AssetResponseDTO> detailedAssets = assetMapper.toResponseDTOList(assets, null, null, null);
         return ResponseEntity.ok(detailedAssets);
     }
@@ -574,12 +587,13 @@ public class AssetController {
     }
     
     /**
-     * Get all assets with enhanced response
-     * @return List of enhanced asset responses
+     * Get all assets with enhanced response for the authenticated user's company
+     * @return List of enhanced asset responses for the user's company only
      */
     @GetMapping("/enhanced")
     public ResponseEntity<List<AssetEnhancedResponseDTO>> getAllAssetsEnhanced() {
-        List<AssetEnhancedResponseDTO> enhancedAssets = assetService.getAllAssetsEnhanced();
+        String companyId = extractCompanyIdFromJWT();
+        List<AssetEnhancedResponseDTO> enhancedAssets = assetService.getAllAssetsEnhancedByCompany(companyId);
         return ResponseEntity.ok(enhancedAssets);
     }
     
@@ -633,34 +647,33 @@ public class AssetController {
     }
     
     /**
-     * Get assets by category with enhanced response
+     * Get assets by category ID for the authenticated user's company
      * @param categoryId Category ID
-     * @return List of enhanced asset responses for the category
+     * @return List of assets in the specified category for the user's company only
      */
-    @GetMapping("/category/{categoryId}/enhanced")
-    public ResponseEntity<List<AssetEnhancedResponseDTO>> getAssetsByCategoryEnhanced(@PathVariable String categoryId) {
-        try {
-            List<Asset> assets = assetService.getAssetsByCategory(categoryId);
-            List<AssetEnhancedResponseDTO> enhancedAssets = new java.util.ArrayList<>();
-            
-            for (Asset asset : assets) {
-                enhancedAssets.add(assetService.getAssetEnhanced(asset.getCompanyId(), asset.getAssetId()));
-            }
-            
-            return ResponseEntity.ok(enhancedAssets);
-        } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(null);
-        }
+    @GetMapping("/category/{categoryId}")
+    public ResponseEntity<List<Asset>> getAssetsByCategory(@PathVariable String categoryId) {
+        String companyId = extractCompanyIdFromJWT();
+        List<Asset> assets = assetService.getAssetsByCategoryForCompany(companyId, categoryId);
+        return ResponseEntity.ok(assets);
     }
     
     /**
-     * Get assets by company
+     * Get assets by company (DEPRECATED - use company-isolated endpoints instead)
      * @param companyId Company ID
      * @return List of assets for the company
+     * @deprecated This endpoint exposes companyId as path parameter - security risk
      */
+    @Deprecated
     @GetMapping("/company/{companyId}")
     public ResponseEntity<List<Asset>> getAssetsByCompany(@PathVariable String companyId) {
         try {
+            // Validate that the requested companyId matches the authenticated user's company
+            String authenticatedCompanyId = extractCompanyIdFromJWT();
+            if (!authenticatedCompanyId.equals(companyId)) {
+                return ResponseEntity.status(403).body(null);
+            }
+            
             List<Asset> companyAssets = assetService.getAssetsByCompany(companyId);
             return ResponseEntity.ok(companyAssets);
         } catch (RuntimeException e) {
@@ -669,13 +682,21 @@ public class AssetController {
     }
     
     /**
-     * Get assets by company with enhanced response
+     * Get assets by company with enhanced response (DEPRECATED - use company-isolated endpoints instead)
      * @param companyId Company ID
      * @return List of enhanced asset responses for the company
+     * @deprecated This endpoint exposes companyId as path parameter - security risk
      */
+    @Deprecated
     @GetMapping("/company/{companyId}/enhanced")
     public ResponseEntity<List<AssetEnhancedResponseDTO>> getAssetsByCompanyEnhanced(@PathVariable String companyId) {
         try {
+            // Validate that the requested companyId matches the authenticated user's company
+            String authenticatedCompanyId = extractCompanyIdFromJWT();
+            if (!authenticatedCompanyId.equals(companyId)) {
+                return ResponseEntity.status(403).body(null);
+            }
+            
             List<AssetEnhancedResponseDTO> companyAssets = assetService.getAssetsByCompanyEnhanced(companyId);
             return ResponseEntity.ok(companyAssets);
         } catch (RuntimeException e) {
@@ -729,17 +750,6 @@ public class AssetController {
     // New endpoints for category and custom form integration
     
     /**
-     * Get assets by category ID
-     * @param categoryId Category ID
-     * @return List of assets in the specified category
-     */
-    @GetMapping("/category/{categoryId}")
-    public ResponseEntity<List<Asset>> getAssetsByCategory(@PathVariable String categoryId) {
-        List<Asset> assets = assetService.getAssetsByCategory(categoryId);
-        return ResponseEntity.ok(assets);
-    }
-    
-    /**
      * Get assets with custom form data
      * @param assetId Asset ID
      * @return Asset with custom form data
@@ -784,22 +794,36 @@ public class AssetController {
 
     private String extractCompanyIdFromJWT() {
         try {
+            System.out.println("DEBUG: extractCompanyIdFromJWT called");
             Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
             if (authentication == null) {
+                System.err.println("DEBUG: Authentication is null");
                 throw new RuntimeException("Authentication not found - user may not be logged in");
             }
+            
+            System.out.println("DEBUG: Authentication details: " + authentication.getDetails());
             Object details = authentication.getDetails();
             if (!(details instanceof Map)) {
+                System.err.println("DEBUG: Authentication details is not a Map: " + details.getClass().getSimpleName());
                 throw new RuntimeException("Invalid authentication details format");
             }
-            String companyId = (String) ((Map<?, ?>) details).get("companyId");
+            
+            Map<?, ?> detailsMap = (Map<?, ?>) details;
+            System.out.println("DEBUG: Authentication details map: " + detailsMap);
+            
+            String companyId = (String) detailsMap.get("companyId");
+            System.out.println("DEBUG: Extracted companyId: " + companyId);
+            
             if (companyId == null || companyId.trim().isEmpty()) {
+                System.err.println("DEBUG: Company ID is null or empty");
                 throw new RuntimeException("Company ID not found in authentication details");
             }
+            
             System.out.println("DEBUG: Successfully extracted companyId: " + companyId);
             return companyId;
         } catch (Exception e) {
             System.err.println("DEBUG: Error extracting companyId from JWT: " + e.getMessage());
+            e.printStackTrace();
             throw e;
         }
     }

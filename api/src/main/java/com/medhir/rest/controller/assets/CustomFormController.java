@@ -13,6 +13,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Map;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 @RestController
 @RequestMapping("/api/asset-settings/custom-forms")
@@ -23,25 +25,45 @@ public class CustomFormController {
     
     // Form Management Endpoints
     
+    /**
+     * Get custom forms for the authenticated user's company
+     * @param categoryId Optional category ID filter
+     * @return List of custom forms for the user's company only
+     */
     @GetMapping
     public ResponseEntity<List<CustomForm>> getCustomForms(
-            @RequestParam String companyId,
             @RequestParam(required = false) String categoryId) {
+        String companyId = extractCompanyIdFromJWT();
         List<CustomForm> forms = customFormService.getCustomFormsByCompany(companyId, categoryId);
         return ResponseEntity.ok(forms);
     }
     
+    /**
+     * Get custom form by ID for the authenticated user's company
+     * @param formId Form ID
+     * @return Custom form only if it belongs to the user's company
+     */
     @GetMapping("/{formId}")
     public ResponseEntity<CustomForm> getCustomFormById(@PathVariable String formId) {
-        CustomForm form = customFormService.getCustomFormById(formId);
+        String companyId = extractCompanyIdFromJWT();
+        CustomForm form = customFormService.getCustomFormByIdForCompany(companyId, formId);
         return ResponseEntity.ok(form);
     }
     
+    /**
+     * Create custom form for the authenticated user's company
+     * @param request Custom form creation request
+     * @return Created custom form
+     */
     @PostMapping
     public ResponseEntity<Map<String, Object>> createCustomForm(@RequestBody CustomFormCreateRequest request) {
         try {
+            String companyId = extractCompanyIdFromJWT();
+            
             // Convert the request to CustomFormDTO
             CustomFormDTO formDTO = request.toCustomFormDTO();
+            formDTO.setCompanyId(companyId); // Ensure companyId is set from JWT
+            
             CustomForm createdForm = customFormService.createCustomForm(formDTO);
             return ResponseEntity.ok(Map.of(
                 "message", "Custom form created successfully",
@@ -68,14 +90,19 @@ public class CustomFormController {
         }
     }
     
+    /**
+     * Update custom form for the authenticated user's company
+     * @param formId Form ID
+     * @param request Custom form update request
+     * @return Updated custom form
+     */
     @PutMapping("/{formId}")
     public ResponseEntity<Map<String, Object>> updateCustomForm(
             @PathVariable String formId, 
             @RequestBody CustomFormCreateRequest request) {
         try {
-            // Convert the request to CustomFormDTO
-            CustomFormDTO formDTO = request.toCustomFormDTO();
-            CustomForm updatedForm = customFormService.updateCustomForm(formId, formDTO);
+            String companyId = extractCompanyIdFromJWT();
+            CustomForm updatedForm = customFormService.updateCustomFormForCompany(companyId, formId, request.toCustomFormDTO());
             return ResponseEntity.ok(Map.of(
                 "message", "Custom form updated successfully",
                 "formId", updatedForm.getId(),
@@ -103,10 +130,16 @@ public class CustomFormController {
         }
     }
     
+    /**
+     * Delete custom form for the authenticated user's company
+     * @param formId Form ID
+     * @return Success message
+     */
     @DeleteMapping("/{formId}")
     public ResponseEntity<Map<String, String>> deleteCustomForm(@PathVariable String formId) {
         try {
-            customFormService.deleteCustomForm(formId);
+            String companyId = extractCompanyIdFromJWT();
+            customFormService.deleteCustomFormForCompany(companyId, formId);
             return ResponseEntity.ok(Map.of("message", "Custom form deleted successfully"));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
@@ -115,10 +148,16 @@ public class CustomFormController {
     
     // Enhanced Field Management Endpoints
     
+    /**
+     * Get form fields for the authenticated user's company
+     * @param formId Form ID
+     * @return Form fields only if form belongs to user's company
+     */
     @GetMapping("/{formId}/fields")
     public ResponseEntity<List<CustomFormFieldDTO>> getFormFields(@PathVariable String formId) {
         try {
-            List<CustomFormFieldDTO> fields = customFormService.getFormFields(formId);
+            String companyId = extractCompanyIdFromJWT();
+            List<CustomFormFieldDTO> fields = customFormService.getFormFieldsForCompany(companyId, formId);
             return ResponseEntity.ok(fields);
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(null);
@@ -345,6 +384,33 @@ public class CustomFormController {
             return ResponseEntity.ok(Map.of("message", "Form data deleted successfully"));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    /**
+     * Extract company ID from JWT token
+     * @return Company ID from authentication
+     */
+    private String extractCompanyIdFromJWT() {
+        try {
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            if (authentication == null) {
+                throw new RuntimeException("Authentication not found - user may not be logged in");
+            }
+            
+            Object details = authentication.getDetails();
+            if (!(details instanceof Map)) {
+                throw new RuntimeException("Invalid authentication details format");
+            }
+            
+            String companyId = (String) ((Map<?, ?>) details).get("companyId");
+            if (companyId == null || companyId.trim().isEmpty()) {
+                throw new RuntimeException("Company ID not found in authentication details");
+            }
+            
+            return companyId;
+        } catch (Exception e) {
+            throw new RuntimeException("Error extracting company ID from JWT: " + e.getMessage());
         }
     }
 } 

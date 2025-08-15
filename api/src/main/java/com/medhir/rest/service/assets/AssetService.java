@@ -129,8 +129,23 @@ public class AssetService {
 
     private static final Pattern ASSET_ID_PATTERN = Pattern.compile("^[A-Z]{2,}-[A-Z]{2,}-\\d{4}$");
 
-    public List<Asset> getAllAssets() {
-        return assetRepository.findAll();
+    /**
+     * Get all assets for a specific company (company-isolated)
+     * @param companyId Company ID to filter assets
+     * @return List of assets for the specified company
+     */
+    public List<Asset> getAllAssetsByCompany(String companyId) {
+        System.out.println("DEBUG: AssetService.getAllAssetsByCompany called with companyId: " + companyId);
+        
+        List<Asset> assets = assetRepository.findByCompanyId(companyId);
+        System.out.println("DEBUG: Repository returned " + assets.size() + " assets for company: " + companyId);
+        
+        // Log each asset for debugging
+        for (Asset asset : assets) {
+            System.out.println("DEBUG: Found asset: " + asset.getAssetId() + " with companyId: " + asset.getCompanyId());
+        }
+        
+        return assets;
     }
     
     public List<Asset> getAssetsByCompany(String companyId) {
@@ -575,23 +590,11 @@ public class AssetService {
     }
     
     /**
-     * Get all assets with enhanced response
+     * Get all assets with enhanced response for a specific company
+     * @param companyId Company ID to filter assets
+     * @return List of enhanced asset responses for the company
      */
-    public List<AssetEnhancedResponseDTO> getAllAssetsEnhanced() {
-        List<Asset> assets = getAllAssets();
-        List<AssetEnhancedResponseDTO> enhancedAssets = new ArrayList<>();
-        
-        for (Asset asset : assets) {
-            enhancedAssets.add(getAssetEnhanced(asset.getCompanyId(), asset.getAssetId()));
-        }
-        
-        return enhancedAssets;
-    }
-    
-    /**
-     * Get assets by company with enhanced response
-     */
-    public List<AssetEnhancedResponseDTO> getAssetsByCompanyEnhanced(String companyId) {
+    public List<AssetEnhancedResponseDTO> getAllAssetsEnhancedByCompany(String companyId) {
         List<Asset> assets = getAssetsByCompany(companyId);
         List<AssetEnhancedResponseDTO> enhancedAssets = new ArrayList<>();
         
@@ -687,5 +690,35 @@ public class AssetService {
         // TODO: Add a status field to Asset model for soft delete
         // For now, we'll use hard delete
         assetRepository.delete(asset);
+    }
+
+    /**
+     * Get assets by category ID for a specific company
+     * @param companyId Company ID to filter assets
+     * @param categoryId Category ID
+     * @return List of assets in the specified category for the company
+     */
+    public List<Asset> getAssetsByCategoryForCompany(String companyId, String categoryId) {
+        List<Asset> assets = assetRepository.findByCategoryId(categoryId);
+        // Filter by company for additional security
+        return assets.stream()
+            .filter(asset -> companyId.equals(asset.getCompanyId()))
+            .collect(java.util.stream.Collectors.toList());
+    }
+
+    /**
+     * Get assets by company with enhanced response
+     * @param companyId Company ID to filter assets
+     * @return List of enhanced asset responses for the company
+     */
+    public List<AssetEnhancedResponseDTO> getAssetsByCompanyEnhanced(String companyId) {
+        List<Asset> assets = getAssetsByCompany(companyId);
+        List<AssetEnhancedResponseDTO> enhancedAssets = new ArrayList<>();
+        
+        for (Asset asset : assets) {
+            enhancedAssets.add(getAssetEnhanced(asset.getCompanyId(), asset.getAssetId()));
+        }
+        
+        return enhancedAssets;
     }
 } 

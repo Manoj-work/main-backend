@@ -212,6 +212,7 @@ public class LeadService {
             
             Customer newCustomer = Customer.builder()
                     .customerId(newCustomerId)
+                    .companyId(lead.getCompanyId())
                     .customerName(lead.getName())
                     .email(lead.getEmail())
                     .contactNumber(lead.getContactNumber())

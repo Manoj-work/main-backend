@@ -1,0 +1,77 @@
+{
+  "info": {
+    "name": "Arrears API Collection",
+    "description": "Complete collection for testing the Arrears API endpoints",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Create/Update Arrears",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"employeeId\": \"EMP001\",\n    \"companyId\": \"COMP001\",\n    \"month\": 12,\n    \"year\": 2024,\n    \"arrearsPaid\": 5000.0,\n    \"arrearsDeducted\": 1000.0\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/arrears",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "arrears"]
+        },
+        "description": "Creates new arrears or updates existing ones for a specific employee, company, month, and year."
+      }
+    },
+    {
+      "name": "Get Arrears by Company, Month, and Year",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/arrears/company/COMP001/month/12/year/2024",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "arrears", "company", "COMP001", "month", "12", "year", "2024"]
+        },
+        "description": "Fetches all employees' arrears for a specific month and year within a company."
+      }
+    },
+    {
+      "name": "Get Employee Arrears History",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/arrears/employee/EMP001",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "arrears", "employee", "EMP001"]
+        },
+        "description": "Fetches the complete arrears history for a specific employee, ordered by year and month (descending)."
+      }
+    },
+    {
+      "name": "Get Arrears by Employee and Month",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/arrears/employee/EMP001/company/COMP001/month/12/year/2024",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "arrears", "employee", "EMP001", "company", "COMP001", "month", "12", "year", "2024"]
+        },
+        "description": "Fetches arrears for a specific employee in a particular month and year."
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    }
+  ]
+}

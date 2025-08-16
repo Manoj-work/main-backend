@@ -4,7 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.math.BigDecimal;
+ 
 
 @Data
 @NoArgsConstructor
@@ -16,6 +16,6 @@ public class UpdateExpenseRequest {
     private String expenseCategory;
     private String projectId;
     private String vendorId;
-    private BigDecimal amount;
+    private Float amount;
     private String notesDescription;
 }

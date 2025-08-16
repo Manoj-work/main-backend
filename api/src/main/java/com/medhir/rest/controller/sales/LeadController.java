@@ -416,9 +416,14 @@ public LeadResponseDTO updateActivityWithFile(
 
 
 
+//    @GetMapping("/project-customer/all")
+//    public ResponseEntity<List<LeadProjectCustomerResponseDTO>> getAllProjectCustomerInfo() {
+//        return ResponseEntity.ok(leadService.getAllProjectCustomerInfo());
+//    }
     @GetMapping("/project-customer/all")
-    public ResponseEntity<List<LeadProjectCustomerResponseDTO>> getAllProjectCustomerInfo() {
-        return ResponseEntity.ok(leadService.getAllProjectCustomerInfo());
+    public ResponseEntity<List<LeadProjectCustomerResponseDTO>> getAllProjectCustomerInfo(
+            @RequestParam String companyId) {
+        return ResponseEntity.ok(leadService.getAllProjectCustomerInfo(companyId));
     }
 
 }

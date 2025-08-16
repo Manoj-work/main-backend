@@ -11,7 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.math.BigDecimal;
+ 
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -66,22 +66,22 @@ public class PurchaseOrderService {
         }
 
         // Calculate totals with null safety
-        BigDecimal totalBeforeGST = purchaseOrder.getPurchaseOrderLineItems().stream()
-                .map(item -> item.getTotalAmount() != null ? item.getTotalAmount() : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        Float totalBeforeGST = purchaseOrder.getPurchaseOrderLineItems().stream()
+                .map(item -> item.getTotalAmount() != null ? item.getTotalAmount() : 0f)
+                .reduce(0f, Float::sum);
         purchaseOrder.setTotalBeforeGST(totalBeforeGST);
 
         // Calculate total GST with null safety
-        BigDecimal totalGstPercent = purchaseOrder.getPurchaseOrderLineItems().stream()
-                .map(item -> item.getGstPercent() != null ? item.getGstPercent() : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        Float totalGstPercent = purchaseOrder.getPurchaseOrderLineItems().stream()
+                .map(item -> item.getGstPercent() != null ? item.getGstPercent() : 0f)
+                .reduce(0f, Float::sum);
 
-        BigDecimal averageGstPercent = totalGstPercent.divide(BigDecimal.valueOf(purchaseOrder.getPurchaseOrderLineItems().size()), 2, BigDecimal.ROUND_HALF_UP);
-        BigDecimal totalGST = totalBeforeGST.multiply(averageGstPercent).divide(BigDecimal.valueOf(100), 2, BigDecimal.ROUND_HALF_UP);
+        Float averageGstPercent = totalGstPercent / purchaseOrder.getPurchaseOrderLineItems().size();
+        Float totalGST = (totalBeforeGST * averageGstPercent) / 100f;
         purchaseOrder.setTotalGST(totalGST);
 
         // Calculate final amount
-        BigDecimal finalAmount = totalBeforeGST.add(totalGST);
+        Float finalAmount = totalBeforeGST + totalGST;
         purchaseOrder.setFinalAmount(finalAmount);
 
         // Set status to DRAFT
@@ -108,22 +108,22 @@ public class PurchaseOrderService {
         }
 
         // Recalculate totals with null safety
-        BigDecimal totalBeforeGST = updatedPurchaseOrder.getPurchaseOrderLineItems().stream()
-                .map(item -> item.getTotalAmount() != null ? item.getTotalAmount() : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        Float totalBeforeGST = updatedPurchaseOrder.getPurchaseOrderLineItems().stream()
+                .map(item -> item.getTotalAmount() != null ? item.getTotalAmount() : 0f)
+                .reduce(0f, Float::sum);
         existingOrder.setTotalBeforeGST(totalBeforeGST);
 
         // Calculate total GST with null safety
-        BigDecimal totalGstPercent = updatedPurchaseOrder.getPurchaseOrderLineItems().stream()
-                .map(item -> item.getGstPercent() != null ? item.getGstPercent() : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        Float totalGstPercent = updatedPurchaseOrder.getPurchaseOrderLineItems().stream()
+                .map(item -> item.getGstPercent() != null ? item.getGstPercent() : 0f)
+                .reduce(0f, Float::sum);
 
-        BigDecimal averageGstPercent = totalGstPercent.divide(BigDecimal.valueOf(updatedPurchaseOrder.getPurchaseOrderLineItems().size()), 2, BigDecimal.ROUND_HALF_UP);
-        BigDecimal totalGST = totalBeforeGST.multiply(averageGstPercent).divide(BigDecimal.valueOf(100), 2, BigDecimal.ROUND_HALF_UP);
+        Float averageGstPercent = totalGstPercent / updatedPurchaseOrder.getPurchaseOrderLineItems().size();
+        Float totalGST = (totalBeforeGST * averageGstPercent) / 100f;
         existingOrder.setTotalGST(totalGST);
 
         // Calculate final amount
-        BigDecimal finalAmount = totalBeforeGST.add(totalGST);
+        Float finalAmount = totalBeforeGST + totalGST;
         existingOrder.setFinalAmount(finalAmount);
 
         // Optionally update status

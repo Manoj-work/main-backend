@@ -5,7 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.math.BigDecimal;
+ 
 import java.util.List;
 
 @Data
@@ -28,18 +28,18 @@ public class BillDTO {
     private String status;
     private String paymentStatus;
     private List<BillLineItemDTO> billLineItems;
-    private BigDecimal totalBeforeGST;
+    private Float totalBeforeGST;
     private String placeOfSupply;      // "Interstate" or "Intrastate"
-    private BigDecimal cgst;           // For intrastate
-    private BigDecimal sgst;           // For intrastate
-    private BigDecimal igst;
-    private BigDecimal totalGST;
-    private BigDecimal tdsApplied;
-    private BigDecimal finalAmount;
-    private BigDecimal totalPaid;
+    private Float cgst;           // For intrastate
+    private Float sgst;           // For intrastate
+    private Float igst;
+    private Float totalGST;
+    private Float tdsApplied;
+    private Float finalAmount;
+    private Float totalPaid;
     private List<BillPaymentDTO> billPayments; // Multiple payments for this bill
     private List<String> attachmentUrls;
-    private BigDecimal dueAmount;
+    private Float dueAmount;
 
     @Data
     @NoArgsConstructor
@@ -51,11 +51,11 @@ public class BillDTO {
         private String hsnOrSac;
         private int quantity;
         private String uom;
-        private BigDecimal rate;
-        private BigDecimal amount;
-        private BigDecimal gstPercent;
-        private BigDecimal gstAmount;
-        private BigDecimal totalAmount;
+        private Float rate;
+        private Float amount;
+        private Float gstPercent;
+        private Float gstAmount;
+        private Float totalAmount;
     }
 
     @Data
@@ -64,7 +64,7 @@ public class BillDTO {
     @Builder
     public static class BillPaymentDTO {
         private String paymentId;
-        private BigDecimal paidAmount;
+        private Float paidAmount;
         private String paymentDate;
     }
 } 

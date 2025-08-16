@@ -18,7 +18,7 @@ public interface KanbanLeadProjection {
     Boolean getIsFreeze();
     Float getFinalQuotation();
     Float getFreezingAmount();
-     String getAddress();
+    String getAddress();
     String getPaymentDate();
     String getLeadSource();
     String getDateOfLost();

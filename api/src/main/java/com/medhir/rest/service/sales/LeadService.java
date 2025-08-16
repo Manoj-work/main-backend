@@ -1195,6 +1195,7 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         private String address;
         private String contactNumber;
         private String email;
+        private String paymentDate;
         // getters and setters
         public String getLeadId() { return leadId; }
         public void setLeadId(String leadId) { this.leadId = leadId; }
@@ -1220,6 +1221,8 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         public void setIsFreeze(Boolean isFreeze) { this.isFreeze = isFreeze; }
         public String getAddress() { return address; }
         public void setAddress(String address) { this.address = address; }
+        public String getPaymentDate(){return paymentDate;}
+        public void setPaymentDate(String paymentDate) { this.paymentDate = paymentDate; }
     }
 
     public static class KanbanStageGroupDTO {
@@ -1340,6 +1343,7 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
         dto.setDateOfCreation(p.getDateOfCreation());
         dto.setBudget(p.getBudget());
         dto.setAddress(p.getAddress());
+        dto.setPaymentDate(p.getPaymentDate());
         if (p.getFinalQuotation() == null) {
             dto.setIsFreeze(null);
         } else if (p.getFinalQuotation() > 0 && p.getFreezingAmount() == null) {
@@ -1420,6 +1424,7 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
                 .map(lead -> new LeadProjectCustomerResponseDTO(
                         lead.getLeadId(),
                         lead.getProjectName(),
+                        lead.getProjectId(),
                         lead.getCustomerId(),
                         lead.getName(),
                         lead.getAddress(),

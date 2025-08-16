@@ -403,14 +403,43 @@ public LeadResponseDTO updateActivityWithFile(
     @GetMapping("/dashboard/{companyId}")
     public Map<String, Object> getDashboard(
             @PathVariable String companyId,
-            @RequestParam(value = "salesRep", required = false) String salesRep) {
+            @RequestParam(value = "salesRep", required = false) String salesRep,
+            @RequestParam(value = "startDate", required = false) String startDate,
+            @RequestParam(value = "endDate", required = false) String endDate) {
+
+        // Validate date parameters if provided
+        if (startDate != null || endDate != null) {
+            validateDateParameters(startDate, endDate);
+        }
 
         if (salesRep != null && !salesRep.trim().isEmpty()) {
-            // Return sales rep dashboard
-            return dashboardService.getSalesRepDashboard(companyId, salesRep);
+            // Return sales rep dashboard with date filtering
+            return dashboardService.getSalesRepDashboard(companyId, salesRep, startDate, endDate);
         } else {
-            // Return company dashboard
-            return dashboardService.getCompanyDashboard(companyId);
+            // Return company dashboard with date filtering
+            return dashboardService.getCompanyDashboard(companyId, startDate, endDate);
+        }
+    }
+
+    // Add this validation method to your controller
+    private void validateDateParameters(String startDate, String endDate) {
+        String datePattern = "^\\d{4}-\\d{2}-\\d{2}$";
+
+        // Validate startDate format
+        if (startDate != null && !startDate.matches(datePattern)) {
+            throw new IllegalArgumentException("Invalid startDate format. Use yyyy-MM-dd.");
+        }
+
+        // Validate endDate format
+        if (endDate != null && !endDate.matches(datePattern)) {
+            throw new IllegalArgumentException("Invalid endDate format. Use yyyy-MM-dd.");
+        }
+
+        // Validate date range (startDate <= endDate)
+        if (startDate != null && endDate != null) {
+            if (startDate.compareTo(endDate) > 0) {
+                throw new IllegalArgumentException("startDate must be before or equal to endDate.");
+            }
         }
     }
 

@@ -9,6 +9,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableMongoAuditing
 @EnableScheduling
 
+
 public class AttendanceApplication {
 
 	public static void main(String[] args) {

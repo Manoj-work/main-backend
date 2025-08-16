@@ -3,29 +3,48 @@ server:
 
 spring:
   application:
-    name: gateway-service   # Needed so Gateway registers in Eureka
+    name: gateway-service
   cloud:
     gateway:
-      default-filters:
-        - StripPrefix=1
       routes:
         - id: attendance-service
-          uri: lb://ATTENDANCE
+          uri: lb://attendance
           predicates:
             - Path=/attendance/**
+          # no StripPrefix here, since backend expects /attendance
         - id: minio-service
-          uri: lb://MINIO-SERVICE
+          uri: lb://minio-service
           predicates:
             - Path=/minio/**
+          filters:
+            - StripPrefix=1
         - id: face-recognition-service
           uri: lb://FACE-RECOGNITION
           predicates:
             - Path=/face-recognition/**
+          filters:
+            - StripPrefix=1
         - id: backend-main
-          uri: lb://BACKEND-MAIN
+          uri: lb://api
           predicates:
-            - Path=/backend/**
+            - Path=/api/**
+          filters:
+            - StripPrefix=1
 
+      globalcors:
+        corsConfigurations:
+          '[/**]':
+            allowedOrigins:
+              - "http://192.168.0.97:3100"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - PATCH
+            allowedHeaders:
+              - "*"
+            allowCredentials: true
 eureka:
   client:
     service-url:
@@ -33,8 +52,8 @@ eureka:
     register-with-eureka: true
     fetch-registry: true
   instance:
-    prefer-ip-address: true
-
+    hostname: localhost
+    prefer-ip-address: false
 logging:
   level:
     org.springframework.cloud.gateway: INFO

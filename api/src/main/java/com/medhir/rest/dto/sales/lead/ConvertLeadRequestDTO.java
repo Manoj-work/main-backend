@@ -11,8 +11,8 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class ConvertLeadRequestDTO {
     
-    @NotBlank(message = "Final Quotation is required")
-    private Float finalQuotation;
+
+
     
     @NotBlank(message = "Sign-up Amount is required")
     private Float signupAmount;
@@ -29,13 +29,11 @@ public class ConvertLeadRequestDTO {
     private String panNumber;
     
     private Float discount;
-    
-    @NotBlank(message = "Initial Quote is required")
-    private Float initialQuote;
-    
-    @NotBlank(message = "Project Timeline is required")
-    private String completionTimeline;
-    
+    @Pattern(
+            regexp = "^$|^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[0-9A-Z]{1}[Z]{1}[0-9A-Z]{1}$",
+            message = "Invalid GST format. Must be a 15-character alphanumeric GSTIN or empty.")
+    private String gst;
+
     private String paymentDetailsFileName;
     private String bookingFormFileName;
     

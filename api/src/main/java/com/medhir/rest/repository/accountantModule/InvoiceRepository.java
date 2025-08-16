@@ -13,4 +13,13 @@ public interface InvoiceRepository extends MongoRepository<Invoice,String> {
 
     List<Invoice> findAllByProjectId(String projectId);
 
+    List<Invoice> findAllByCompanyId(String companyId);
+
+    Optional<Invoice> findByInvoiceNumberAndCompanyId(String invoiceNumber, String companyId);
+
+    List<Invoice> findAllByProjectIdAndCompanyId(String projectId, String companyId);
+
+    boolean existsByInvoiceNumberAndCompanyId(String invoiceNumber, String companyId);
+
+
 }

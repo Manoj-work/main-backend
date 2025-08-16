@@ -4,7 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.math.BigDecimal;
+ 
 
 @Data
 @NoArgsConstructor
@@ -17,7 +17,7 @@ public class ExpenseResponse {
     private String expenseType;
     private String expenseCategory;
     private String projectId;
-    private BigDecimal amount;
+    private Float amount;
     private String notesDescription;
     private String receiptInvoiceUrl;
     private String paymentProofUrl;

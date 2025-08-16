@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.Objects;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -70,17 +71,45 @@ public class DocumentNumberingSettingsService {
         validateDocumentNumberingSettings(settings);
 
         // Update fields
+        // Invoice
         existingSettings.setInvoicePrefix(settings.getInvoicePrefix());
+        boolean invoiceStartingChanged = !Objects.equals(
+                existingSettings.getInvoiceStartingNumber(),
+                settings.getInvoiceStartingNumber()
+        );
         existingSettings.setInvoiceStartingNumber(settings.getInvoiceStartingNumber());
-        existingSettings.setInvoiceCurrentNumber(settings.getInvoiceCurrentNumber());
-        
+        if (invoiceStartingChanged) {
+            // Align current to starting when starting number changes
+            existingSettings.setInvoiceCurrentNumber(settings.getInvoiceStartingNumber());
+        } else {
+            existingSettings.setInvoiceCurrentNumber(settings.getInvoiceCurrentNumber());
+        }
+
+        // Purchase Order
         existingSettings.setPurchaseOrderPrefix(settings.getPurchaseOrderPrefix());
+        boolean poStartingChanged = !Objects.equals(
+                existingSettings.getPurchaseOrderStartingNumber(),
+                settings.getPurchaseOrderStartingNumber()
+        );
         existingSettings.setPurchaseOrderStartingNumber(settings.getPurchaseOrderStartingNumber());
-        existingSettings.setPurchaseOrderCurrentNumber(settings.getPurchaseOrderCurrentNumber());
-        
+        if (poStartingChanged) {
+            existingSettings.setPurchaseOrderCurrentNumber(settings.getPurchaseOrderStartingNumber());
+        } else {
+            existingSettings.setPurchaseOrderCurrentNumber(settings.getPurchaseOrderCurrentNumber());
+        }
+
+        // Receipt
         existingSettings.setReceiptPrefix(settings.getReceiptPrefix());
+        boolean receiptStartingChanged = !Objects.equals(
+                existingSettings.getReceiptStartingNumber(),
+                settings.getReceiptStartingNumber()
+        );
         existingSettings.setReceiptStartingNumber(settings.getReceiptStartingNumber());
-        existingSettings.setReceiptCurrentNumber(settings.getReceiptCurrentNumber());
+        if (receiptStartingChanged) {
+            existingSettings.setReceiptCurrentNumber(settings.getReceiptStartingNumber());
+        } else {
+            existingSettings.setReceiptCurrentNumber(settings.getReceiptCurrentNumber());
+        }
         
         existingSettings.setUpdatedAt(LocalDateTime.now().toString());
 
@@ -159,25 +188,19 @@ public class DocumentNumberingSettingsService {
         return nextNumber;
     }
 
-    /**
-     * Preview next invoice number without incrementing
-     */
+
     public String previewNextInvoiceNumber(String companyId) {
         DocumentNumberingSettingsModel settings = getDocumentNumberingSettingsByCompany(companyId);
         return settings.getNextInvoiceNumber();
     }
 
-    /**
-     * Preview next purchase order number without incrementing
-//     */
+
     public String previewNextPurchaseOrderNumber(String companyId) {
         DocumentNumberingSettingsModel settings = getDocumentNumberingSettingsByCompany(companyId);
         return settings.getNextPurchaseOrderNumber();
     }
 
-    /**
-     * Preview next receipt number without incrementing
-     */
+
     public String previewNextReceiptNumber(String companyId) {
         DocumentNumberingSettingsModel settings = getDocumentNumberingSettingsByCompany(companyId);
         return settings.getNextReceiptNumber();
@@ -202,8 +225,7 @@ public class DocumentNumberingSettingsService {
      * Get existing numbers for a document type
      */
     private List<String> getExistingNumbers(String companyId, String documentType) {
-        // This would need to be implemented based on your repository structure
-        // For now, returning empty list - you can implement this based on your needs
+
         return new ArrayList<>();
     }
 
@@ -247,38 +269,57 @@ public class DocumentNumberingSettingsService {
         return prefix + String.format("%04d", currentNumber + 1);
     }
 
+//    private void validateDocumentNumberingSettings(DocumentNumberingSettingsModel settings) {
+//        // Validate invoice settings
+//        if (settings.getInvoicePrefix() == null || settings.getInvoicePrefix().trim().isEmpty()) {
+//            throw new IllegalArgumentException("Invoice prefix cannot be empty");
+//        }
+//        if (settings.getInvoiceStartingNumber() == null || settings.getInvoiceStartingNumber() < 1) {
+//            throw new IllegalArgumentException("Invoice starting number must be at least 1");
+//        }
+//        if (settings.getInvoiceCurrentNumber() == null || settings.getInvoiceCurrentNumber() < 1) {
+//            throw new IllegalArgumentException("Invoice current number must be at least 1");
+//        }
+//
+//        // Validate purchase order settings
+//        if (settings.getPurchaseOrderPrefix() == null || settings.getPurchaseOrderPrefix().trim().isEmpty()) {
+//            throw new IllegalArgumentException("Purchase Order prefix cannot be empty");
+//        }
+//        if (settings.getPurchaseOrderStartingNumber() == null || settings.getPurchaseOrderStartingNumber() < 1) {
+//            throw new IllegalArgumentException("Purchase Order starting number must be at least 1");
+//        }
+//        if (settings.getPurchaseOrderCurrentNumber() == null || settings.getPurchaseOrderCurrentNumber() < 1) {
+//            throw new IllegalArgumentException("Purchase Order current number must be at least 1");
+//        }
+//
+//        // Validate receipt settings
+//        if (settings.getReceiptPrefix() == null || settings.getReceiptPrefix().trim().isEmpty()) {
+//            throw new IllegalArgumentException("Receipt prefix cannot be empty");
+//        }
+//        if (settings.getReceiptStartingNumber() == null || settings.getReceiptStartingNumber() < 1) {
+//            throw new IllegalArgumentException("Receipt starting number must be at least 1");
+//        }
+//        if (settings.getReceiptCurrentNumber() == null || settings.getReceiptCurrentNumber() < 1) {
+//            throw new IllegalArgumentException("Receipt current number must be at least 1");
+//        }
+//    }
+
     private void validateDocumentNumberingSettings(DocumentNumberingSettingsModel settings) {
-        // Validate invoice settings
-        if (settings.getInvoicePrefix() == null || settings.getInvoicePrefix().trim().isEmpty()) {
-            throw new IllegalArgumentException("Invoice prefix cannot be empty");
-        }
-        if (settings.getInvoiceStartingNumber() == null || settings.getInvoiceStartingNumber() < 1) {
-            throw new IllegalArgumentException("Invoice starting number must be at least 1");
-        }
-        if (settings.getInvoiceCurrentNumber() == null || settings.getInvoiceCurrentNumber() < 1) {
-            throw new IllegalArgumentException("Invoice current number must be at least 1");
-        }
+        validateFields(settings.getInvoicePrefix(), settings.getInvoiceStartingNumber(), settings.getInvoiceCurrentNumber());
+        validateFields(settings.getPurchaseOrderPrefix(), settings.getPurchaseOrderStartingNumber(), settings.getPurchaseOrderCurrentNumber());
+        validateFields(settings.getReceiptPrefix(), settings.getReceiptStartingNumber(), settings.getReceiptCurrentNumber());
+    }
 
-        // Validate purchase order settings
-        if (settings.getPurchaseOrderPrefix() == null || settings.getPurchaseOrderPrefix().trim().isEmpty()) {
-            throw new IllegalArgumentException("Purchase Order prefix cannot be empty");
+    private void validateFields(String prefix, Integer startingNumber, Integer currentNumber) {
+        if (prefix == null || prefix.trim().isEmpty()) {
+            throw new IllegalArgumentException("Prefix cannot be empty");
         }
-        if (settings.getPurchaseOrderStartingNumber() == null || settings.getPurchaseOrderStartingNumber() < 1) {
-            throw new IllegalArgumentException("Purchase Order starting number must be at least 1");
+        if (startingNumber == null || startingNumber < 1) {
+            throw new IllegalArgumentException("Starting number must be at least 1");
         }
-        if (settings.getPurchaseOrderCurrentNumber() == null || settings.getPurchaseOrderCurrentNumber() < 1) {
-            throw new IllegalArgumentException("Purchase Order current number must be at least 1");
-        }
-
-        // Validate receipt settings
-        if (settings.getReceiptPrefix() == null || settings.getReceiptPrefix().trim().isEmpty()) {
-            throw new IllegalArgumentException("Receipt prefix cannot be empty");
-        }
-        if (settings.getReceiptStartingNumber() == null || settings.getReceiptStartingNumber() < 1) {
-            throw new IllegalArgumentException("Receipt starting number must be at least 1");
-        }
-        if (settings.getReceiptCurrentNumber() == null || settings.getReceiptCurrentNumber() < 1) {
-            throw new IllegalArgumentException("Receipt current number must be at least 1");
+        if (currentNumber == null || currentNumber < 1) {
+            throw new IllegalArgumentException("Current number must be at least 1");
         }
     }
+
 } 

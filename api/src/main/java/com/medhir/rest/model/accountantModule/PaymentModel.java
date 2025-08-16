@@ -10,7 +10,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-import java.math.BigDecimal;
+ 
 import java.util.List;
 
 @Document(collection = "payments")
@@ -35,10 +35,10 @@ public class PaymentModel {
     private String paymentMethod;
     private String bankAccount;
     private String paymentTransactionId;
-    private BigDecimal adjustedAmountFromCredits;
+    private Float adjustedAmountFromCredits;
 
     private String paymentDate;
-    private BigDecimal totalAmount;
+    private Float totalAmount;
 
     private boolean tdsApplied;
     // private String reference;
@@ -52,6 +52,6 @@ public class PaymentModel {
     @AllArgsConstructor
     public static class BillPaymentDetail {
         private String billId;
-        private BigDecimal paidAmount;
+        private Float paidAmount;
     }
 }

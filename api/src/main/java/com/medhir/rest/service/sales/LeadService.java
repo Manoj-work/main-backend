@@ -11,7 +11,6 @@ import com.medhir.rest.dto.sales.activity.NoteDTO;
 import com.medhir.rest.repository.sales.KanbanLeadProjection;
 import com.medhir.rest.repository.sales.LeadRepository;
 import com.medhir.rest.repository.sales.PipelineStageRepository;
-import com.medhir.rest.service.accountantModule.CustomerService;
 import com.medhir.rest.service.employee.EmployeeService;
 import com.medhir.rest.utils.GeneratedId;
 import com.medhir.rest.utils.MinioService;
@@ -20,10 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
-import java.time.format.DateTimeParseException;
 import java.util.*;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
@@ -60,8 +56,6 @@ public class LeadService {
     @Autowired
     private  PipelineStageRepository pipelineStageRepository;
 
-    @Autowired
-    private CustomerService customerService;
 
     public List<LeadModel> getAllLeads() {
         return leadRepository.findAll();
@@ -128,7 +122,6 @@ public class LeadService {
         if (dto.getAssignedDesigner() != null) lead.setAssignedDesigner(dto.getAssignedDesigner());
         if (dto.getDateOfCreation() != null) lead.setDateOfCreation(dto.getDateOfCreation());
         if (dto.getDateOfLost() != null) lead.setDateOfLost(dto.getDateOfLost());
-        if (dto.getDateOfJunk() != null) lead.setDateOfJunk(dto.getDateOfJunk());
         if (dto.getReferralName() != null) lead.setReferralName(dto.getReferralName());
         if (dto.getAlternateContactNumber() != null) lead.setAlternateContactNumber(dto.getAlternateContactNumber());
         if (dto.getFirstMeetingDate() != null) lead.setFirstMeetingDate(dto.getFirstMeetingDate());
@@ -220,7 +213,6 @@ public class LeadService {
             
             Customer newCustomer = Customer.builder()
                     .customerId(newCustomerId)
-                    .companyId(lead.getCompanyId())
                     .customerName(lead.getName())
                     .email(lead.getEmail())
                     .contactNumber(lead.getContactNumber())
@@ -337,7 +329,7 @@ public class LeadService {
         
         return leadRepository.save(lead);
     }
-    public LeadModel updateLeadStageByFormType(String leadId, FormType formType,String reasonForLost,String dateOfLost, String reasonForJunk,String dateOfJunk) {
+    public LeadModel updateLeadStageByFormType(String leadId, FormType formType,String reasonForLost,String dateOfLost, String reasonForJunk) {
         LeadModel lead = getLeadByLeadId(leadId);
 
         // Find the stage that matches the given formType and is active
@@ -352,9 +344,6 @@ public class LeadService {
         }
         if (dateOfLost != null && !dateOfLost.trim().isEmpty()) {
             lead.setDateOfLost (dateOfLost.trim());
-        }
-        if (dateOfJunk != null && !dateOfJunk.trim().isEmpty()) {
-            lead.setDateOfJunk (dateOfJunk.trim());
         }
         if (reasonForJunk != null && !reasonForJunk.trim().isEmpty()) {
             lead.setReasonForJunk(reasonForJunk.trim());
@@ -1207,8 +1196,6 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         private String contactNumber;
         private String email;
         private String paymentDate;
-        private String dateOfLost;
-        private String dateOfJunk;
         // getters and setters
         public String getLeadId() { return leadId; }
         public void setLeadId(String leadId) { this.leadId = leadId; }
@@ -1236,10 +1223,6 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         public void setAddress(String address) { this.address = address; }
         public String getPaymentDate(){return paymentDate;}
         public void setPaymentDate(String paymentDate) { this.paymentDate = paymentDate; }
-        public String getDateOfLost() { return dateOfLost; }
-        public void setDateOfLost(String dateOfLost) { this.dateOfLost = dateOfLost; }
-        public String getDateOfJunk() { return dateOfJunk; }
-        public void setDateOfJunk(String dateOfJunk) { this.dateOfJunk = dateOfJunk; }
     }
 
     public static class KanbanStageGroupDTO {
@@ -1264,278 +1247,177 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
     }
 
 //public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String assignedSalesRep) {
-//
-//    System.out.println("=== Kanban Leads Request ===");
-//    System.out.println("companyId: " + companyId);
-//    System.out.println("assignedSalesRep: " + assignedSalesRep);
-//
-//    // 1) Fetch leads safely
-//    List<KanbanLeadProjection> projections =
-//            (assignedSalesRep != null && !assignedSalesRep.trim().isEmpty())
-//                    ? leadRepository.findByCompanyIdAndSalesRep(companyId, assignedSalesRep, KanbanLeadProjection.class)
-//                    : leadRepository.findByCompanyId(companyId, KanbanLeadProjection.class);
-//
-//    if (projections == null) {
-//        projections = Collections.emptyList();
+//    // 1) Fetch projections filtered by companyId and optional assignedSalesRep
+//    List<KanbanLeadProjection> projections;
+//    if (assignedSalesRep != null && !assignedSalesRep.trim().isEmpty()) {
+//        projections = leadRepository.findByCompanyIdAndSalesRep(companyId, assignedSalesRep, KanbanLeadProjection.class);
+//    } else {
+//        projections = leadRepository.findByCompanyId(companyId, KanbanLeadProjection.class);
 //    }
-//    System.out.println("Projections found: " + projections.size());
 //
-//    // 2) Map projections -> DTOs
+//    // 2) Map projections to DTO (same as you had)
 //    List<KanbanLeadDTO> dtos = projections.stream().map(p -> {
 //        KanbanLeadDTO dto = new KanbanLeadDTO();
 //        dto.setLeadId(p.getLeadId());
 //        dto.setCompanyId(p.getCompanyId());
 //        dto.setName(p.getName());
-//        dto.setEmail(p.getEmail());
-//        dto.setContactNumber(p.getContactNumber());
 //        dto.setSalesRep(p.getSalesRep());
 //        dto.setDesigner(p.getDesigner());
 //        dto.setPriority(p.getPriority());
 //        dto.setDateOfCreation(p.getDateOfCreation());
 //        dto.setBudget(p.getBudget());
-//        dto.setAddress(p.getAddress());
-//        dto.setPaymentDate(p.getPaymentDate());
-//        dto.setDateOfLost(p.getDateOfLost());
-//        dto.setDateOfJunk(p.getDateOfJunk());
+//        // Dynamic isFreeze logic based on finalQuotation
 //        if (p.getFinalQuotation() == null) {
 //            dto.setIsFreeze(null);
-//        } else if (p.getFinalQuotation() > 0 && p.getFreezingAmount() == null) {
+//        } else if (p.getFinalQuotation() > 0) {
 //            dto.setIsFreeze(false);
-//        } else if (p.getFreezingAmount() > 0 && p.getFinalQuotation() > 0) {
-//            dto.setIsFreeze(true);
+//        } else {
+//            dto.setIsFreeze(true); // or false/null depending on your use case
 //        }
+//
 //        return dto;
 //    }).toList();
 //
-//    // 3) Collect non-null stage IDs
+//
+//// 3) Extract unique stageIds
 //    Set<String> stageIds = projections.stream()
 //            .map(KanbanLeadProjection::getStageId)
-//            .filter(Objects::nonNull)
 //            .collect(Collectors.toSet());
 //
-//    if (stageIds.isEmpty()) {
-//        System.out.println("⚠ No stageIds found for these leads");
-//    }
+//// 4) Fetch stages
+//    List<PipelineStage> stages = pipelineStageRepository.findByStageIdIn(new ArrayList<>(stageIds));
 //
-//    // 4) Fetch stages safely
-//    List<PipelineStage> stages = stageIds.isEmpty()
-//            ? Collections.emptyList()
-//            : Optional.ofNullable(pipelineStageRepository.findByStageIdIn(new ArrayList<>(stageIds)))
-//            .orElse(Collections.emptyList());
-//
-//    System.out.println("Stages found: " + stages.size());
-//
-//    // 5) Build maps without null keys
+//// 5) Map stageId -> formType/orderIndex
 //    Map<String, FormType> stageToFormType = stages.stream()
-//            .filter(s -> s.getStageId() != null)
-//            .collect(Collectors.toMap(
-//                    PipelineStage::getStageId,
-//                    PipelineStage::getFormType,
-//                    (a, b) -> a
-//            ));
+//            .collect(Collectors.toMap(PipelineStage::getStageId, PipelineStage::getFormType));
 //
 //    Map<String, Integer> stageToOrderIndex = stages.stream()
-//            .filter(s -> s.getStageId() != null)
-//            .collect(Collectors.toMap(
-//                    PipelineStage::getStageId,
-//                    s -> Optional.ofNullable(s.getOrderIndex()).orElse(0),
-//                    (a, b) -> a
-//            ));
+//            .collect(Collectors.toMap(PipelineStage::getStageId, PipelineStage::getOrderIndex));
 //
-//    // 6) Group leads by stageId (null-safe comparison)
-//    Map<String, List<KanbanLeadDTO>> grouped = new HashMap<>();
-//    for (KanbanLeadDTO dto : dtos) {
-//        String stageId = projections.stream()
-//                .filter(p -> Objects.equals(p.getLeadId(), dto.getLeadId()))
-//                .findFirst()
-//                .map(KanbanLeadProjection::getStageId)
-//                .orElse("UNKNOWN_STAGE");
+//// 6) Group leads by stageId
+//    Map<String, List<KanbanLeadDTO>> grouped = dtos.stream()
+//            .collect(Collectors.groupingBy(dto -> projections.stream()
+//                    .filter(p -> p.getLeadId().equals(dto.getLeadId()))
+//                    .findFirst()
+//                    .map(KanbanLeadProjection::getStageId)
+//                    .orElse("UNKNOWN_STAGE")));
 //
-//        grouped.computeIfAbsent(stageId, k -> new ArrayList<>()).add(dto);
-//    }
-//
-//    // 7) Final response
+//// 7) Build final list
 //    return grouped.entrySet().stream()
 //            .map(e -> new KanbanStageGroupDTO(
 //                    e.getKey(),
-//                    stageToFormType.getOrDefault(e.getKey(),FormType.CUSTOM ),
-//                    stageToOrderIndex.getOrDefault(e.getKey(), -1),
+//                    stageToFormType.getOrDefault(e.getKey(),null),
+//                    stageToOrderIndex.getOrDefault(e.getKey(),0),
 //                    e.getValue()
 //            ))
-//            .toList();
+//            .collect(Collectors.toList());
 //}
-//
-//
-//
 public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String assignedSalesRep) {
-    return getKanbanLeadsForBoard(companyId, assignedSalesRep, null, null, null);
+
+    System.out.println("=== Kanban Leads Request ===");
+    System.out.println("companyId: " + companyId);
+    System.out.println("assignedSalesRep: " + assignedSalesRep);
+
+    // 1) Fetch leads safely
+    List<KanbanLeadProjection> projections =
+            (assignedSalesRep != null && !assignedSalesRep.trim().isEmpty())
+                    ? leadRepository.findByCompanyIdAndSalesRep(companyId, assignedSalesRep, KanbanLeadProjection.class)
+                    : leadRepository.findByCompanyId(companyId, KanbanLeadProjection.class);
+
+    if (projections == null) {
+        projections = Collections.emptyList();
+    }
+    System.out.println("Projections found: " + projections.size());
+
+    // 2) Map projections -> DTOs
+    List<KanbanLeadDTO> dtos = projections.stream().map(p -> {
+        KanbanLeadDTO dto = new KanbanLeadDTO();
+        dto.setLeadId(p.getLeadId());
+        dto.setCompanyId(p.getCompanyId());
+        dto.setName(p.getName());
+        dto.setEmail(p.getEmail());
+        dto.setContactNumber(p.getContactNumber());
+        dto.setSalesRep(p.getSalesRep());
+        dto.setDesigner(p.getDesigner());
+        dto.setPriority(p.getPriority());
+        dto.setDateOfCreation(p.getDateOfCreation());
+        dto.setBudget(p.getBudget());
+        dto.setAddress(p.getAddress());
+        dto.setPaymentDate(p.getPaymentDate());
+        if (p.getFinalQuotation() == null) {
+            dto.setIsFreeze(null);
+        } else if (p.getFinalQuotation() > 0 && p.getFreezingAmount() == null) {
+            dto.setIsFreeze(false);
+        } else if (p.getFreezingAmount() > 0 && p.getFinalQuotation() > 0) {
+            dto.setIsFreeze(true);
+        }
+        return dto;
+    }).toList();
+
+    // 3) Collect non-null stage IDs
+    Set<String> stageIds = projections.stream()
+            .map(KanbanLeadProjection::getStageId)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+
+    if (stageIds.isEmpty()) {
+        System.out.println("⚠ No stageIds found for these leads");
+    }
+
+    // 4) Fetch stages safely
+    List<PipelineStage> stages = stageIds.isEmpty()
+            ? Collections.emptyList()
+            : Optional.ofNullable(pipelineStageRepository.findByStageIdIn(new ArrayList<>(stageIds)))
+            .orElse(Collections.emptyList());
+
+    System.out.println("Stages found: " + stages.size());
+
+    // 5) Build maps without null keys
+    Map<String, FormType> stageToFormType = stages.stream()
+            .filter(s -> s.getStageId() != null)
+            .collect(Collectors.toMap(
+                    PipelineStage::getStageId,
+                    PipelineStage::getFormType,
+                    (a, b) -> a
+            ));
+
+    Map<String, Integer> stageToOrderIndex = stages.stream()
+            .filter(s -> s.getStageId() != null)
+            .collect(Collectors.toMap(
+                    PipelineStage::getStageId,
+                    s -> Optional.ofNullable(s.getOrderIndex()).orElse(0),
+                    (a, b) -> a
+            ));
+
+    // 6) Group leads by stageId (null-safe comparison)
+    Map<String, List<KanbanLeadDTO>> grouped = new HashMap<>();
+    for (KanbanLeadDTO dto : dtos) {
+        String stageId = projections.stream()
+                .filter(p -> Objects.equals(p.getLeadId(), dto.getLeadId()))
+                .findFirst()
+                .map(KanbanLeadProjection::getStageId)
+                .orElse("UNKNOWN_STAGE");
+
+        grouped.computeIfAbsent(stageId, k -> new ArrayList<>()).add(dto);
+    }
+
+    // 7) Final response
+    return grouped.entrySet().stream()
+            .map(e -> new KanbanStageGroupDTO(
+                    e.getKey(),
+                    stageToFormType.getOrDefault(e.getKey(),FormType.CUSTOM ),
+                    stageToOrderIndex.getOrDefault(e.getKey(), -1),
+                    e.getValue()
+            ))
+            .toList();
 }
 
-    public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(
-            String companyId,
-            String assignedSalesRep,
-            List<FormType> requestedFormTypes,
-            LocalDate startDate,
-            LocalDate endDate
-    ) {
-        System.out.println("=== Kanban Leads Request ===");
-        System.out.println("companyId: " + companyId);
-        System.out.println("assignedSalesRep: " + assignedSalesRep);
-        System.out.println("formTypes: " + requestedFormTypes);
-        System.out.println("startDate: " + startDate + ", endDate: " + endDate);
 
-        if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
-            throw new IllegalArgumentException("startDate must be <= endDate");
-        }
-        boolean hasDateFilter = (startDate != null || endDate != null);
 
-        // 1) Fetch leads
-        List<KanbanLeadProjection> projections =
-                (assignedSalesRep != null && !assignedSalesRep.trim().isEmpty())
-                        ? leadRepository.findByCompanyIdAndSalesRep(companyId, assignedSalesRep, KanbanLeadProjection.class)
-                        : leadRepository.findByCompanyId(companyId, KanbanLeadProjection.class);
-        if (projections == null) projections = Collections.emptyList();
-        System.out.println("Projections found: " + projections.size());
 
-        // 2) Collect stageIds
-        Set<String> stageIds = projections.stream()
-                .map(KanbanLeadProjection::getStageId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
 
-        // 3) Fetch stages
-        List<PipelineStage> stages = stageIds.isEmpty()
-                ? Collections.emptyList()
-                : Optional.ofNullable(pipelineStageRepository.findByStageIdIn(new ArrayList<>(stageIds)))
-                .orElse(Collections.emptyList());
-        System.out.println("Stages found: " + stages.size());
-
-        // 4) Build lookups
-        Map<String, FormType> stageToFormType = stages.stream()
-                .filter(s -> s.getStageId() != null)
-                .collect(Collectors.toMap(PipelineStage::getStageId, PipelineStage::getFormType, (a, b) -> a));
-
-        Map<String, Integer> stageToOrderIndex = stages.stream()
-                .filter(s -> s.getStageId() != null)
-                .collect(Collectors.toMap(PipelineStage::getStageId,
-                        s -> Optional.ofNullable(s.getOrderIndex()).orElse(0), (a, b) -> a));
-
-        Map<String, String> leadToStage = projections.stream()
-                .collect(Collectors.toMap(KanbanLeadProjection::getLeadId, KanbanLeadProjection::getStageId, (a, b) -> a));
-
-        // 5) Map projections -> DTOs
-        List<KanbanLeadDTO> dtos = projections.stream().map(p -> {
-            KanbanLeadDTO dto = new KanbanLeadDTO();
-            dto.setLeadId(p.getLeadId());
-            dto.setCompanyId(p.getCompanyId());
-            dto.setName(p.getName());
-            dto.setEmail(p.getEmail());
-            dto.setContactNumber(p.getContactNumber());
-            dto.setSalesRep(p.getSalesRep());
-            dto.setDesigner(p.getDesigner());
-            dto.setPriority(p.getPriority());
-            dto.setDateOfCreation(p.getDateOfCreation());
-            dto.setBudget(p.getBudget());
-            dto.setAddress(p.getAddress());
-            dto.setPaymentDate(p.getPaymentDate());
-            dto.setDateOfLost(p.getDateOfLost());
-            dto.setDateOfJunk(p.getDateOfJunk());
-            if (p.getFinalQuotation() == null) {
-                dto.setIsFreeze(null);
-            } else if (p.getFinalQuotation() > 0 && p.getFreezingAmount() == null) {
-                dto.setIsFreeze(false);
-            } else if (p.getFreezingAmount() != null && p.getFreezingAmount() > 0 && p.getFinalQuotation() > 0) {
-                dto.setIsFreeze(true);
-            } else {
-                dto.setIsFreeze(false);
-            }
-            return dto;
-        }).toList();
-
-        // 6) Filter by requested form types (if any)
-        Set<FormType> filterSet = (requestedFormTypes == null || requestedFormTypes.isEmpty())
-                ? null
-                : EnumSet.copyOf(requestedFormTypes);
-
-        // 7) Apply date-range filter for CONVERTED/LOST/JUNK (inclusive)
-        List<KanbanLeadDTO> filteredDtos = dtos.stream()
-                .filter(dto -> {
-                    // FormType filter (optional)
-                    if (filterSet == null) return true;
-                    String stageId = leadToStage.get(dto.getLeadId());
-                    if (stageId == null) return false;
-                    FormType ft = stageToFormType.get(stageId);
-                    return ft != null && filterSet.contains(ft);
-                })
-                .filter(dto -> {
-                    if (!hasDateFilter) return true;
-                    String stageId = leadToStage.get(dto.getLeadId());
-                    if (stageId == null) return false; // cannot evaluate
-                    FormType ft = stageToFormType.get(stageId);
-                    if (ft == null) return false;
-
-                    // Apply date filter only for these three; keep others unfiltered by date
-                    if (ft == FormType.CONVERTED) {
-                        LocalDate d = parseToLocalDate(dto.getPaymentDate());
-                        return inRange(d, startDate, endDate);
-                    } else if (ft == FormType.LOST) {
-                        LocalDate d = parseToLocalDate(dto.getDateOfLost());
-                        return inRange(d, startDate, endDate);
-                    } else if (ft == FormType.JUNK) {
-                        LocalDate d = parseToLocalDate(dto.getDateOfJunk());
-                        return inRange(d, startDate, endDate);
-                    } else {
-                        return true; // unchanged for other form types
-                    }
-                })
-                .toList();
-
-        // 8) Group by stageId
-        Map<String, List<KanbanLeadDTO>> grouped = new LinkedHashMap<>();
-        for (KanbanLeadDTO dto : filteredDtos) {
-            String stageId = leadToStage.get(dto.getLeadId());
-            if (stageId == null) stageId = "UNKNOWN_STAGE";
-            grouped.computeIfAbsent(stageId, k -> new ArrayList<>()).add(dto);
-        }
-
-        // 9) Build response
-        return grouped.entrySet().stream()
-                .map(e -> new KanbanStageGroupDTO(
-                        e.getKey(),
-                        stageToFormType.getOrDefault(e.getKey(), FormType.CUSTOM),
-                        stageToOrderIndex.getOrDefault(e.getKey(), -1),
-                        e.getValue()
-                ))
-                .sorted(Comparator.comparingInt(KanbanStageGroupDTO::getOrderIndex))
-                .toList();
-    }
-
-    private boolean inRange(LocalDate date, LocalDate start, LocalDate end) {
-        if (date == null) return false;
-        if (start != null && date.isBefore(start)) return false;
-        if (end != null && date.isAfter(end)) return false;
-        return true; // inclusive
-    }
-
-    // Tries multiple formats since your DTO stores dates as String
-    private LocalDate parseToLocalDate(String s) {
-        if (s == null || s.isBlank()) return null;
-        try {
-            return LocalDate.parse(s); // e.g., 2024-07-05
-        } catch (DateTimeParseException e1) {
-            try {
-                return OffsetDateTime.parse(s).toLocalDate(); // e.g., 2024-07-05T00:00:00Z
-            } catch (DateTimeParseException e2) {
-                try {
-                    return LocalDateTime.parse(s).toLocalDate(); // e.g., 2024-07-05T10:12:33
-                } catch (DateTimeParseException e3) {
-                    return null;
-                }
-            }
-        }
-    }
-    public List<LeadProjectCustomerResponseDTO> getAllProjectCustomerInfo(String companyId) {
-        List<LeadModel> leads = leadRepository.findAllByCompanyId(companyId);
+    public List<LeadProjectCustomerResponseDTO> getAllProjectCustomerInfo() {
+        List<LeadModel> leads = leadRepository.findAll();
 
         return leads.stream()
                 .filter(lead -> lead.getCustomerId() != null) // skip bad data
@@ -1551,10 +1433,6 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
                 ))
                 .collect(Collectors.toList());
     }
-
-
-
-
 
 
 }

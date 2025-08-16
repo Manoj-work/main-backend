@@ -264,8 +264,9 @@ public class CustomFormController {
             @PathVariable String formId,
             @RequestBody Map<String, String> request) {
         try {
+            String companyId = extractCompanyIdFromJWT();
             String subCategoryId = request.get("subCategoryId");
-            CustomForm assignedForm = customFormService.assignFormToSubCategory(formId, subCategoryId);
+            CustomForm assignedForm = customFormService.assignFormToSubCategory(formId, subCategoryId, companyId);
             return ResponseEntity.ok(Map.of(
                 "message", "Form assigned to sub-category successfully",
                 "formId", assignedForm.getId(),

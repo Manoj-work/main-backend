@@ -285,8 +285,8 @@ public class CustomFormService {
         return customFormRepository.save(form);
     }
 
-    public CustomForm assignFormToSubCategory(String formId, String subCategoryId) {
-        CustomForm form = getCustomFormById(formId);
+    public CustomForm assignFormToSubCategory(String formId, String subCategoryId, String companyId) {
+        CustomForm form = getCustomFormByIdForCompany(companyId, formId);
         form.setAssignedSubCategoryId(subCategoryId);
         return customFormRepository.save(form);
     }

@@ -45,7 +45,7 @@ RUN useradd -m -u 1000 $APPLICATION_USER
 RUN mkdir /app && chown -R $APPLICATION_USER /app
 
 COPY --from=jre-builder /optimized-jdk-21 /opt/jdk/jdk-21
-COPY --chown=$APPLICATION_USER:$APPLICATION_USER build/libs/minioService-0.0.1.jar /app/eureka-server.jar
+COPY --chown=$APPLICATION_USER:$APPLICATION_USER build/libs/eureka-server-0.0.1.jar /app/eureka-server.jar
 
 WORKDIR /app
 USER $APPLICATION_USER

@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @Data
-@Document(collection = "Leaves") // Store both Leaves and CompOff in the same collection
+@Document(collection = "leaves") // Store both Leaves and CompOff in the same collection
 public class LeaveModel {
     @Id
     @JsonIgnore

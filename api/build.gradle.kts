@@ -19,6 +19,7 @@ java {
 }
 
 repositories {
+    mavenCentral()
     maven {
         name = "reposiliteRepositoryReleases"
         url = uri("https://repo.home.medhir.in/releases")
@@ -28,7 +29,7 @@ repositories {
         url = uri("http://10.0.3.90:9021/releases")
         isAllowInsecureProtocol = true
     }
-    mavenCentral()
+
 }
 
 dependencies {

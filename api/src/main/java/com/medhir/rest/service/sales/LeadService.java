@@ -121,6 +121,7 @@ public class LeadService {
         if (dto.getAssignedSalesRep() != null) lead.setAssignedSalesRep(dto.getAssignedSalesRep());
         if (dto.getAssignedDesigner() != null) lead.setAssignedDesigner(dto.getAssignedDesigner());
         if (dto.getDateOfCreation() != null) lead.setDateOfCreation(dto.getDateOfCreation());
+        if (dto.getDateOfLost() != null) lead.setDateOfLost(dto.getDateOfLost());
         if (dto.getReferralName() != null) lead.setReferralName(dto.getReferralName());
         if (dto.getAlternateContactNumber() != null) lead.setAlternateContactNumber(dto.getAlternateContactNumber());
         if (dto.getFirstMeetingDate() != null) lead.setFirstMeetingDate(dto.getFirstMeetingDate());
@@ -136,7 +137,6 @@ public class LeadService {
         if (dto.getCompanyId() != null) lead.setCompanyId(dto.getCompanyId());
         if (dto.getRequirements() != null) lead.setRequirements(dto.getRequirements());
         if (dto.getGst() != null) lead.setGst(dto.getGst());
-
 
 
 
@@ -212,6 +212,7 @@ public class LeadService {
             
             Customer newCustomer = Customer.builder()
                     .customerId(newCustomerId)
+                    .companyId(lead.getCompanyId())
                     .customerName(lead.getName())
                     .email(lead.getEmail())
                     .contactNumber(lead.getContactNumber())
@@ -328,7 +329,7 @@ public class LeadService {
         
         return leadRepository.save(lead);
     }
-    public LeadModel updateLeadStageByFormType(String leadId, FormType formType,String reasonForLost, String reasonForJunk) {
+    public LeadModel updateLeadStageByFormType(String leadId, FormType formType,String reasonForLost,String dateOfLost, String reasonForJunk) {
         LeadModel lead = getLeadByLeadId(leadId);
 
         // Find the stage that matches the given formType and is active
@@ -340,6 +341,9 @@ public class LeadService {
         //  Set reasons if provided
         if (reasonForLost != null && !reasonForLost.trim().isEmpty()) {
             lead.setReasonForLost(reasonForLost.trim());
+        }
+        if (dateOfLost != null && !dateOfLost.trim().isEmpty()) {
+            lead.setDateOfLost (dateOfLost.trim());
         }
         if (reasonForJunk != null && !reasonForJunk.trim().isEmpty()) {
             lead.setReasonForJunk(reasonForJunk.trim());
@@ -1189,6 +1193,8 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         private Float budget;
         private Boolean isFreeze;
         private String address;
+        private String contactNumber;
+        private String email;
         // getters and setters
         public String getLeadId() { return leadId; }
         public void setLeadId(String leadId) { this.leadId = leadId; }
@@ -1196,6 +1202,10 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         public void setCompanyId(String companyId) { this.companyId = companyId; }
         public String getName() { return name; }
         public void setName(String name) { this.name = name; }
+        public String getEmail() { return email; }
+        public void setEmail(String email) { this.email = email; }
+        public String getContactNumber() { return contactNumber; }
+        public void setContactNumber(String contactNumber) { this.contactNumber = contactNumber; }
         public String getSalesRep() { return salesRep; }
         public void setSalesRep(String salesRep) { this.salesRep = salesRep; }
         public String getDesigner() { return designer; }
@@ -1322,6 +1332,8 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
         dto.setLeadId(p.getLeadId());
         dto.setCompanyId(p.getCompanyId());
         dto.setName(p.getName());
+        dto.setEmail(p.getEmail());
+        dto.setContactNumber(p.getContactNumber());
         dto.setSalesRep(p.getSalesRep());
         dto.setDesigner(p.getDesigner());
         dto.setPriority(p.getPriority());
@@ -1397,17 +1409,14 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
 }
 
 
-
-
-
-    public List<LeadProjectCustomerResponseDTO> getAllProjectCustomerInfo() {
-        List<LeadModel> leads = leadRepository.findAll();
+    public List<LeadProjectCustomerResponseDTO> getAllProjectCustomerInfo(String companyId) {
+        List<LeadModel> leads = leadRepository.findAllByCompanyId(companyId);
 
         return leads.stream()
-                .filter(lead -> lead.getCustomerId() != null) // skip bad data
+                .filter(lead -> lead.getCustomerId() != null)
                 .map(lead -> new LeadProjectCustomerResponseDTO(
                         lead.getLeadId(),
-                        lead.getProjectName(),
+                        lead.getProjectId(),
                         lead.getCustomerId(),
                         lead.getName(),
                         lead.getAddress(),

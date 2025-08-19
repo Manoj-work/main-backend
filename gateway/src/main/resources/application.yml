@@ -31,11 +31,12 @@ spring:
           filters:
             - StripPrefix=1
 
-      globalcors:
+      global cors:
         corsConfigurations:
           '[/**]':
             allowedOrigins:
-              - "http://192.168.0.97:3100"
+              - "http://192.168.0.200:3000"
+              - "http://localhost:3000"
             allowedMethods:
               - GET
               - POST
@@ -48,12 +49,12 @@ spring:
 eureka:
   client:
     service-url:
-      defaultZone: http://localhost:8480/eureka/
+      defaultZone: http://192.168.0.200:8480/eureka/
     register-with-eureka: true
     fetch-registry: true
   instance:
-    hostname: localhost
-    prefer-ip-address: false
+    prefer-ip-address: true
+    ip-address: 192.168.0.200
 logging:
   level:
     org.springframework.cloud.gateway: INFO

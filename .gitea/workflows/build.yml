@@ -33,7 +33,7 @@ jobs:
         run: |
           BRANCH_NAME="${GITHUB_REF##*/}"
           curl -X POST "${GITEA_URL}/api/v1/repos/${OWNER}/${REPO}/pulls" \
-            -H "Authorization: token ${TOKEN_GITEA}" \
+            -H "Authorization: token ${GITEA_TOKEN}" \
             -H "Content-Type: application/json" \
             -d '{
               "head": "'$BRANCH_NAME'",

@@ -31,8 +31,8 @@ public class ArrearsRequestDTO {
     private Integer year;
 
     @Min(value = 0, message = "Arrears paid cannot be negative")
-    private Float arrearsPaid = 0.0f;
+    private Float arrearsPaid ;
 
     @Min(value = 0, message = "Arrears deducted cannot be negative")
-    private Float arrearsDeducted = 0.0f;
+    private Float arrearsDeducted ;
 }

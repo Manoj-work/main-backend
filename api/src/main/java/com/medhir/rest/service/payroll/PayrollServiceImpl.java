@@ -1076,8 +1076,6 @@ public class PayrollServiceImpl implements PayrollService {
         // Get pre-calculated salary components from employee model
         float basicPerMonth = 0.0f;
         float hraPerMonth = 0.0f;
-        float employeePFPerMonth = 0.0f;
-        float employerPFPerMonth = 0.0f;
         float otherAllowancesPerMonth = 0.0f;
         
         if (employee.getSalaryDetails() != null) {
@@ -1088,28 +1086,6 @@ public class PayrollServiceImpl implements PayrollService {
             
             log.info("Employee: {} - Using pre-calculated values - Basic: {}, HRA: {}, PF Enrolled: {}", 
                     employeeId, basicPerMonth, hraPerMonth, employee.isPfEnrolled());
-            
-            // Only calculate PF if employee is enrolled
-            if (employee.isPfEnrolled()) {
-                employeePFPerMonth = employee.getSalaryDetails().getEmployeePfContribution() != null ? 
-                    employee.getSalaryDetails().getEmployeePfContribution().floatValue() : 0.0f;
-                employerPFPerMonth = employee.getSalaryDetails().getEmployerPfContribution() != null ? 
-                    employee.getSalaryDetails().getEmployerPfContribution().floatValue() : 0.0f;
-                
-                // Apply PF capping from company settings
-                float pfCap = companySettings.getPfCap() != null ? companySettings.getPfCap().floatValue() : 1800.0f;
-                if (employeePFPerMonth > pfCap) {
-                    employeePFPerMonth = pfCap;
-                }
-                if (employerPFPerMonth > pfCap) {
-                    employerPFPerMonth = pfCap;
-                }
-                
-                log.info("Employee: {} - PF calculations applied - Employee PF: {}, Employer PF: {}, PF Cap: {}", 
-                        employeeId, employeePFPerMonth, employerPFPerMonth, pfCap);
-            } else {
-                log.info("Employee: {} is not PF enrolled, skipping PF calculations", employeeId);
-            }
             
             // Calculate other allowances from employee model
             otherAllowancesPerMonth = employee.getSalaryDetails().getAllowances() != null ? 
@@ -1123,9 +1099,52 @@ public class PayrollServiceImpl implements PayrollService {
         // Calculate this month's components based on paid days
         float basicThisMonth = (basicPerMonth / daysInMonth) * paidDays;
         float hraThisMonth = (hraPerMonth / daysInMonth) * paidDays;
-        float employeePFThisMonth = (employeePFPerMonth / daysInMonth) * paidDays;
-        float employerPFThisMonth = (employerPFPerMonth / daysInMonth) * paidDays;
         float otherAllowancesThisMonth = (otherAllowancesPerMonth / daysInMonth) * paidDays;
+        
+        // Calculate PF from basic this month (pro-rated) and apply cap
+        float employeePFPerMonth = 0.0f;
+        float employerPFPerMonth = 0.0f;
+        float employeePFThisMonth = 0.0f;
+        float employerPFThisMonth = 0.0f;
+        
+        if (employee.isPfEnrolled()) {
+            // Get PF percentages from company settings
+            float employeePfPercentage = companySettings.getEmployeePfPercentage() != null ? 
+                companySettings.getEmployeePfPercentage().floatValue() : 12.0f;
+            float employerPfPercentage = companySettings.getEmployerPfPercentage() != null ? 
+                companySettings.getEmployerPfPercentage().floatValue() : 12.0f;
+            float pfCap = companySettings.getPfCap() != null ? 
+                companySettings.getPfCap().floatValue() : 1800.0f;
+            
+            // Calculate PF from basic this month (pro-rated)
+            employeePFThisMonth = (basicThisMonth * employeePfPercentage) / 100.0f;
+            employerPFThisMonth = (basicThisMonth * employerPfPercentage) / 100.0f;
+            
+            // Apply PF capping
+            if (employeePFThisMonth > pfCap) {
+                employeePFThisMonth = pfCap;
+            }
+            if (employerPFThisMonth > pfCap) {
+                employerPFThisMonth = pfCap;
+            }
+            
+            // Calculate monthly PF values (for display purposes)
+            employeePFPerMonth = (basicPerMonth * employeePfPercentage) / 100.0f;
+            employerPFPerMonth = (basicPerMonth * employerPfPercentage) / 100.0f;
+            
+            // Apply PF capping to monthly values as well
+            if (employeePFPerMonth > pfCap) {
+                employeePFPerMonth = pfCap;
+            }
+            if (employerPFPerMonth > pfCap) {
+                employerPFPerMonth = pfCap;
+            }
+            
+            log.info("Employee: {} - PF calculations from basic this month - Employee PF: {} ({}), Employer PF: {} ({}), PF Cap: {}, PF Percentage: {}%", 
+                    employeeId, employeePFPerMonth, employeePFThisMonth, employerPFPerMonth, employerPFThisMonth, pfCap, employeePfPercentage);
+        } else {
+            log.info("Employee: {} is not PF enrolled, skipping PF calculations", employeeId);
+        }
         
         // Calculate professional tax using company settings
         float professionalTax = (float) calculateProfessionalTaxFromCompanySettings(monthlyCTC, companySettings);

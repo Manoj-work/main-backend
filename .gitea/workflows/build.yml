@@ -1,0 +1,48 @@
+name: Build, Test and Auto PR
+
+on:
+  push:
+    branches:
+      - 'fix'   # Runs on push to any branch
+
+jobs:
+  build-test-create-pr:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up Java
+        uses: actions/setup-java@v3
+        with:
+          distribution: 'temurin'
+          java-version: '21'  # Change this to match your JDK version
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Clean and Build
+        run: ./gradlew clean build
+
+      - name: Run Tests
+        run: ./gradlew test
+
+      - name: Create Pull Request (if not main branch)
+        if: success() && github.ref != 'refs/heads/main'
+        run: |
+          BRANCH_NAME="${GITHUB_REF##*/}"
+          curl -X POST "${GITEA_URL}/api/v1/repos/${OWNER}/${REPO}/pulls" \
+            -H "Authorization: token ${TOKEN_GITEA}" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "head": "'$BRANCH_NAME'",
+              "base": "main",
+              "title": "Auto PR from '$BRANCH_NAME'",
+              "body": " Auto-created after successful build and tests."
+            }'
+        env:
+          GITEA_URL: https://git.home.medhir.in      # ✅ your Gitea instance URL
+          OWNER: jadhav.manoj                              # ✅ your Gitea username
+          REPO: nayati-main-backend                     # ✅ your repo name
+          GITEA_TOKEN: ${{ secrets.TOKEN_GITEA }}    # ✅ stored in repo secrets

@@ -51,11 +51,14 @@ public class DocumentNumberingSettingsService {
         if (settings.getReceiptCurrentNumber() == null) {
             settings.setReceiptCurrentNumber(settings.getReceiptStartingNumber());
         }
+        // Initialize vendors list if not set
+        if (settings.getVendorTag() == null) {
+            settings.setVendorTag(new ArrayList<>());
+        }
 
         // Set timestamps
         settings.setCreatedAt(LocalDateTime.now().toString());
         settings.setUpdatedAt(LocalDateTime.now().toString());
-
         return repository.save(settings);
     }
 
@@ -110,7 +113,8 @@ public class DocumentNumberingSettingsService {
         } else {
             existingSettings.setReceiptCurrentNumber(settings.getReceiptCurrentNumber());
         }
-        
+
+        existingSettings.setVendorTag(settings.getVendorTag());
         existingSettings.setUpdatedAt(LocalDateTime.now().toString());
 
         return repository.save(existingSettings);
@@ -321,5 +325,12 @@ public class DocumentNumberingSettingsService {
             throw new IllegalArgumentException("Current number must be at least 1");
         }
     }
+
+    public List<String> getVendorTagsByCompanyId(String companyId) {
+        return repository.findFirstByCompanyIdOrderByCreatedAtDesc(companyId)
+                .map(DocumentNumberingSettingsModel::getVendorTag)
+                .orElse(new ArrayList<>()); // return empty list if not found
+    }
+
 
 } 

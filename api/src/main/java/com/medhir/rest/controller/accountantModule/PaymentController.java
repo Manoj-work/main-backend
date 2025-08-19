@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.medhir.rest.dto.accountantModule.PaymentDTO;
 import com.medhir.rest.model.accountantModule.PaymentModel;
+import com.medhir.rest.model.accountantModule.VendorModel;
 import com.medhir.rest.service.accountantModule.PaymentService;
 import com.medhir.rest.service.accountantModule.VendorService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -72,6 +73,10 @@ public class PaymentController {
     public ResponseEntity<List<PaymentDTO>> getAllPayments(){
         List<PaymentDTO> paymentList =  paymentService.getAllPaymentDTOs();
         return ResponseEntity.ok(paymentList);
+    }
+    @GetMapping("/company/{companyId}")
+    public ResponseEntity<List<PaymentModel>> getVendorsByCompanyId(@PathVariable String companyId) {
+        return ResponseEntity.ok(paymentService.getPaymentByCompanyId(companyId));
     }
 
 } 

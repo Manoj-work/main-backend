@@ -54,50 +54,30 @@ public class AccountCompanySettingsService {
         }
         return Optional.empty();
     }
-//    public Optional<AccountCompanySettingsModel> updateBankAccount(String companyId, String accountNumber, AccountCompanySettingsModel.BankAccount updatedAccount) {
-//        Optional<AccountCompanySettingsModel> optional = repository.findByCompanyId(companyId);
-//        if (optional.isPresent()) {
-//            AccountCompanySettingsModel model = optional.get();
-//            List<AccountCompanySettingsModel.BankAccount> accounts = model.getBankAccounts();
-//
-//            boolean updated = false;
-//            for (int i = 0; i < accounts.size(); i++) {
-//                AccountCompanySettingsModel.BankAccount acc = accounts.get(i);
-//                if (acc.getAccountNumber().equals(accountNumber)) {
-//                    accounts.set(i, updatedAccount);
-//                    updated = true;
-//                    break;
-//                }
-//            }
-//
-//            if (!updated) {
-//                return Optional.empty(); // account number not found
-//            }
-//
-//            AccountCompanySettingsModel saved = repository.save(model);
-//            return Optional.of(saved);
-//        }
-//        return Optional.empty(); // companyId not found
-//    }
-public Optional<AccountCompanySettingsModel> updateBankAccount(
-        String companyId, String accountNumber, AccountCompanySettingsModel.BankAccount updatedAccount) {
 
-    return repository.findByCompanyId(companyId).map(model -> {
-        List<AccountCompanySettingsModel.BankAccount> accounts = model.getBankAccounts();
+    public Optional<AccountCompanySettingsModel> updateBankAccount(
+            String companyId, String accountNumber, AccountCompanySettingsModel.BankAccount updatedAccount) {
 
-        for (int i = 0; i < accounts.size(); i++) {
-            AccountCompanySettingsModel.BankAccount acc = accounts.get(i);
-            if (acc.getAccountNumber().equals(accountNumber)) {
-                // Replace the bank account object with the updated one (different acc number allowed)
-                accounts.set(i, updatedAccount);
-                repository.save(model);
-                return model;
+        return repository.findByCompanyId(companyId).map(model -> {
+            List<AccountCompanySettingsModel.BankAccount> accounts = model.getBankAccounts();
+
+            if (accounts != null) {
+                for (int i = 0; i < accounts.size(); i++) {
+                    AccountCompanySettingsModel.BankAccount acc = accounts.get(i);
+
+                    if (acc.getAccountNumber().equals(accountNumber)) {
+                        // Replace with new account (including a new accountNumber if provided)
+                        accounts.set(i, updatedAccount);
+
+                        repository.save(model);
+                        return model;
+                    }
+                }
             }
-        }
+            return null;
+        });
+    }
 
-        return null; // old account not found
-    });
-}
 
 }
 

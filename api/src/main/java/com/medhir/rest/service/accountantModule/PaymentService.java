@@ -28,7 +28,12 @@ public class PaymentService {
     private final CompanyService companyService;
 
     public PaymentModel createPayment(PaymentModel payment, MultipartFile paymentProof) {
+
+        companyService.getCompanyById(payment.getCompanyId())
+                .orElseThrow(() -> new ResourceNotFoundException("Company not found with id: " + payment.getCompanyId()));
         payment.setPaymentId("PAY" + snowflakeIdGenerator.nextId());
+
+
 
         // Normalize credit input scale to 4 decimal places
         Float adjustedCredits = payment.getAdjustedAmountFromCredits() != null
@@ -97,6 +102,10 @@ public class PaymentService {
         PaymentModel existing = paymentRepository.findByPaymentId(updatedPayment.getPaymentId())
                 .orElseThrow(() -> new ResourceNotFoundException("Payment not found with id: " + updatedPayment.getPaymentId()));
 
+        if (updatedPayment.getCompanyId() != null && !updatedPayment.getCompanyId().equals(updatedPayment.getCompanyId())) {
+            companyService.getCompanyById(updatedPayment.getCompanyId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + updatedPayment.getCompanyId()));
+        }
         // Update basic fields
         existing.setPaymentMethod(updatedPayment.getPaymentMethod());
         existing.setBankAccount(updatedPayment.getBankAccount());
@@ -238,5 +247,14 @@ public class PaymentService {
                 .billId(billPayments.getBillId())
                 .paidAmount(billPayments.getPaidAmount())
                 .build();
+    }
+
+    public List<PaymentModel> getPaymentByCompanyId(String companyId) {
+        // Check if company exists
+        companyService.getCompanyById(companyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + companyId));
+        return paymentRepository.findAll().stream()
+                .filter(v -> companyId.equals(v.getCompanyId()))
+                .toList();
     }
 }

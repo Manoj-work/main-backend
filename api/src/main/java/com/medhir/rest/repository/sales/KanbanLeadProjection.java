@@ -22,4 +22,5 @@ public interface KanbanLeadProjection {
     String getPaymentDate();
     String getLeadSource();
     String getDateOfLost();
+    String getDateOfJunk();
 }

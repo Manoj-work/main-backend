@@ -28,7 +28,7 @@ import java.util.List;
 public class SecurityConfig {
 
     @Value("${frontend.testUrl:}")
-    private String backendTesUrl;
+    private String backendTestUrl;
 
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
@@ -107,7 +107,7 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOriginPatterns(
-                List.of("http://localhost:3000", "http://192.168.0.200:3000", "*.medhir.in",backendTesUrl));
+                List.of("http://localhost:3000", "http://192.168.0.200:3000", "*.medhir.in",backendTestUrl));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS","PATCH"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true); // Allow cookies

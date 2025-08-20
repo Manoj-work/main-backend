@@ -350,11 +350,11 @@ public class LeadService {
         if (dateOfLost != null && !dateOfLost.trim().isEmpty()) {
             lead.setDateOfLost (dateOfLost.trim());
         }
-        if (reasonForJunk != null && !reasonForJunk.trim().isEmpty()) {
-            lead.setReasonForJunk(reasonForJunk.trim());
-        }
         if (dateOfJunk != null && !dateOfJunk.trim().isEmpty()) {
             lead.setDateOfJunk (dateOfJunk.trim());
+        }
+        if (reasonForJunk != null && !reasonForJunk.trim().isEmpty()) {
+            lead.setReasonForJunk(reasonForJunk.trim());
         }
 
         logStageChange(lead, oldStageId, stage.getStageId(), lead.getSubmittedBy() != null ? lead.getSubmittedBy() : "System");

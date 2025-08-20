@@ -15,6 +15,7 @@ import com.medhir.rest.service.company.CompanyService;
 import com.medhir.rest.service.settings.DepartmentService;
 import com.medhir.rest.service.settings.LeavePolicyService;
 import com.medhir.rest.service.settings.LeaveTypeService;
+import com.medhir.rest.service.settings.CompanyPayrollFreezeStatusService;
 import com.medhir.rest.utils.SnowflakeIdGenerator;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,11 +60,10 @@ public class LeaveApplicationService {
     private LeaveBalanceRepository leaveBalanceRepository;
 
     @Autowired
-    private LeaveApplicationValidationService validationService;
+    private CompanyPayrollFreezeStatusService payrollFreezeService;
 
     @Autowired
     private LeaveApprovalAttendanceService leaveApprovalAttendanceService;
-
 
     public LeaveModel applyLeave(LeaveModel request) {
         // Validate leave dates
@@ -81,8 +81,8 @@ public class LeaveApplicationService {
         companyService.getCompanyById(request.getCompanyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + request.getCompanyId()));
 
-        // Validate leave application against freeze rules
-        validationService.validateLeaveApplication(request.getEmployeeId(), request.getLeaveDates());
+        // Validate leave application against payroll freeze rules
+        validateLeaveApplicationAgainstFreeze(request.getCompanyId(), request.getLeaveDates());
 
         // Create new leave object
         LeaveModel leave = new LeaveModel();
@@ -95,8 +95,6 @@ public class LeaveApplicationService {
 
         return leaveRepository.save(leave);
     }
-
-
 
     public LeaveModel updateLeaveStatus(UpdateLeaveStatusRequest request) {
         Optional<LeaveModel> leaveOpt = leaveRepository.findByLeaveId(request.getLeaveId());
@@ -115,8 +113,8 @@ public class LeaveApplicationService {
             throw new IllegalArgumentException("Status must be either 'Approved' or 'Rejected'");
         }
 
-        // Validate leave status update against freeze rules
-        validationService.validateLeaveStatusUpdate(leave.getEmployeeId(), leave.getLeaveDates());
+        // Validate leave status update against payroll freeze rules
+        validateLeaveStatusUpdateAgainstFreeze(leave.getCompanyId(), leave.getLeaveDates());
 
         leave.setStatus(request.getStatus());
         leave.setRemarks(request.getRemarks());
@@ -135,7 +133,38 @@ public class LeaveApplicationService {
         return leaveRepository.save(leave);
     }
 
-       private void handleRegularLeaveApproval(LeaveModel leave) {
+    /**
+     * Validate leave application against payroll freeze rules
+     */
+    private void validateLeaveApplicationAgainstFreeze(String companyId, List<LocalDate> leaveDates) {
+        for (LocalDate leaveDate : leaveDates) {
+            int year = leaveDate.getYear();
+            int month = leaveDate.getMonthValue();
+            
+            // Check if payroll is frozen for this month/year
+            if (payrollFreezeService.isPayrollFrozen(companyId, year, month)) {
+                throw new BadRequestException("Cannot apply leave for %s %d - payroll is frozen for this period");
+            }
+        }
+    }
+
+    /**
+     * Validate leave status update against payroll freeze rules
+     */
+    private void validateLeaveStatusUpdateAgainstFreeze(String companyId, List<LocalDate> leaveDates) {
+        for (LocalDate leaveDate : leaveDates) {
+            int year = leaveDate.getYear();
+            int month = leaveDate.getMonthValue();
+            
+            // Check if payroll is frozen for this month/year
+            if (payrollFreezeService.isPayrollFrozen(companyId, year, month)) {
+                throw new BadRequestException("Cannot update leave status - payroll is frozen for this period");
+            }
+        }
+    }
+
+
+    private void handleRegularLeaveApproval(LeaveModel leave) {
         // Calculate the number of days for this leave
         float leaveDays = calculateLeaveDays(leave);
 

@@ -11,6 +11,9 @@ import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Data
 @Builder
 @NoArgsConstructor
@@ -24,7 +27,7 @@ public class DocumentNumberingSettingsModel {
 
     @NotBlank(message = "Company ID cannot be empty")
     private String companyId;
-
+    private List<String> vendorTag = new ArrayList<>();
     private String settingsId;
 
     // Invoice Numbering Settings

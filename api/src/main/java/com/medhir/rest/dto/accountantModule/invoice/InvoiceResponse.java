@@ -18,7 +18,6 @@ public class InvoiceResponse {
     private CustomerInfo customer;
 
     private String invoiceNumber;
-
     private String invoiceDate;
     private String dueDate;
 

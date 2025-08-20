@@ -4,7 +4,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.medhir.rest.dto.accountantModule.VendorCreditUpdateRequest;
 import com.medhir.rest.model.accountantModule.VendorModel;
+import com.medhir.rest.model.settings.DocumentNumberingSettingsModel;
 import com.medhir.rest.service.accountantModule.VendorService;
+import com.medhir.rest.service.settings.DocumentNumberingSettingsService;
 import jakarta.validation.Valid;
 import lombok.NonNull;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +25,9 @@ public class VendorController {
 
     @Autowired
     private VendorService vendorService;
+
+    @Autowired
+    private DocumentNumberingSettingsService settingsService;
 
 //
 @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -78,7 +83,6 @@ public ResponseEntity<Map<String, Object>> createVendor(
     }
 
 
-
     @PutMapping("/{vendorId}/credits")
     public ResponseEntity<Map<String, Object>> updateVendorCredits(@PathVariable String vendorId,
                                                                    @Valid @RequestBody VendorCreditUpdateRequest request) {
@@ -88,5 +92,11 @@ public ResponseEntity<Map<String, Object>> createVendor(
                 "vendorId", vendorId,
                 "totalCredit", updated.getTotalCredit()
         ));
+    }
+
+    @GetMapping("/{companyId}/vendor-tag")
+    public ResponseEntity<List<String>> getVendorTags(@PathVariable String companyId) {
+        List<String> vendorTags = settingsService.getVendorTagsByCompanyId(companyId);
+        return ResponseEntity.ok(vendorTags);
     }
 }

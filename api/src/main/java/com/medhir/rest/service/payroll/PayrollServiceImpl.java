@@ -23,6 +23,7 @@ import com.medhir.rest.service.settings.DepartmentService;
 import com.medhir.rest.service.employee.EmployeeAdvanceService;
 import com.medhir.rest.service.ArrearsService;
 import com.medhir.rest.model.Arrears;
+import com.medhir.rest.service.settings.CompanyPayrollFreezeStatusService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -54,14 +55,15 @@ public class PayrollServiceImpl implements PayrollService {
     private final DepartmentService departmentService;
     private final EmployeeAdvanceService employeeAdvanceService;
     private final ArrearsService arrearsService;
+    private final CompanyPayrollFreezeStatusService payrollFreezeService;
 
     @Override
     public PayrollGenerationResponseDTO generatePayroll(PayrollRequestDTO requestDTO) {
         log.info("Starting payroll generation for company: {}, year: {}, month: {}", 
                 requestDTO.getCompanyId(), requestDTO.getYear(), requestDTO.getMonth());
 
-        // Validate payroll generation dates
-        validatePayrollGenerationDates(requestDTO.getCompanyId(), requestDTO.getYear(), requestDTO.getMonth());
+        // Validate payroll generation against freeze rules
+        validatePayrollGenerationAgainstFreeze(requestDTO.getCompanyId(), requestDTO.getYear(), requestDTO.getMonth());
 
         // Check if payroll generation is already in progress
         String statusId = PayrollGenerationStatusModel.generateId(
@@ -289,40 +291,17 @@ public class PayrollServiceImpl implements PayrollService {
     }
 
     /**
-     * Validate if payroll generation is allowed based on company settings
+     * Validate if payroll generation is allowed based on freeze rules
      */
-    private void validatePayrollGenerationDates(String companyId, int year, int month) {
-        CompanyPayrollSettingsModel settings = companyPayrollSettingsRepository.findByCompanyId(companyId)
-                .orElseGet(() -> {
-                    log.warn("No payroll settings found for company: {}. Using default settings for validation.", companyId);
-                    return getDefaultPayrollSettings(companyId);
-                });
-
-        // Check if payroll generation is enabled for this month
-        if (!settings.isPayrollGenerationAllowed(year, month)) {
-            LocalDate currentDate = LocalDate.now();
-            LocalDate enablementDate = LocalDate.of(currentDate.getYear(), currentDate.getMonth(), settings.getPayrollEnablementDate());
-            LocalDate previousMonth = currentDate.minusMonths(1);
-            
-            throw new PayrollGenerationException(
-                String.format("Payroll generation is not allowed. Enablement date: %d of current month, Current date: %s, Target month: %d-%d, Previous month: %d-%d", 
-                    settings.getPayrollEnablementDate(), currentDate, year, month, 
-                    previousMonth.getYear(), previousMonth.getMonthValue())
-            );
+    private void validatePayrollGenerationAgainstFreeze(String companyId, int year, int month) {
+        log.info("Validating payroll generation against freeze rules for company: {}, year: {}, month: {}", 
+                companyId, year, month);
+        
+        // Check if payroll is frozen for this month/year
+        if (payrollFreezeService.isPayrollFrozen(companyId, year, month)) {
+            throw new PayrollGenerationException("Cannot generate payroll - payroll is frozen for this period");
         }
-
-        // Check if payroll generation is frozen
-        if (settings.isPayrollGenerationFrozen(year, month)) {
-            LocalDate currentDate = LocalDate.now();
-            LocalDate enablementDate = LocalDate.of(currentDate.getYear(), currentDate.getMonth(), settings.getPayrollEnablementDate());
-            LocalDate freezeDate = enablementDate.plusDays(settings.getFreezeAfterDays());
-            
-            throw new PayrollGenerationException(
-                String.format("Payroll generation is frozen. Enablement date: %s, Freeze date: %s, Current date: %s", 
-                    enablementDate, freezeDate, currentDate)
-            );
-        }
-
+        
         log.info("Payroll generation validation passed for company: {}, year: {}, month: {}", companyId, year, month);
     }
 

@@ -96,7 +96,7 @@ public ResponseEntity<Map<String, Object>> createVendor(
 
     @GetMapping("/{companyId}/vendor-tag")
     public ResponseEntity<List<String>> getVendorTags(@PathVariable String companyId) {
-        List<String> vendorTags = settingsService.getVendorTagsByCompanyId(companyId);
+        List<String> vendorTags = ettingsService.getVendorTagsByCompanyId(companyId);
         return ResponseEntity.ok(vendorTags);
     }
 }

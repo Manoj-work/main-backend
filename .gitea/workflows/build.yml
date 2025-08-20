@@ -28,8 +28,6 @@ jobs:
       - name: Run Tests
         run: ./gradlew test
           -
-      - name: Force Fail (for testing)
-        run: exit 1   # this will always fail
 
       - name: Create Pull Request (if not main branch)   #checking the pr functionality
         if: success() && github.ref != 'refs/heads/main'

@@ -13,7 +13,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/arrears")
-@CrossOrigin(origins = "*")
 public class ArrearsController {
 
     @Autowired

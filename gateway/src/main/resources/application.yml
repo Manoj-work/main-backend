@@ -6,30 +6,37 @@ spring:
     name: gateway-service
   cloud:
     gateway:
-      default-filters:
-        - StripPrefix=1
       routes:
         - id: attendance-service
-          uri: http://localhost:8082
+          uri: lb://attendance
           predicates:
             - Path=/attendance/**
+          # no StripPrefix here, since backend expects /attendance
         - id: minio-service
-          uri: http://192.168.0.200:8085
+          uri: lb://minio-service
           predicates:
             - Path=/minio/**
+          filters:
+            - StripPrefix=1
         - id: face-recognition-service
-          uri: http://192.168.0.200:8090
+          uri: lb://FACE-RECOGNITION
           predicates:
             - Path=/face-recognition/**
+          filters:
+            - StripPrefix=1
         - id: backend-main
-          uri: https://api-dev.medhir.in
+          uri: lb://api
           predicates:
-            - Path=/backend/**
-      globalcors:
+            - Path=/api/**
+          filters:
+            - StripPrefix=1
+
+      global cors:
         corsConfigurations:
           '[/**]':
             allowedOrigins:
-              - "http://192.168.0.97:3100"
+              - "http://192.168.0.200:3000"
+              - "http://localhost:3000"
             allowedMethods:
               - GET
               - POST
@@ -39,7 +46,15 @@ spring:
             allowedHeaders:
               - "*"
             allowCredentials: true
-
+eureka:
+  client:
+    service-url:
+      defaultZone: http://192.168.0.200:8480/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: true
+    ip-address: 192.168.0.200
 logging:
   level:
     org.springframework.cloud.gateway: INFO

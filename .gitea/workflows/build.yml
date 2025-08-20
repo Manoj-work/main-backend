@@ -7,7 +7,7 @@ on:
 
 jobs:
   build-test-create-pr:
-    runs-on: ubuntu-latest
+    runs-on: gitea_runner_01
 
     steps:
       - name: Checkout code
@@ -29,7 +29,7 @@ jobs:
         run: ./gradlew test
           -
 
-      - name: Create Pull Request (if not main branch)   #checking the pr functionality
+      - name: Create Pull Request (if not main branch)
         if: success() && github.ref != 'refs/heads/main'
         run: |
           BRANCH_NAME="${GITHUB_REF##*/}"
@@ -43,7 +43,7 @@ jobs:
               "body": " Auto-created after successful build and tests."
             }'
         env:
-          GITEA_URL: https://git.home.medhir.in      #  your Gitea instance URL
-          OWNER: jadhav.manoj                              #  your Gitea username
-          REPO: nayati-main-backend                     #  your repo name
-          GITEA_TOKEN: ${{ secrets.TOKEN_GITEA }}    # stored in repo secrets
+          GITEA_URL: https://git.home.medhir.in
+          OWNER: jadhav.manoj
+          REPO: nayati-main-backend
+          GITEA_TOKEN: ${{ secrets.TOKEN_GITEA }}

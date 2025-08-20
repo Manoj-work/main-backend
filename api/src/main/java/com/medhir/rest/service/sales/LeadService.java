@@ -11,6 +11,7 @@ import com.medhir.rest.dto.sales.activity.NoteDTO;
 import com.medhir.rest.repository.sales.KanbanLeadProjection;
 import com.medhir.rest.repository.sales.LeadRepository;
 import com.medhir.rest.repository.sales.PipelineStageRepository;
+import com.medhir.rest.service.accountantModule.CustomerService;
 import com.medhir.rest.service.employee.EmployeeService;
 import com.medhir.rest.utils.GeneratedId;
 import com.medhir.rest.utils.MinioService;
@@ -59,6 +60,8 @@ public class LeadService {
     @Autowired
     private  PipelineStageRepository pipelineStageRepository;
 
+    @Autowired
+    private CustomerService customerService;
 
     public List<LeadModel> getAllLeads() {
         return leadRepository.findAll();
@@ -1540,6 +1543,7 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
                         lead.getLeadId(),
                         lead.getProjectName(),
                         lead.getProjectId(),
+                        null,
                         lead.getCustomerId(),
                         lead.getName(),
                         lead.getAddress(),
@@ -1548,6 +1552,10 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
                 ))
                 .collect(Collectors.toList());
     }
+
+
+
+
 
 
 }

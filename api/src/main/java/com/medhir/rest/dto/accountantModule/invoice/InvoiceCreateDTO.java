@@ -22,7 +22,9 @@ public class InvoiceCreateDTO {
 
     @NotBlank(message = "Company ID is required")
     private String companyId;
-
+    private Float cgst;
+    private Float sgst;
+    private Float igst;
 
     private String invoiceNumber;
 
@@ -45,9 +47,7 @@ public class InvoiceCreateDTO {
     private Float totalAmount;
 
 
-    private Float cgst;
-    private Float sgst;
-    private Float igst;
+
 
     @Data
     @Builder

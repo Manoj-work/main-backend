@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class LeadProjectCustomerResponseDTO {
 
-    private String LeadId;
+    private String leadId;
     private String projectId;
     private String projectName;
     private String customerId;

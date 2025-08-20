@@ -199,15 +199,15 @@ public LeadResponseDTO updateActivityWithFile(
             @RequestParam FormType formType ,
             @RequestParam(required = false) String reasonForLost,
             @RequestParam(required = false) String dateOfLost,
-            @RequestParam(required = false) String dateOfJunk,
-            @RequestParam(required = false) String reasonForJunk) {
+            @RequestParam(required = false) String reasonForJunk,
+            @RequestParam(required = false) String dateOfJunk) {
 
         if (formType == null) {
             throw new RuntimeException("Form Type is required");
         }
 
         return LeadMapper.mapToResponseDTO(
-                leadService.updateLeadStageByFormType(leadId, formType, reasonForLost,dateOfLost,dateOfJunk, reasonForJunk),
+                leadService.updateLeadStageByFormType(leadId, formType, reasonForLost,dateOfLost,reasonForJunk,dateOfJunk),
                 pipelineStageService,
                 employeeService);
     }

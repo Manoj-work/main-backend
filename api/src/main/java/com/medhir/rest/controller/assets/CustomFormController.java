@@ -5,6 +5,7 @@ import com.medhir.rest.model.assets.CustomForm.CustomFormData;
 import com.medhir.rest.dto.assets.CustomFormDTO;
 import com.medhir.rest.dto.assets.CustomFormFieldDTO;
 import com.medhir.rest.dto.assets.CustomFormCreateRequest;
+import com.medhir.rest.dto.assets.CustomFormResponseDTO;
 import com.medhir.rest.service.assets.CustomFormService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -105,10 +106,14 @@ public class CustomFormController {
         try {
             String companyId = extractCompanyIdFromJWT();
             CustomForm updatedForm = customFormService.updateCustomFormForCompany(companyId, formId, request.toCustomFormDTO());
+            
+            // Convert to response DTO to exclude unused fields
+            CustomFormResponseDTO responseForm = customFormService.getCustomFormMapper().toResponseDTO(updatedForm);
+            
             return ResponseEntity.ok(Map.of(
                 "message", "Custom form updated successfully",
                 "formId", updatedForm.getId(),
-                "form", updatedForm
+                "form", responseForm
             ));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));

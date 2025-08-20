@@ -161,10 +161,6 @@ public class CustomFormService {
         field.setId(String.valueOf(snowflakeIdGenerator.nextId()));
         field.setActive(true);
         field.setDefaultValue(fieldDTO.getDefaultValue());
-        field.setValidationRules(fieldDTO.getValidationRules());
-        field.setOptions(fieldDTO.getOptions());
-        field.setAllowedFileTypes(fieldDTO.getAllowedFileTypes());
-        field.setMaxFileSize(fieldDTO.getMaxFileSize());
         
         if (form.getFields() == null) {
             form.setFields(new ArrayList<>());
@@ -190,10 +186,6 @@ public class CustomFormService {
         field.setRequired(fieldDTO.isRequired());
         field.setFieldOrder(fieldDTO.getFieldOrder());
         field.setDefaultValue(fieldDTO.getDefaultValue());
-        field.setValidationRules(fieldDTO.getValidationRules());
-        field.setOptions(fieldDTO.getOptions());
-        field.setAllowedFileTypes(fieldDTO.getAllowedFileTypes());
-        field.setMaxFileSize(fieldDTO.getMaxFileSize());
         customFormRepository.save(form);
         return mapFieldToDTO(field);
     }
@@ -238,10 +230,6 @@ public class CustomFormService {
             field.setId(String.valueOf(snowflakeIdGenerator.nextId()));
             field.setActive(true);
             field.setDefaultValue(fieldDTO.getDefaultValue());
-            field.setValidationRules(fieldDTO.getValidationRules());
-            field.setOptions(fieldDTO.getOptions());
-            field.setAllowedFileTypes(fieldDTO.getAllowedFileTypes());
-            field.setMaxFileSize(fieldDTO.getMaxFileSize());
             
             form.getFields().add(field);
             addedFields.add(mapFieldToDTO(field));
@@ -268,10 +256,6 @@ public class CustomFormService {
             field.setRequired(fieldDTO.isRequired());
             field.setFieldOrder(fieldDTO.getFieldOrder());
             field.setDefaultValue(fieldDTO.getDefaultValue());
-            field.setValidationRules(fieldDTO.getValidationRules());
-            field.setOptions(fieldDTO.getOptions());
-            field.setAllowedFileTypes(fieldDTO.getAllowedFileTypes());
-            field.setMaxFileSize(fieldDTO.getMaxFileSize());
         }
         customFormRepository.save(form);
     }
@@ -281,7 +265,6 @@ public class CustomFormService {
     public CustomForm assignFormToCategory(String formId, String categoryId) {
         CustomForm form = getCustomFormById(formId);
         form.setAssignedCategoryId(categoryId);
-        form.setCategoryId(categoryId);
         return customFormRepository.save(form);
     }
 
@@ -295,7 +278,6 @@ public class CustomFormService {
     public void unassignFormFromCategory(String formId) {
         CustomForm form = getCustomFormById(formId);
         form.setAssignedCategoryId(null);
-        form.setCategoryId(null);
         customFormRepository.save(form);
     }
     
@@ -308,7 +290,6 @@ public class CustomFormService {
         CustomForm form = getCustomFormById(formId);
         Map<String, Object> preview = new HashMap<>();
         preview.put("formId", form.getId());
-        preview.put("title", form.getTitle());
         preview.put("name", form.getName());
 
         preview.put("fields", form.getFields());
@@ -323,13 +304,9 @@ public class CustomFormService {
         CustomForm duplicatedForm = new CustomForm();
         duplicatedForm.setId(String.valueOf(snowflakeIdGenerator.nextId()));
         duplicatedForm.setFormId("FORM-" + snowflakeIdGenerator.nextId());
-        duplicatedForm.setTitle(originalForm.getTitle() + " (Copy)");
         duplicatedForm.setName(originalForm.getName() + " (Copy)");
         duplicatedForm.setCompanyId(originalForm.getCompanyId());
-        duplicatedForm.setCategoryType(originalForm.getCategoryType());
-        duplicatedForm.setFormConfig(originalForm.getFormConfig());
         duplicatedForm.setActive(true);
-        duplicatedForm.setCreatedBy(originalForm.getCreatedBy());
         duplicatedForm.setCreatedAt(LocalDateTime.now());
         duplicatedForm.setUpdatedAt(LocalDateTime.now());
         
@@ -470,16 +447,6 @@ public class CustomFormService {
                 
                 if (file != null && !file.isEmpty()) {
                     try {
-                        // Validate file type and size
-                        CustomFormField field = form.getFields().stream()
-                            .filter(f -> f.getId().equals(fieldId))
-                            .findFirst()
-                            .orElse(null);
-                        
-                        if (field != null) {
-                            validateFileUpload(file, field);
-                        }
-                        
                         // Upload to MinIO
                         String filePath = minioService.uploadFile("custom-forms", file, "custom-forms");
                         filePaths.put(fieldId, filePath);
@@ -494,36 +461,25 @@ public class CustomFormService {
         return filePaths;
     }
     
-    private void validateFileUpload(MultipartFile file, CustomFormField field) {
-        // Check file size
-        if (field.getMaxFileSize() != null && file.getSize() > field.getMaxFileSize()) {
-            throw new RuntimeException("File size exceeds maximum allowed size");
-        }
+    private Map<String, String> uploadFiles(Map<String, MultipartFile> files, String formId) {
+        Map<String, String> filePaths = new HashMap<>();
         
-        // Check file type
-        if (field.getAllowedFileTypes() != null && field.getAllowedFileTypes().length > 0) {
-            String fileExtension = getFileExtension(file.getOriginalFilename());
-            boolean isValidType = false;
+        for (Map.Entry<String, MultipartFile> entry : files.entrySet()) {
+            String fieldId = entry.getKey();
+            MultipartFile file = entry.getValue();
             
-            for (String allowedType : field.getAllowedFileTypes()) {
-                if (allowedType.equalsIgnoreCase(fileExtension)) {
-                    isValidType = true;
-                    break;
+            if (file != null && !file.isEmpty()) {
+                try {
+                    // Upload file to MinIO
+                    String filePath = minioService.uploadFile("custom-forms", file, formId);
+                    filePaths.put(fieldId, filePath);
+                } catch (Exception e) {
+                    throw new RuntimeException("Failed to upload file for field " + fieldId + ": " + e.getMessage());
                 }
             }
-            
-            if (!isValidType) {
-                throw new RuntimeException("File type not allowed. Allowed types: " + 
-                    String.join(", ", field.getAllowedFileTypes()));
-            }
         }
-    }
-    
-    private String getFileExtension(String filename) {
-        if (filename == null || filename.lastIndexOf(".") == -1) {
-            return "";
-        }
-        return filename.substring(filename.lastIndexOf(".") + 1).toLowerCase();
+        
+        return filePaths;
     }
     
     // Helper methods
@@ -535,12 +491,8 @@ public class CustomFormService {
         dto.setFieldLabel(field.getFieldLabel());
         dto.setRequired(field.isRequired());
         dto.setDefaultValue(field.getDefaultValue());
-        dto.setValidationRules(field.getValidationRules());
         dto.setFieldOrder(field.getFieldOrder());
         dto.setActive(field.isActive());
-        dto.setOptions(field.getOptions());
-        dto.setAllowedFileTypes(field.getAllowedFileTypes());
-        dto.setMaxFileSize(field.getMaxFileSize());
         return dto;
     }
     
@@ -555,10 +507,6 @@ public class CustomFormService {
         duplicatedField.setId(String.valueOf(snowflakeIdGenerator.nextId()));
         duplicatedField.setActive(true);
         duplicatedField.setDefaultValue(originalField.getDefaultValue());
-        duplicatedField.setValidationRules(originalField.getValidationRules());
-        duplicatedField.setOptions(originalField.getOptions());
-        duplicatedField.setAllowedFileTypes(originalField.getAllowedFileTypes());
-        duplicatedField.setMaxFileSize(originalField.getMaxFileSize());
         return duplicatedField;
     }
 
@@ -589,13 +537,29 @@ public class CustomFormService {
         if (formDTO.getName() != null) {
             existingForm.setName(formDTO.getName());
         }
-        if (formDTO.getDescription() != null) {
-            existingForm.setDescription(formDTO.getDescription());
+        if (formDTO.getAssignedCategoryId() != null) {
+            existingForm.setAssignedCategoryId(formDTO.getAssignedCategoryId());
+        }
+        if (formDTO.getAssignedSubCategoryId() != null) {
+            existingForm.setAssignedSubCategoryId(formDTO.getAssignedSubCategoryId());
         }
         if (formDTO.getFields() != null) {
             List<CustomFormField> entityFields = formDTO.getFields().stream()
                 .map(this::convertFieldDTOToEntity)
                 .collect(Collectors.toList());
+            
+            // Ensure fields have proper IDs and field order
+            for (int i = 0; i < entityFields.size(); i++) {
+                CustomFormField field = entityFields.get(i);
+                if (field.getId() == null || field.getId().isEmpty()) {
+                    field.setId(String.valueOf(snowflakeIdGenerator.nextId()));
+                }
+                field.setActive(true);
+                if (field.getFieldOrder() == 0) {
+                    field.setFieldOrder(i + 1);
+                }
+            }
+            
             existingForm.setFields(entityFields);
         }
         
@@ -634,12 +598,12 @@ public class CustomFormService {
         field.setFieldLabel(fieldDTO.getFieldLabel());
         field.setRequired(fieldDTO.isRequired());
         field.setDefaultValue(fieldDTO.getDefaultValue());
-        field.setValidationRules(fieldDTO.getValidationRules());
         field.setFieldOrder(fieldDTO.getFieldOrder());
         field.setActive(fieldDTO.isActive());
-        field.setOptions(fieldDTO.getOptions());
-        field.setAllowedFileTypes(fieldDTO.getAllowedFileTypes());
-        field.setMaxFileSize(fieldDTO.getMaxFileSize());
         return field;
+    }
+
+    public CustomFormMapper getCustomFormMapper() {
+        return customFormMapper;
     }
 } 

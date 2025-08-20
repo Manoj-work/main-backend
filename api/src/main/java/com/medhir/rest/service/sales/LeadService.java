@@ -1430,49 +1430,7 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
                 .collect(Collectors.toList());
     }
 
-//    public List<LeadProjectCustomerResponseDTO> getAllProjectCustomerInfo(String companyId) {
-//
-//        List<LeadModel> leads = leadRepository.findAllByCompanyId(companyId);
-//
-//
-//        List<LeadProjectCustomerResponseDTO> leadCustomers = leads.stream()
-//                .filter(lead -> lead.getCustomerId() != null)
-//                .map(lead -> new LeadProjectCustomerResponseDTO(
-//                        lead.getLeadId(),
-//                        lead.getProjectId(),
-//                        null,
-//                        lead.getCustomerId(),
-//                        lead.getName(),
-//                        lead.getAddress(),
-//                        lead.getGst(),
-//                        lead.getEmail()
-//                ))
-//                .collect(Collectors.toList());
-//
-//
-//        List<Customer> directCustomers = customerService.getAllCustomers(companyId);
-//
-//
-//        List<LeadProjectCustomerResponseDTO> directCustomerDTOs = directCustomers.stream()
-//                .map(customer -> new LeadProjectCustomerResponseDTO(
-//                        customer.getLeadId(),        // For direct customers leadId might be null or as per data
-//                        customer.getProjectId(),
-//                        null,
-//                        customer.getCustomerId(),
-//                        customer.getCustomerName(),
-//                        customer.getAddress(),
-//                        customer.getGst(),
-//                        customer.getEmail()
-//                ))
-//                .collect(Collectors.toList());
-//
-//
-//        List<LeadProjectCustomerResponseDTO> combinedList = new ArrayList<>();
-//        combinedList.addAll(leadCustomers);
-//        combinedList.addAll(directCustomerDTOs);
-//
-//        return combinedList;
-//    }
+
 
 
 

@@ -27,7 +27,6 @@ jobs:
 
       - name: Run Tests
         run: ./gradlew test
-          -
 
       - name: Create Pull Request (if not main branch)
         if: success() && github.ref != 'refs/heads/main'

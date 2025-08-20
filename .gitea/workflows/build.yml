@@ -42,7 +42,7 @@ jobs:
               "body": " Auto-created after successful build and tests."
             }'
         env:
-          GITEA_URL: https://git.home.medhir.in      # ✅ your Gitea instance URL
-          OWNER: jadhav.manoj                              # ✅ your Gitea username
-          REPO: nayati-main-backend                     # ✅ your repo name
-          GITEA_TOKEN: ${{ secrets.TOKEN_GITEA }}    # ✅ stored in repo secrets
+          GITEA_URL: https://git.home.medhir.in      #  your Gitea instance URL
+          OWNER: jadhav.manoj                              #  your Gitea username
+          REPO: nayati-main-backend                     #  your repo name
+          GITEA_TOKEN: ${{ secrets.TOKEN_GITEA }}    # stored in repo secrets

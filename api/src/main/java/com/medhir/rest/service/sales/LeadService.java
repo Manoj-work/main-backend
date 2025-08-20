@@ -1543,7 +1543,6 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
                         lead.getLeadId(),
                         lead.getProjectName(),
                         lead.getProjectId(),
-                        null,
                         lead.getCustomerId(),
                         lead.getName(),
                         lead.getAddress(),

@@ -30,13 +30,6 @@ public class SecurityConfig {
     @Value("${frontend.testUrl:}")
     private String backendTestUrl;
 
-
-    private final JwtAuthenticationFilter jwtAuthenticationFilter;
-
-    public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) {
-        this.jwtAuthenticationFilter = jwtAuthenticationFilter;
-    }
-
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -44,61 +37,19 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        // Publicly accessible endpoints
-                        .requestMatchers(
-                                "/auth/**",
-                                "/api/auth/**",
-                                "/actuator/**"
-//                                "/leads/**",
-//                                "/pipeline-stages/**"
-                        ).permitAll()
-                        .requestMatchers("/**").hasAnyAuthority("COMPANY_HEAD", "SUPERADMIN","EMPLOYEE","ADMIN","MANAGER")
-
-                        // Only HR Admin can access /hradmin/**
-                        .requestMatchers("/hradmin/**").hasAnyAuthority("HRADMIN", "SUPERADMIN")
-
-                        // Only Super Admin can access /superadmin/**
-                        .requestMatchers("/superadmin/**").hasAuthority("SUPERADMIN")
-
-                        // Manager endpoints can be accessed by MANAGER and HRADMIN
-                        .requestMatchers("/manager/**", "/employees/manager/**").hasAnyAuthority("MANAGER", "HRADMIN")
-
-                        // Attendance endpoints can be accessed by MANAGER, HRADMIN, or SUPERADMIN
-                        .requestMatchers("/api/attendance/**").hasAnyAuthority("EMPLOYEE", "MANAGER", "HRADMIN", "SUPERADMIN")
-
-                        // Leave balance endpoints can be accessed by any authenticated user
-                        .requestMatchers("/api/leave-balance/**").authenticated()
-
-                        // Public holidays endpoints can be accessed by any authenticated user
-                        .requestMatchers("/public-holidays/**").authenticated()
-
-                        // Leave update status can be accessed by MANAGER or HRADMIN
-                        .requestMatchers("/leave/update-status").hasAnyAuthority("MANAGER", "HRADMIN")
-
-                        // Leave apply can be accessed by EMPLOYEE, MANAGER, or HRADMIN
-                        .requestMatchers("/leave/apply").hasAnyAuthority("EMPLOYEE", "MANAGER", "HRADMIN")
-
-                        // Leave endpoints can be accessed by EMPLOYEE, MANAGER, or HRADMIN
-                        .requestMatchers("/leave/employee/**").hasAnyAuthority("EMPLOYEE", "MANAGER", "HRADMIN")
-                        .requestMatchers(("/employee/**")).hasAuthority("EMPLOYEE")
-                        // Expense endpoints can be accessed by EMPLOYEE, MANAGER, or HRADMIN
-                        .requestMatchers("/expenses/employee/**").hasAuthority("EMPLOYEE")
-                        .requestMatchers("/expenses/manager/**").hasAuthority("MANAGER")
-                        .requestMatchers("/expenses/**").hasAuthority("HRADMIN")
-
-                        // Income endpoints can be accessed by EMPLOYEE, MANAGER, or HRADMIN
-                        .requestMatchers("/income/employee/**").hasAuthority("EMPLOYEE")
-                        .requestMatchers("/income/manager/**").hasAuthority("MANAGER")
-                        .requestMatchers("/income/**").hasAuthority("HRADMIN")
-                        .requestMatchers("/expenses/**").hasAuthority("ACCOUNTANT")
-                        // All other routes can be accessed by HR or Super Admin
-                        .anyRequest().hasAnyAuthority("HRADMIN", "SUPERADMIN")
+                        .requestMatchers("/admin/**").hasRole("SUPERADMIN")
+                        .requestMatchers("/manager/**").hasRole("MANAGER")
+                        .anyRequest().authenticated()
+                )
+                .oauth2ResourceServer(oauth2 -> oauth2
+                        .jwt(jwt -> jwt
+                                .jwtAuthenticationConverter(new CustomJwtAuthenticationConverter())
+                        )
                 )
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(authenticationEntryPoint()) // 401 handler
                         .accessDeniedHandler(accessDeniedHandler())           // 403 handler
-                )
-                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                );
 
         return http.build();
     }

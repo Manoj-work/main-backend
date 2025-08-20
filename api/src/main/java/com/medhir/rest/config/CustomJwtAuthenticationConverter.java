@@ -1,0 +1,32 @@
+package com.medhir.rest.config;
+
+import org.springframework.core.convert.converter.Converter;
+import org.springframework.security.authentication.AbstractAuthenticationToken;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+
+import java.util.*;
+
+public class CustomJwtAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken> {
+
+    @Override
+    public AbstractAuthenticationToken convert(Jwt jwt) {
+        Collection<GrantedAuthority> authorities = extractAuthorities(jwt);
+        return new JwtAuthenticationToken(jwt, authorities);
+    }
+
+    private Collection<GrantedAuthority> extractAuthorities(Jwt jwt) {
+        Map<String, Object> rolesClaim = jwt.getClaim("urn:zitadel:iam:org:project:roles");
+        if (rolesClaim == null) return Collections.emptyList();
+
+        List<GrantedAuthority> authorities = new ArrayList<>();
+
+        for (String role : rolesClaim.keySet()) {
+            authorities.add(new SimpleGrantedAuthority("ROLE_" + role));
+        }
+
+        return authorities;
+    }
+}

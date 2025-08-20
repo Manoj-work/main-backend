@@ -18,9 +18,6 @@ public class InvoiceResponse {
     private CustomerInfo customer;
 
     private String invoiceNumber;
-    private Float cgst;
-    private Float sgst;
-    private Float igst;
     private String invoiceDate;
     private String dueDate;
 

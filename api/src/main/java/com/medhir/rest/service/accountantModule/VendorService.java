@@ -2,7 +2,9 @@ package com.medhir.rest.service.accountantModule;
 import com.medhir.rest.dto.accountantModule.VendorCreditUpdateRequest;
 import com.medhir.rest.exception.ResourceNotFoundException;
 import com.medhir.rest.model.accountantModule.VendorModel;
+import com.medhir.rest.model.settings.DocumentNumberingSettingsModel;
 import com.medhir.rest.repository.accountantModule.VendorRepository;
+import com.medhir.rest.repository.settings.DocumentNumberingSettingsRepository;
 import com.medhir.rest.service.company.CompanyService;
 import com.medhir.rest.utils.MinioService;
 import com.medhir.rest.utils.SnowflakeIdGenerator;
@@ -18,6 +20,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 @Service
@@ -31,6 +34,13 @@ public class VendorService {
     private CompanyService companyService;
     @Autowired
     private MinioService minioService;
+
+    @Autowired
+    private DocumentNumberingSettingsRepository repository;
+
+    @Autowired
+    private DocumentNumberingSettingsRepository documentNumberingSettingsRepository;
+
     private static final Pattern GSTIN_PATTERN = Pattern.compile("^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[0-9A-Z]{1}[Z]{1}[0-9A-Z]{1}$");
 
     private void validateGstin(String gstin) {
@@ -96,7 +106,7 @@ public VendorModel createVendor(VendorModel vendor, MultipartFile gstDocument, M
         if (updatedVendor.getMobile() != null) existingVendor.setMobile(updatedVendor.getMobile());
         if (updatedVendor.getEmail() != null) existingVendor.setEmail(updatedVendor.getEmail());
         if (updatedVendor.getBankDetails() != null) existingVendor.setBankDetails(updatedVendor.getBankDetails());
-        if (updatedVendor.getVendorTags() != null) existingVendor.setVendorTags(updatedVendor.getVendorTags());
+        if (updatedVendor.getVendorTag() != null) existingVendor.setVendorTag(updatedVendor.getVendorTag());
         if( updatedVendor.getTdsPercentage()!= null) existingVendor.setTdsPercentage(updatedVendor.getTdsPercentage());
 //         Handle GST document update
         if (gstDocument != null && !gstDocument.isEmpty()) {
@@ -168,6 +178,8 @@ public VendorModel createVendor(VendorModel vendor, MultipartFile gstDocument, M
             existingVendor.setTotalCredit(null);
         }
 
+
+
         return vendorRepository.save(existingVendor);
     }
 
@@ -184,6 +196,8 @@ public VendorModel createVendor(VendorModel vendor, MultipartFile gstDocument, M
                 .availableCredit(vendor.getTotalCredit() != null ? vendor.getTotalCredit() : 0f)
                 .build();
     }
+
+
 
     @Data
     @Builder

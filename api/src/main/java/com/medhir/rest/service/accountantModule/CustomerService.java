@@ -48,6 +48,7 @@ public class CustomerService {
                 .address(customerDTO.getAddress())
                 .gst(customerDTO.getGst())
                 .leadId(customerDTO.getLeadId())
+                .projectId(customerDTO.getProjectId())
                 .addressDetails(customerDTO.getAddressDetails() != null ?
                         Customer.AddressDetails.builder()
                                 .address(customerDTO.getAddressDetails().getAddress())
@@ -89,6 +90,8 @@ public class CustomerService {
         existingCustomer.setAddress(customerUpdateDTO.getAddress());
         existingCustomer.setLeadId(customerUpdateDTO.getLeadId());
         existingCustomer.setGst(customerUpdateDTO.getGst());
+        existingCustomer.setProjectId(customerUpdateDTO.getProjectId());
+
 
         if (customerUpdateDTO.getAddressDetails() != null) {
             Customer.AddressDetails addressDetails = Customer.AddressDetails.builder()
@@ -142,6 +145,7 @@ public class CustomerService {
                 .contactNumber(customer.getContactNumber())
                 .address(customer.getAddress())
                 .leadId(customer.getLeadId())
+                .projectId(customer.getProjectId())
                 .addressDetails(customer.getAddressDetails() != null ?
                         CustomerResponse.AddressDetails.builder()
                                 .address(customer.getAddressDetails().getAddress())

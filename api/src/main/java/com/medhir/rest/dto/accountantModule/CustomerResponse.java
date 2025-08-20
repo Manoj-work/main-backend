@@ -23,6 +23,7 @@ public class CustomerResponse {
     private String address;
     private AddressDetails addressDetails;
     private String leadId; // Reference to the Lead this customer came from
+    private String projectId;
 
     @Data
     @Builder

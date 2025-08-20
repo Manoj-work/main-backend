@@ -2,6 +2,7 @@ package com.medhir.rest.service.accountantModule;
 
 import com.medhir.rest.exception.ResourceNotFoundException;
 import com.medhir.rest.model.accountantModule.PurchaseOrderModel;
+import com.medhir.rest.model.accountantModule.VendorModel;
 import com.medhir.rest.repository.accountantModule.PurchaseOrderRepository;
 import com.medhir.rest.service.company.CompanyService;
 import com.medhir.rest.service.settings.DocumentNumberingSettingsService;
@@ -11,7 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.math.BigDecimal;
+ 
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -24,6 +25,7 @@ public class PurchaseOrderService {
     private final CompanyService companyService;
     private final SnowflakeIdGenerator snowflakeIdGenerator;
     private final DocumentNumberingSettingsService documentNumberingSettingsService;
+
 
     @Autowired
     public PurchaseOrderService(PurchaseOrderRepository purchaseOrderRepository, MinioService minioService, VendorService vendorService, CompanyService companyService, SnowflakeIdGenerator snowflakeIdGenerator, DocumentNumberingSettingsService documentNumberingSettingsService) {
@@ -66,22 +68,22 @@ public class PurchaseOrderService {
         }
 
         // Calculate totals with null safety
-        BigDecimal totalBeforeGST = purchaseOrder.getPurchaseOrderLineItems().stream()
-                .map(item -> item.getTotalAmount() != null ? item.getTotalAmount() : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        Float totalBeforeGST = purchaseOrder.getPurchaseOrderLineItems().stream()
+                .map(item -> item.getTotalAmount() != null ? item.getTotalAmount() : 0f)
+                .reduce(0f, Float::sum);
         purchaseOrder.setTotalBeforeGST(totalBeforeGST);
 
         // Calculate total GST with null safety
-        BigDecimal totalGstPercent = purchaseOrder.getPurchaseOrderLineItems().stream()
-                .map(item -> item.getGstPercent() != null ? item.getGstPercent() : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        Float totalGstPercent = purchaseOrder.getPurchaseOrderLineItems().stream()
+                .map(item -> item.getGstPercent() != null ? item.getGstPercent() : 0f)
+                .reduce(0f, Float::sum);
 
-        BigDecimal averageGstPercent = totalGstPercent.divide(BigDecimal.valueOf(purchaseOrder.getPurchaseOrderLineItems().size()), 2, BigDecimal.ROUND_HALF_UP);
-        BigDecimal totalGST = totalBeforeGST.multiply(averageGstPercent).divide(BigDecimal.valueOf(100), 2, BigDecimal.ROUND_HALF_UP);
+        Float averageGstPercent = totalGstPercent / purchaseOrder.getPurchaseOrderLineItems().size();
+        Float totalGST = (totalBeforeGST * averageGstPercent) / 100f;
         purchaseOrder.setTotalGST(totalGST);
 
         // Calculate final amount
-        BigDecimal finalAmount = totalBeforeGST.add(totalGST);
+        Float finalAmount = totalBeforeGST + totalGST;
         purchaseOrder.setFinalAmount(finalAmount);
 
         // Set status to DRAFT
@@ -93,7 +95,10 @@ public class PurchaseOrderService {
     public PurchaseOrderModel updatePurchaseOrder(String purchaseOrderId, PurchaseOrderModel updatedPurchaseOrder, MultipartFile attachment) {
         PurchaseOrderModel existingOrder = purchaseOrderRepository.findByPurchaseOrderId(purchaseOrderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Purchase Order not found with id: " + purchaseOrderId));
-
+        if (updatedPurchaseOrder.getCompanyId() != null && !updatedPurchaseOrder.getCompanyId().equals(updatedPurchaseOrder.getCompanyId())) {
+            companyService.getCompanyById(updatedPurchaseOrder.getCompanyId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + updatedPurchaseOrder.getCompanyId()));
+        }
         // Update the fields
         existingOrder.setVendorId(updatedPurchaseOrder.getVendorId());
         existingOrder.setCompanyId(updatedPurchaseOrder.getCompanyId());
@@ -108,22 +113,22 @@ public class PurchaseOrderService {
         }
 
         // Recalculate totals with null safety
-        BigDecimal totalBeforeGST = updatedPurchaseOrder.getPurchaseOrderLineItems().stream()
-                .map(item -> item.getTotalAmount() != null ? item.getTotalAmount() : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        Float totalBeforeGST = updatedPurchaseOrder.getPurchaseOrderLineItems().stream()
+                .map(item -> item.getTotalAmount() != null ? item.getTotalAmount() : 0f)
+                .reduce(0f, Float::sum);
         existingOrder.setTotalBeforeGST(totalBeforeGST);
 
         // Calculate total GST with null safety
-        BigDecimal totalGstPercent = updatedPurchaseOrder.getPurchaseOrderLineItems().stream()
-                .map(item -> item.getGstPercent() != null ? item.getGstPercent() : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        Float totalGstPercent = updatedPurchaseOrder.getPurchaseOrderLineItems().stream()
+                .map(item -> item.getGstPercent() != null ? item.getGstPercent() : 0f)
+                .reduce(0f, Float::sum);
 
-        BigDecimal averageGstPercent = totalGstPercent.divide(BigDecimal.valueOf(updatedPurchaseOrder.getPurchaseOrderLineItems().size()), 2, BigDecimal.ROUND_HALF_UP);
-        BigDecimal totalGST = totalBeforeGST.multiply(averageGstPercent).divide(BigDecimal.valueOf(100), 2, BigDecimal.ROUND_HALF_UP);
+        Float averageGstPercent = totalGstPercent / updatedPurchaseOrder.getPurchaseOrderLineItems().size();
+        Float totalGST = (totalBeforeGST * averageGstPercent) / 100f;
         existingOrder.setTotalGST(totalGST);
 
         // Calculate final amount
-        BigDecimal finalAmount = totalBeforeGST.add(totalGST);
+        Float finalAmount = totalBeforeGST + totalGST;
         existingOrder.setFinalAmount(finalAmount);
 
         // Optionally update status
@@ -150,5 +155,14 @@ public class PurchaseOrderService {
         } catch (ResourceNotFoundException e) {
             throw new ResourceNotFoundException("Document numbering settings not found for company: " + companyId + ". Please configure document numbering settings first.");
         }
+    }
+
+    public List<PurchaseOrderModel> getPurchaseOrderByCompanyId(String companyId) {
+        // Check if company exists
+        companyService.getCompanyById(companyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + companyId));
+        return purchaseOrderRepository.findAll().stream()
+                .filter(v -> companyId.equals(v.getCompanyId()))
+                .toList();
     }
 }

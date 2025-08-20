@@ -7,10 +7,13 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-@Document(collection = "categories")
+@Document(collection = "asset_categories")
 public class Category {
     
     @Id
@@ -19,14 +22,106 @@ public class Category {
     @Field("categoryId")
     private String categoryId;
     
+    @Field("companyId")
+    private String companyId;
+    
     @Field("name")
     private String name;
     
-    @Field("depreciationRate")
-    private double depreciationRate;
+    @Field("categoryCode")
+    private String categoryCode; // Auto-generated from name (first 3 letters uppercase)
     
-    public Category(String name, double depreciationRate) {
+    @Field("isActive")
+    private Boolean isActive = true;
+    
+    @Field("createdAt")
+    private LocalDateTime createdAt;
+    
+    @Field("updatedAt")
+    private LocalDateTime updatedAt;
+    
+    @Field("createdBy")
+    private String createdBy;
+    
+    @Field("updatedBy")
+    private String updatedBy;
+    
+    public Category(String name, String companyId, String createdBy) {
         this.name = name;
-        this.depreciationRate = depreciationRate;
+        this.companyId = companyId;
+        this.createdBy = createdBy;
+        this.isActive = true;
+        this.createdAt = LocalDateTime.now();
+        this.updatedAt = LocalDateTime.now();
+        this.categoryCode = generateCategoryCode(name);
+    }
+    
+    private String generateCategoryCode(String name) {
+        if (name == null || name.trim().isEmpty()) {
+            return "CAT";
+        }
+        String cleaned = name.replaceAll("[^a-zA-Z]", "").toUpperCase();
+        return cleaned.length() >= 3 ? cleaned.substring(0, 3) : cleaned;
+    }
+    
+    public void setName(String name) {
+        this.name = name;
+        this.categoryCode = generateCategoryCode(name);
+    }
+    
+    // Inner class for Asset Sub Category
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Document(collection = "asset_sub_categories")
+    public static class AssetSubCategory {
+        
+        @Id
+        private String id;
+        
+        @Field("subCategoryId")
+        private String subCategoryId;
+        
+        @Field("categoryId")
+        private String categoryId;
+        
+        @Field("name")
+        private String name;
+        
+        // Arbitrary prefix for asset ID generation (e.g., "ANYTHING_GOES/ITE-LAP V2")
+        @Field("prefix")
+        private String prefix;
+
+        @Field("suffix")
+        private Integer suffix = 1;
+        
+        @Field("isActive")
+        private Boolean isActive = true;
+        
+        @Field("createdAt")
+        private LocalDateTime createdAt;
+        
+        @Field("updatedAt")
+        private LocalDateTime updatedAt;
+        
+        @Field("createdBy")
+        private String createdBy;
+        
+        @Field("updatedBy")
+        private String updatedBy;
+        
+        public AssetSubCategory(String categoryId, String name, String createdBy) {
+            this.categoryId = categoryId;
+            this.name = name;
+            this.createdBy = createdBy;
+            this.isActive = true;
+            this.createdAt = LocalDateTime.now();
+            this.updatedAt = LocalDateTime.now();
+            this.suffix = 1;
+        }
+        
+        public void setName(String name) {
+            this.name = name;
+        }
     }
 } 

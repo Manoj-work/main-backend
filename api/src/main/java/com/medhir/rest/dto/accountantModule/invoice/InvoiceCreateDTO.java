@@ -20,10 +20,12 @@ public class InvoiceCreateDTO {
     @NotBlank(message = "Customer Id is required")
     private String customerId;
 
-    // Company ID is optional - can be derived from context or user session
+    @NotBlank(message = "Company ID is required")
     private String companyId;
+    private Float cgst;
+    private Float sgst;
+    private Float igst;
 
-    // Invoice number is optional - will be auto-generated if not provided
     private String invoiceNumber;
 
     @NotBlank(message = "Invoice date is required")
@@ -43,6 +45,9 @@ public class InvoiceCreateDTO {
 
     @NotNull(message = "Total amount is required")
     private Float totalAmount;
+
+
+
 
     @Data
     @Builder

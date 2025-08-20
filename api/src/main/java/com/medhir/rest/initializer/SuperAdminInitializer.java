@@ -24,7 +24,7 @@ public class SuperAdminInitializer implements CommandLineRunner {
     @Override
     public void run(String... args) throws Exception {
         String superAdminEmail = "superadmin@gmail.com";
-        String plainPassword = "1234";  // set simple password here
+        String plainPassword = "medhir@123";  // set simple password here
 
         if (userRepo.findByEmail(superAdminEmail).isEmpty()) {
             UserAccount superAdmin = UserAccount.builder()

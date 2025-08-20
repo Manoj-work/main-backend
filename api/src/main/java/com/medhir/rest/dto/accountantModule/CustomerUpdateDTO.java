@@ -16,7 +16,7 @@ public class CustomerUpdateDTO {
     
     @NotBlank(message = "Client name is required")
     private String customerName;
-    
+    private String projectId;
     private String companyName;
     
     @NotBlank(message = "Email is required")

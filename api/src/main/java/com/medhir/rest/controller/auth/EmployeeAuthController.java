@@ -36,8 +36,6 @@ public class EmployeeAuthController {
         return ResponseEntity.ok(Map.of("message", "Password has been changed successfully"));
     }
 
-
-
     @PostMapping("/password/set/{employeeId}")
     public ResponseEntity<Map<String, String>> setPassword(
             @PathVariable String employeeId,

@@ -12,7 +12,8 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-import java.math.BigDecimal;
+
+import java.util.ArrayList;
 import java.util.List;
 
 @Document(collection = "vendors")
@@ -32,12 +33,12 @@ public class VendorModel {
 
     @NotBlank(message = "Company ID is required")
     private String companyId;
-
+    private List<String> vendorTag = new ArrayList<>();
     @NotBlank(message = "Vendor name is required")
     @Size(max = 100, message = "Vendor name must not exceed 100 characters")
     private String vendorName;
 
-    private List<String> vendorTags;
+//    private List<String> vendorTags;
 
     private String gstDocumentUrl;
 
@@ -147,5 +148,5 @@ public class VendorModel {
         private String adjustedPaymentId;
     }
 
-    private BigDecimal totalCredit;
+    private Float totalCredit;
 }

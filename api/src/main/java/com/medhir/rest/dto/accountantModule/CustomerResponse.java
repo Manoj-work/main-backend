@@ -14,6 +14,7 @@ import lombok.NoArgsConstructor;
 public class CustomerResponse {
     
     private String customerId;
+    private String companyId;
     private String customerName;
     private String companyName;
     private String email;
@@ -22,6 +23,7 @@ public class CustomerResponse {
     private String address;
     private AddressDetails addressDetails;
     private String leadId; // Reference to the Lead this customer came from
+    private String projectId;
 
     @Data
     @Builder

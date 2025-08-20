@@ -3,6 +3,7 @@ package com.medhir.rest.controller.accountantModule;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.medhir.rest.model.accountantModule.PurchaseOrderModel;
+import com.medhir.rest.model.accountantModule.VendorModel;
 import com.medhir.rest.service.accountantModule.PurchaseOrderService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -70,5 +71,10 @@ public class PurchaseOrderController {
         return purchaseOrderService.getPurchaseOrderById(id)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/company/{companyId}")
+    public ResponseEntity<List<PurchaseOrderModel>> getVendorsByCompanyId(@PathVariable String companyId) {
+        return ResponseEntity.ok(purchaseOrderService.getPurchaseOrderByCompanyId(companyId));
     }
 } 

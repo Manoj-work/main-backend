@@ -7,6 +7,8 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 
+import java.time.LocalDateTime;
+
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -30,6 +32,18 @@ public class CustomField {
     
     @Field("enabled")
     private boolean enabled;
+
+    @Field("createdAt")
+    private LocalDateTime createdAt;
+
+    @Field("updatedAt")
+    private LocalDateTime updatedAt;
+
+    @Field("createdBy")
+    private String createdBy;
+
+    @Field("updatedBy")
+    private String updatedBy;
     
     public CustomField(String categoryId, String label, String type, boolean required, boolean enabled) {
         this.categoryId = categoryId;

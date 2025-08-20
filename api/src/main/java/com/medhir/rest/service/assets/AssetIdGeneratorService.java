@@ -1,7 +1,9 @@
 package com.medhir.rest.service.assets;
 
-import com.medhir.rest.model.assets.IDFormatting;
-import com.medhir.rest.repository.assets.IDFormattingRepository;
+import com.medhir.rest.model.assets.Category;
+import com.medhir.rest.model.assets.Category.AssetSubCategory;
+import com.medhir.rest.repository.assets.CategoryRepository;
+import com.medhir.rest.repository.assets.AssetSubCategoryRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -11,70 +13,71 @@ import java.util.Optional;
 public class AssetIdGeneratorService {
     
     @Autowired
-    private IDFormattingRepository idFormattingRepository;
+    private CategoryRepository categoryRepository;
+    
+    @Autowired
+    private AssetSubCategoryRepository assetSubCategoryRepository;
     
     /**
-     * Generates the next asset ID for a given category
+     * Generates the next asset ID for a given category and optional sub-category
      * @param categoryId The category ID to generate asset ID for
-     * @return The generated asset ID (e.g., "IT-01-0001")
+     * @param subCategoryId Optional sub-category ID
+     * @return The generated asset ID (e.g., "ITE-LAP-001")
      */
-    public synchronized String generateAssetId(String categoryId) {
-        Optional<IDFormatting> formatOptional = idFormattingRepository.findByCategoryId(categoryId);
-        
-        if (formatOptional.isEmpty()) {
-            // If no formatting found, create a default one
-            IDFormatting defaultFormat = new IDFormatting();
-            defaultFormat.setCategoryId(categoryId);
-            defaultFormat.setPrefix("ASSET");
-            defaultFormat.setObjectId("01");
-            defaultFormat.setStartNumber(1);
-            defaultFormat.setCurrentNumber(1);
-            idFormattingRepository.save(defaultFormat);
-            return buildAssetId(defaultFormat);
+    public String generateAssetId(String categoryId, String subCategoryId) {
+        if (subCategoryId != null) {
+            return generateAssetIdWithSubcategory(categoryId, subCategoryId);
+        } else {
+            return generateAssetIdForCategory(categoryId);
+        }
+    }
+    
+    /**
+     * Generates asset ID for category only (no sub-category)
+     */
+    public String generateAssetId(String categoryId) {
+        return generateAssetIdForCategory(categoryId);
+    }
+    
+    /**
+     * Generate asset ID with subcategory
+     */
+    private String generateAssetIdWithSubcategory(String categoryId, String subCategoryId) {
+        Optional<AssetSubCategory> subCategoryOpt = assetSubCategoryRepository.findBySubCategoryId(subCategoryId);
+        if (subCategoryOpt.isEmpty()) {
+            throw new RuntimeException("Sub-category not found: " + subCategoryId);
         }
         
-        IDFormatting format = formatOptional.get();
+        AssetSubCategory subCategory = subCategoryOpt.get();
+        String prefix = subCategory.getPrefix() != null ? subCategory.getPrefix() : "ASSET";
         
-        // Generate the asset ID with current number
-        String assetId = buildAssetId(format);
+        // Use the suffix from the subcategory
+        int nextNumber = subCategory.getSuffix() != null ? subCategory.getSuffix() : 1;
         
-        // Increment the current number for next use
-        format.setCurrentNumber(format.getCurrentNumber() + 1);
-        idFormattingRepository.save(format);
+        // Generate the asset ID
+        String assetId = String.format("%s-%04d", prefix, nextNumber);
+        
+        // Update the suffix for next time
+        subCategory.setSuffix(nextNumber + 1);
+        assetSubCategoryRepository.save(subCategory);
         
         return assetId;
     }
     
     /**
-     * Builds the asset ID string based on the formatting rules
-     * @param format The ID formatting configuration
-     * @return The formatted asset ID
+     * Generate asset ID for category only
      */
-    private String buildAssetId(IDFormatting format) {
-        String prefix = format.getPrefix() != null ? format.getPrefix() : "ASSET";
-        String objectId = format.getObjectId() != null ? format.getObjectId() : "01";
-        Integer currentNumber = format.getCurrentNumber() != null ? format.getCurrentNumber() : 1;
-        
-        // Format the number with leading zeros (e.g., 0001)
-        String formattedNumber = String.format("%04d", currentNumber);
-        
-        // Build the asset ID: PREFIX-OBJECTID-NUMBER
-        return prefix + "-" + objectId + "-" + formattedNumber;
-    }
-    
-    /**
-     * Preview what the next asset ID would be for a category without generating it
-     * @param categoryId The category ID to preview
-     * @return The next asset ID that would be generated
-     */
-    public String previewNextAssetId(String categoryId) {
-        Optional<IDFormatting> formatOptional = idFormattingRepository.findByCategoryId(categoryId);
-        
-        if (formatOptional.isEmpty()) {
-            // Return what would be the default
-            return "ASSET-01-0001";
+    private String generateAssetIdForCategory(String categoryId) {
+        Optional<Category> categoryOpt = categoryRepository.findByCategoryId(categoryId);
+        if (categoryOpt.isEmpty()) {
+            throw new RuntimeException("Category not found: " + categoryId);
         }
         
-        return buildAssetId(formatOptional.get());
+        Category category = categoryOpt.get();
+        String categoryCode = category.getCategoryCode() != null ? category.getCategoryCode() : "ASSET";
+        
+        // For category-only asset IDs, use a simple counter
+        // This is a simplified approach since we removed the complex counter system
+        return String.format("%s-%04d", categoryCode, 1);
     }
 } 

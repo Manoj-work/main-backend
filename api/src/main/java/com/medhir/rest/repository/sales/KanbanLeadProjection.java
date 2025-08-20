@@ -7,6 +7,8 @@ public interface KanbanLeadProjection {
     String getLeadId();
     String getCompanyId();
     String getName();
+    String getContactNumber();
+    String getEmail();
     String getSalesRep();
     String getDesigner();
     String getPriority();
@@ -16,5 +18,9 @@ public interface KanbanLeadProjection {
     Boolean getIsFreeze();
     Float getFinalQuotation();
     Float getFreezingAmount();
-     String getAddress();
+    String getAddress();
+    String getPaymentDate();
+    String getLeadSource();
+    String getDateOfLost();
+    String getDateOfJunk();
 }

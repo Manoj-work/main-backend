@@ -6,6 +6,7 @@ import com.medhir.rest.dto.accountantModule.receipt.ReceiptCreateDTO;
 import com.medhir.rest.dto.accountantModule.receipt.ReceiptResponse;
 import com.medhir.rest.dto.accountantModule.receipt.UnallocatedReceiptsResponse;
 import com.medhir.rest.model.accountantModule.Receipt;
+import com.medhir.rest.model.accountantModule.VendorModel;
 import com.medhir.rest.service.accountantModule.ReceiptService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -24,44 +25,69 @@ public class ReceiptController {
 
     private final ReceiptService receiptService;
 
-
+    /**
+     * Create Receipt - companyId will come from query param
+     */
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> createReceipt(
-            @RequestPart("receipt") String receiptJson,  // Expects JSON string
-            @RequestPart(value = "file", required = false) MultipartFile file)
+            @RequestPart("receipt") String receiptJson,  // Expects JSON string for ReceiptCreateDTO
+            @RequestPart(value = "file", required = false) MultipartFile file,
+            @RequestParam String companyId) // Company ID from query parameter
             throws JsonProcessingException {
 
         ObjectMapper mapper = new ObjectMapper();
         ReceiptCreateDTO request = mapper.readValue(receiptJson, ReceiptCreateDTO.class);
 
+        // Ensure companyId from query param is set in DTO
+        request.setCompanyId(companyId);
+
         Receipt savedReceipt = receiptService.createReceipt(request, file);
 
-        return ResponseEntity.ok(Map.of(
-                "message", "Receipt created successfully!"
-        ));
+        return ResponseEntity.ok(Map.of("message", "Receipt created successfully!"));
     }
 
-    @GetMapping("/{receiptNumber}")
-    public ResponseEntity<ReceiptResponse> getReceiptByNumber(@PathVariable String receiptNumber) {
-        return ResponseEntity.ok(receiptService.getReceiptByNumber(receiptNumber));
+    /**
+     * Get receipt by receipt number - filtered by companyId
+     */
+    @GetMapping("/receiptNumber")
+    public ResponseEntity<ReceiptResponse> getReceiptByNumber(
+            @RequestParam String receiptNumber,
+            @RequestParam String companyId) {
+
+        return ResponseEntity.ok(receiptService.getReceiptByNumber(receiptNumber, companyId));
     }
 
+    /**
+     * Get all receipts for a company
+     */
     @GetMapping
-    public ResponseEntity<List<ReceiptResponse>> getAllReceipts() {
-        return ResponseEntity.ok(receiptService.getAllReceipts());
+    public ResponseEntity<List<ReceiptResponse>> getAllReceipts(
+            @RequestParam String companyId) {
+
+        return ResponseEntity.ok(receiptService.getAllReceipts(companyId));
     }
 
+    /**
+     * Get receipts for a specific project within a company
+     */
     @GetMapping("/project/{projectId}")
-    public ResponseEntity<List<ReceiptResponse>> getReceiptsByProject(@PathVariable String projectId) {
-        return ResponseEntity.ok(receiptService.getReceiptsByProjectId(projectId));
-    }
+    public ResponseEntity<List<ReceiptResponse>> getReceiptsByProject(
+            @PathVariable String projectId,
+            @RequestParam String companyId) {
 
+        return ResponseEntity.ok(receiptService.getReceiptsByProjectId(projectId, companyId));
+    }
 
     @GetMapping("/unallocated/project/{projectId}")
-    public ResponseEntity<UnallocatedReceiptsResponse> getUnallocatedReceipts(@PathVariable String projectId) {
-        return ResponseEntity.ok(receiptService.getUnallocatedReceipts(projectId));
+    public ResponseEntity<UnallocatedReceiptsResponse> getUnallocatedReceipts(
+            @PathVariable String projectId,
+            @RequestParam String companyId) {
+
+        return ResponseEntity.ok(receiptService.getUnallocatedReceipts(projectId, companyId));
     }
 
-
-
+    @GetMapping("/company/{companyId}")
+    public ResponseEntity<List<Receipt>> geReceiptByCompanyId(@PathVariable String companyId) {
+        return ResponseEntity.ok(receiptService.getReceiptsByCompanyId(companyId));
+    }
 }

@@ -1,3 +1,4 @@
+
 package com.medhir.rest.controller.accountantModule;
 
 import com.medhir.rest.dto.accountantModule.CustomerCreateDTO;
@@ -21,14 +22,16 @@ public class CustomerController {
     private final CustomerService service;
 
     @PostMapping
-    public ResponseEntity<CustomerResponse> createCustomer(@Valid @RequestBody CustomerCreateDTO customerDTO) {
-        Customer customer = service.createCustomerFromDTO(customerDTO);
+    public ResponseEntity<CustomerResponse> createCustomer(
+            @RequestParam String companyId,
+            @Valid @RequestBody CustomerCreateDTO customerDTO) {
+        Customer customer = service.createCustomerFromDTO(customerDTO,companyId);
         return ResponseEntity.ok(service.mapToResponse(customer));
     }
 
     @GetMapping
-    public ResponseEntity<List<CustomerResponse>> getAllCustomers() {
-        List<Customer> customers = service.getAllCustomers();
+    public ResponseEntity<List<CustomerResponse>> getAllCustomers(@RequestParam String companyId) {
+        List<Customer> customers = service.getAllCustomers(companyId);
         List<CustomerResponse> responses = customers.stream()
                 .map(service::mapToResponse)
                 .collect(Collectors.toList());
@@ -36,61 +39,32 @@ public class CustomerController {
     }
 
     @GetMapping("/{customerId}")
-    public ResponseEntity<CustomerResponse> getCustomerById(@PathVariable String customerId) {
-        Customer customer = service.getCustomerById(customerId);
+    public ResponseEntity<CustomerResponse> getCustomerById(
+            @RequestParam String companyId,
+            @PathVariable String customerId) {
+        Customer customer = service.getCustomerById(customerId, companyId);
         return ResponseEntity.ok(service.mapToResponse(customer));
     }
 
     @PutMapping("/{customerId}")
-    public ResponseEntity<CustomerResponse> updateCustomer(@PathVariable String customerId, 
-                                                        @Valid @RequestBody CustomerUpdateDTO customerUpdateDTO) {
-        Customer updatedCustomer = service.updateCustomer(customerId, customerUpdateDTO);
+    public ResponseEntity<CustomerResponse> updateCustomer(
+            @RequestParam String companyId,
+            @PathVariable String customerId,
+            @Valid @RequestBody CustomerUpdateDTO customerUpdateDTO) {
+        Customer updatedCustomer = service.updateCustomer(customerId, customerUpdateDTO, companyId);
         return ResponseEntity.ok(service.mapToResponse(updatedCustomer));
     }
 
-    // New endpoint to get customers by Lead ID
     @GetMapping("/lead/{leadId}")
-    public ResponseEntity<List<CustomerResponse>> getCustomersByLeadId(@PathVariable String leadId) {
-        List<Customer> customers = service.getCustomersByLeadId(leadId);
+    public ResponseEntity<List<CustomerResponse>> getCustomersByLeadId(
+            @RequestParam String companyId,
+            @PathVariable String leadId) {
+        List<Customer> customers = service.getCustomersByLeadId(leadId, companyId);
         List<CustomerResponse> responses = customers.stream()
                 .map(service::mapToResponse)
                 .collect(Collectors.toList());
         return ResponseEntity.ok(responses);
     }
 
-    // New endpoint to search customers by name
-    @GetMapping("/search/name")
-    public ResponseEntity<List<CustomerResponse>> searchCustomersByName(@RequestParam String customerName) {
-        List<Customer> customers = service.searchCustomersByName(customerName);
-        List<CustomerResponse> responses = customers.stream()
-                .map(service::mapToResponse)
-                .collect(Collectors.toList());
-        return ResponseEntity.ok(responses);
-    }
-
-    // New endpoint to search customers by email
-    @GetMapping("/search/email")
-    public ResponseEntity<List<CustomerResponse>> searchCustomersByEmail(@RequestParam String email) {
-        List<Customer> customers = service.searchCustomersByEmail(email);
-        List<CustomerResponse> responses = customers.stream()
-                .map(service::mapToResponse)
-                .collect(Collectors.toList());
-        return ResponseEntity.ok(responses);
-    }
-
-    // New endpoint to get customer by email
-    @GetMapping("/email/{email}")
-    public ResponseEntity<CustomerResponse> getCustomerByEmail(@PathVariable String email) {
-        Customer customer = service.getCustomerByEmail(email);
-        return ResponseEntity.ok(service.mapToResponse(customer));
-    }
-
-    // New endpoint to check if customer exists by email
-    @GetMapping("/exists/email/{email}")
-    public ResponseEntity<Boolean> customerExistsByEmail(@PathVariable String email) {
-        boolean exists = service.customerExistsByEmail(email);
-        return ResponseEntity.ok(exists);
-    }
 
 }
-

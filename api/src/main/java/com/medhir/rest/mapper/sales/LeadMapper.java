@@ -77,6 +77,8 @@ public class LeadMapper {
         response.setInitialQuote(lead.getInitialQuote());
         response.setCompletionTimeline(lead.getCompletionTimeline());
         response.setDateOfCreation(lead.getDateOfCreation());
+        response.setDateOfLost(lead.getDateOfLost());
+        response.setDateOfJunk(lead.getDateOfJunk());
         response.setReferralName(lead.getReferralName());
         response.setAlternateContactNumber(lead.getAlternateContactNumber());
         response.setFloorPlan(lead.getFloorPlan());
@@ -87,7 +89,7 @@ public class LeadMapper {
         response.setFreezingPaymentMode(lead.getFreezingPaymentMode());
         response.setFreezingPaymentDate(lead.getFreezingPaymentDate());
         response.setIsFreeze(lead.getIsFreeze());
-        response.setProjectName(lead.getProjectName());
+        response.setProjectName(lead.getProjectId());
         response.setDesignTimeline(lead.getDesignTimeline());
 
         // Map activities

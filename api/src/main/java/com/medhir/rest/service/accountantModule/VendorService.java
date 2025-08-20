@@ -2,7 +2,9 @@ package com.medhir.rest.service.accountantModule;
 import com.medhir.rest.dto.accountantModule.VendorCreditUpdateRequest;
 import com.medhir.rest.exception.ResourceNotFoundException;
 import com.medhir.rest.model.accountantModule.VendorModel;
+import com.medhir.rest.model.settings.DocumentNumberingSettingsModel;
 import com.medhir.rest.repository.accountantModule.VendorRepository;
+import com.medhir.rest.repository.settings.DocumentNumberingSettingsRepository;
 import com.medhir.rest.service.company.CompanyService;
 import com.medhir.rest.utils.MinioService;
 import com.medhir.rest.utils.SnowflakeIdGenerator;
@@ -14,10 +16,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.math.BigDecimal;
+ 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 @Service
@@ -31,6 +34,13 @@ public class VendorService {
     private CompanyService companyService;
     @Autowired
     private MinioService minioService;
+
+    @Autowired
+    private DocumentNumberingSettingsRepository repository;
+
+    @Autowired
+    private DocumentNumberingSettingsRepository documentNumberingSettingsRepository;
+
     private static final Pattern GSTIN_PATTERN = Pattern.compile("^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[0-9A-Z]{1}[Z]{1}[0-9A-Z]{1}$");
 
     private void validateGstin(String gstin) {
@@ -96,7 +106,7 @@ public VendorModel createVendor(VendorModel vendor, MultipartFile gstDocument, M
         if (updatedVendor.getMobile() != null) existingVendor.setMobile(updatedVendor.getMobile());
         if (updatedVendor.getEmail() != null) existingVendor.setEmail(updatedVendor.getEmail());
         if (updatedVendor.getBankDetails() != null) existingVendor.setBankDetails(updatedVendor.getBankDetails());
-        if (updatedVendor.getVendorTags() != null) existingVendor.setVendorTags(updatedVendor.getVendorTags());
+        if (updatedVendor.getVendorTag() != null) existingVendor.setVendorTag(updatedVendor.getVendorTag());
         if( updatedVendor.getTdsPercentage()!= null) existingVendor.setTdsPercentage(updatedVendor.getTdsPercentage());
 //         Handle GST document update
         if (gstDocument != null && !gstDocument.isEmpty()) {
@@ -127,9 +137,9 @@ public VendorModel createVendor(VendorModel vendor, MultipartFile gstDocument, M
         // Check if company exists
         companyService.getCompanyById(companyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + companyId));
-        return vendorRepository.findAll().stream()
-                .filter(v -> companyId.equals(v.getCompanyId()))
-                .toList();
+        
+        // Use the repository method instead of fetching all vendors
+        return vendorRepository.findByCompanyId(companyId);
     }
 
     public VendorModel updateVendorCredits(String vendorId, VendorCreditUpdateRequest request) {
@@ -153,20 +163,22 @@ public VendorModel createVendor(VendorModel vendor, MultipartFile gstDocument, M
 
         // Calculate total credit if vendor credits are not null
         if (vendorCredits != null && !vendorCredits.isEmpty()) {
-            BigDecimal totalCredit = vendorCredits.stream()
+            Float totalCredit = vendorCredits.stream()
                     .map(credit -> {
                         try {
-                            return new BigDecimal(credit.getCreditAmount());
+                            return Float.parseFloat(credit.getCreditAmount());
                         } catch (NumberFormatException e) {
-                            return BigDecimal.ZERO;
+                            return 0f;
                         }
                     })
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+                    .reduce(0f, Float::sum);
             existingVendor.setTotalCredit(totalCredit);
         } else {
             // Set total credit to null if vendor credits is null or empty
             existingVendor.setTotalCredit(null);
         }
+
+
 
         return vendorRepository.save(existingVendor);
     }
@@ -181,9 +193,11 @@ public VendorModel createVendor(VendorModel vendor, MultipartFile gstDocument, M
                 .vendorId(vendor.getVendorId())
                 .vendorName(vendor.getVendorName())
                 .totalCredit(vendor.getTotalCredit())
-                .availableCredit(vendor.getTotalCredit() != null ? vendor.getTotalCredit() : BigDecimal.ZERO)
+                .availableCredit(vendor.getTotalCredit() != null ? vendor.getTotalCredit() : 0f)
                 .build();
     }
+
+
 
     @Data
     @Builder
@@ -192,7 +206,7 @@ public VendorModel createVendor(VendorModel vendor, MultipartFile gstDocument, M
     public static class VendorCreditInfo {
         private String vendorId;
         private String vendorName;
-        private BigDecimal totalCredit;
-        private BigDecimal availableCredit;
+        private Float totalCredit;
+        private Float availableCredit;
     }
 }

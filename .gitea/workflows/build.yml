@@ -3,7 +3,7 @@ name: Build, Test and Auto PR
 on:
   push:
     branches:
-      - 'fix'   #Runs on push to any branch
+      - '**'   #Runs on push to any branch
 
 jobs:
   build-test-create-pr:

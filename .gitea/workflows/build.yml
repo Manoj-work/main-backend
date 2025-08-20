@@ -7,7 +7,7 @@ on:
 
 jobs:
   build-test-create-pr:
-    runs-on: gitea_runner_01
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout code

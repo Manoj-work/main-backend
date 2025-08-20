@@ -14,7 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.math.BigDecimal;
+ 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -153,15 +153,15 @@ public VendorModel createVendor(VendorModel vendor, MultipartFile gstDocument, M
 
         // Calculate total credit if vendor credits are not null
         if (vendorCredits != null && !vendorCredits.isEmpty()) {
-            BigDecimal totalCredit = vendorCredits.stream()
+            Float totalCredit = vendorCredits.stream()
                     .map(credit -> {
                         try {
-                            return new BigDecimal(credit.getCreditAmount());
+                            return Float.parseFloat(credit.getCreditAmount());
                         } catch (NumberFormatException e) {
-                            return BigDecimal.ZERO;
+                            return 0f;
                         }
                     })
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+                    .reduce(0f, Float::sum);
             existingVendor.setTotalCredit(totalCredit);
         } else {
             // Set total credit to null if vendor credits is null or empty
@@ -181,7 +181,7 @@ public VendorModel createVendor(VendorModel vendor, MultipartFile gstDocument, M
                 .vendorId(vendor.getVendorId())
                 .vendorName(vendor.getVendorName())
                 .totalCredit(vendor.getTotalCredit())
-                .availableCredit(vendor.getTotalCredit() != null ? vendor.getTotalCredit() : BigDecimal.ZERO)
+                .availableCredit(vendor.getTotalCredit() != null ? vendor.getTotalCredit() : 0f)
                 .build();
     }
 
@@ -192,7 +192,7 @@ public VendorModel createVendor(VendorModel vendor, MultipartFile gstDocument, M
     public static class VendorCreditInfo {
         private String vendorId;
         private String vendorName;
-        private BigDecimal totalCredit;
-        private BigDecimal availableCredit;
+        private Float totalCredit;
+        private Float availableCredit;
     }
 }

@@ -13,7 +13,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-import java.math.BigDecimal;
+ 
 import java.util.List;
 
 @Document(collection = "purchase_orders")
@@ -94,41 +94,41 @@ public class PurchaseOrderModel {
 
         @NotNull(message = "Rate is required")
         @DecimalMin(value = "0.0", inclusive = false, message = "Rate must be greater than 0")
-        private BigDecimal rate;
+        private Float rate;
 
         @NotNull(message = "Amount is required")
         @DecimalMin(value = "0.0", inclusive = true, message = "Amount cannot be negative")
-        private BigDecimal amount;
+        private Float amount;
 
         @NotNull(message = "GST percent is required")
         @DecimalMin(value = "0.0", inclusive = true, message = "GST percent cannot be negative")
-        private BigDecimal gstPercent;
+        private Float gstPercent;
 
         @NotNull(message = "GST amount is required")
         @DecimalMin(value = "0.0", inclusive = true, message = "GST amount cannot be negative")
-        private BigDecimal gstAmount;
+        private Float gstAmount;
 
         @NotNull(message = "Total amount is required")
         @DecimalMin(value = "0.0", inclusive = true, message = "Total amount cannot be negative")
-        private BigDecimal totalAmount;
+        private Float totalAmount;
     }
 
 
 
     @NotNull(message = "Total before GST is required")
     @DecimalMin(value = "0.0", inclusive = true, message = "Total before GST cannot be negative")
-    private BigDecimal totalBeforeGST;
+    private Float totalBeforeGST;
 
     @NotNull(message = "Total GST is required")
     @DecimalMin(value = "0.0", inclusive = true, message = "Total GST cannot be negative")
-    private BigDecimal totalGST;
+    private Float totalGST;
 
-    private BigDecimal tdsApplied;
+    private Float tdsApplied;
 
 
     @NotNull(message = "Final amount is required")
     @DecimalMin(value = "0.0", inclusive = true, message = "Final amount cannot be negative")
-    private BigDecimal finalAmount;
+    private Float finalAmount;
 
 
     public static enum Status {

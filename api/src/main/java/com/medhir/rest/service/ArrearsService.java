@@ -35,6 +35,20 @@ public class ArrearsService {
 
     public ArrearsResponseDTO createOrUpdateArrears(ArrearsRequestDTO requestDTO) {
         try {
+            // Validate business rules
+            if (requestDTO.getMonth() == null || requestDTO.getMonth() < 1 || requestDTO.getMonth() > 12) {
+                throw new BadRequestException("Month must be between 1 and 12");
+            }
+            if (requestDTO.getYear() == null || requestDTO.getYear() < 1900) {
+                throw new BadRequestException("Year must be valid");
+            }
+            if (requestDTO.getArrearsPaid() != null && requestDTO.getArrearsPaid() < 0) {
+                throw new BadRequestException("Arrears paid cannot be negative");
+            }
+            if (requestDTO.getArrearsDeducted() != null && requestDTO.getArrearsDeducted() < 0) {
+                throw new BadRequestException("Arrears deducted cannot be negative");
+            }
+
             if (employeeRepository.findByEmployeeId(requestDTO.getEmployeeId()).isEmpty()) {
                 throw new ResourceNotFoundException("Employee not found with ID: " + requestDTO.getEmployeeId());
             }

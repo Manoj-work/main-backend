@@ -217,6 +217,7 @@ public class LeadService {
             
             Customer newCustomer = Customer.builder()
                     .customerId(newCustomerId)
+                    .companyId(lead.getCompanyId())
                     .customerName(lead.getName())
                     .email(lead.getEmail())
                     .contactNumber(lead.getContactNumber())
@@ -1530,8 +1531,8 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
             }
         }
     }
-    public List<LeadProjectCustomerResponseDTO> getAllProjectCustomerInfo() {
-        List<LeadModel> leads = leadRepository.findAll();
+    public List<LeadProjectCustomerResponseDTO> getAllProjectCustomerInfo(String companyId) {
+        List<LeadModel> leads = leadRepository.findAllByCompanyId(companyId);
 
         return leads.stream()
                 .filter(lead -> lead.getCustomerId() != null) // skip bad data

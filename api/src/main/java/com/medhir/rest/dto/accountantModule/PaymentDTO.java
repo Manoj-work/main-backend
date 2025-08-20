@@ -5,7 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.math.BigDecimal;
+ 
 import java.util.List;
 
 @Data
@@ -23,8 +23,8 @@ public class PaymentDTO {
     private String bankAccount;
     private String paymentTransactionId;
     private String paymentDate;
-    private BigDecimal totalAmount;
-    private BigDecimal adjustedAmountFromCredits; // Amount adjusted from vendor credits
+    private Float totalAmount;
+    private Float adjustedAmountFromCredits; // Amount adjusted from vendor credits
     private boolean tdsApplied;
     private String notes;
     private String paymentProofUrl;
@@ -36,6 +36,6 @@ public class PaymentDTO {
     @AllArgsConstructor
     public static class BillPaymentDTO {
         private String billId;
-        private BigDecimal paidAmount;
+        private Float paidAmount;
     }
 }

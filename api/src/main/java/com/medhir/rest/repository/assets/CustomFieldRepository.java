@@ -12,4 +12,11 @@ public interface CustomFieldRepository extends MongoRepository<CustomField, Stri
     List<CustomField> findByCategoryId(String categoryId);
     Optional<CustomField> findByCategoryIdAndLabel(String categoryId, String label);
     void deleteByCategoryId(String categoryId);
+
+    /**
+     * Find custom fields by category IDs
+     * @param categoryIds List of category IDs
+     * @return List of custom fields for the specified categories
+     */
+    List<CustomField> findByCategoryIdIn(List<String> categoryIds);
 } 

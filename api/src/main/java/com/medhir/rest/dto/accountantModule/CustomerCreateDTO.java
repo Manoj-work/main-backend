@@ -18,6 +18,7 @@ public class CustomerCreateDTO {
     private String customerName;
     
     private String companyName;
+    private String companyId;
     
     @NotBlank(message = "Email is required")
     @Email(message = "Email should be valid")

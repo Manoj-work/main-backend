@@ -6,7 +6,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-import java.math.BigDecimal;
+ 
 
 @Data
 @Document(collection = "expenses")
@@ -27,7 +27,7 @@ public class Expense {
     private String projectId;
     @Indexed
     private String vendorId;
-    private BigDecimal amount;
+    private Float amount;
     private String notesDescription;
     private String receiptInvoiceUrl;
     private String paymentProofUrl;

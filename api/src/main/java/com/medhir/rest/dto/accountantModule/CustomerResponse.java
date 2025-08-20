@@ -14,6 +14,7 @@ import lombok.NoArgsConstructor;
 public class CustomerResponse {
     
     private String customerId;
+    private String companyId;
     private String customerName;
     private String companyName;
     private String email;

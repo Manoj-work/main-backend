@@ -89,7 +89,7 @@ public class LeadMapper {
         response.setFreezingPaymentMode(lead.getFreezingPaymentMode());
         response.setFreezingPaymentDate(lead.getFreezingPaymentDate());
         response.setIsFreeze(lead.getIsFreeze());
-        response.setProjectName(lead.getProjectName());
+        response.setProjectName(lead.getProjectId());
         response.setDesignTimeline(lead.getDesignTimeline());
 
         // Map activities

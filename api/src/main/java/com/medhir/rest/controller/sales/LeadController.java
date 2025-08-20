@@ -19,10 +19,12 @@ import com.medhir.rest.service.employee.EmployeeService;
 import com.medhir.rest.utils.MinioService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -197,14 +199,15 @@ public LeadResponseDTO updateActivityWithFile(
             @RequestParam FormType formType ,
             @RequestParam(required = false) String reasonForLost,
             @RequestParam(required = false) String dateOfLost,
-            @RequestParam(required = false) String reasonForJunk) {
+            @RequestParam(required = false) String reasonForJunk,
+            @RequestParam(required = false) String dateOfJunk) {
 
         if (formType == null) {
             throw new RuntimeException("Form Type is required");
         }
 
         return LeadMapper.mapToResponseDTO(
-                leadService.updateLeadStageByFormType(leadId, formType, reasonForLost,dateOfLost, reasonForJunk),
+                leadService.updateLeadStageByFormType(leadId, formType, reasonForLost,dateOfLost,reasonForJunk,dateOfJunk),
                 pipelineStageService,
                 employeeService);
     }
@@ -394,23 +397,72 @@ public LeadResponseDTO updateActivityWithFile(
 //        return leadService.getKanbanLeadsForBoard();
 //    }
 
-    @GetMapping("/kanban-cards/{companyId}")
-    public List<LeadService.KanbanStageGroupDTO> getKanbanLeads(
-            @PathVariable String companyId,
-            @RequestParam(value = "assignedSalesRep", required = false) String assignedSalesRep) {
-        return leadService.getKanbanLeadsForBoard(companyId, assignedSalesRep);
-    }
+//    @GetMapping("/kanban-cards/{companyId}")
+//    public List<LeadService.KanbanStageGroupDTO> getKanbanLeads(
+//            @PathVariable String companyId,
+//            @RequestParam(value = "assignedSalesRep", required = false) String assignedSalesRep) {
+//        return leadService.getKanbanLeadsForBoard(companyId, assignedSalesRep);
+//    }
+@GetMapping("/kanban-cards/{companyId}")
+public List<LeadService.KanbanStageGroupDTO> getKanbanLeads(
+        @PathVariable String companyId,
+        @RequestParam(value = "assignedSalesRep", required = false) String assignedSalesRep,
+        @RequestParam(value = "formTypes", required = false) List<FormType> formTypes,
+        @RequestParam(value = "startDate", required = false)
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+        @RequestParam(value = "endDate", required = false)
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
+) {
+    return leadService.getKanbanLeadsForBoard(companyId, assignedSalesRep, formTypes, startDate, endDate);
+}
+//@GetMapping("/kanban-cards/{companyId}")
+//public List<LeadService.KanbanStageGroupDTO> getKanbanLeads(
+//        @PathVariable String companyId,
+//        @RequestParam(value = "assignedSalesRep", required = false) String assignedSalesRep,
+//        @RequestParam(value = "formTypes", required = false) List<FormType> formTypes
+//) {
+//    return leadService.getKanbanLeadsForBoard(companyId, assignedSalesRep, formTypes);
+//}
     @GetMapping("/dashboard/{companyId}")
     public Map<String, Object> getDashboard(
             @PathVariable String companyId,
-            @RequestParam(value = "salesRep", required = false) String salesRep) {
+            @RequestParam(value = "salesRep", required = false) String salesRep,
+            @RequestParam(value = "startDate", required = false) String startDate,
+            @RequestParam(value = "endDate", required = false) String endDate) {
+
+        // Validate date parameters if provided
+        if (startDate != null || endDate != null) {
+            validateDateParameters(startDate, endDate);
+        }
 
         if (salesRep != null && !salesRep.trim().isEmpty()) {
-            // Return sales rep dashboard
-            return dashboardService.getSalesRepDashboard(companyId, salesRep);
+            // Return sales rep dashboard with date filtering
+            return dashboardService.getSalesRepDashboard(companyId, salesRep, startDate, endDate);
         } else {
-            // Return company dashboard
-            return dashboardService.getCompanyDashboard(companyId);
+            // Return company dashboard with date filtering
+            return dashboardService.getCompanyDashboard(companyId, startDate, endDate);
+        }
+    }
+
+    // Add this validation method to your controller
+    private void validateDateParameters(String startDate, String endDate) {
+        String datePattern = "^\\d{4}-\\d{2}-\\d{2}$";
+
+        // Validate startDate format
+        if (startDate != null && !startDate.matches(datePattern)) {
+            throw new IllegalArgumentException("Invalid startDate format. Use yyyy-MM-dd.");
+        }
+
+        // Validate endDate format
+        if (endDate != null && !endDate.matches(datePattern)) {
+            throw new IllegalArgumentException("Invalid endDate format. Use yyyy-MM-dd.");
+        }
+
+        // Validate date range (startDate <= endDate)
+        if (startDate != null && endDate != null) {
+            if (startDate.compareTo(endDate) > 0) {
+                throw new IllegalArgumentException("startDate must be before or equal to endDate.");
+            }
         }
     }
 

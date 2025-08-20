@@ -78,6 +78,7 @@ public class LeadMapper {
         response.setCompletionTimeline(lead.getCompletionTimeline());
         response.setDateOfCreation(lead.getDateOfCreation());
         response.setDateOfLost(lead.getDateOfLost());
+        response.setDateOfJunk(lead.getDateOfJunk());
         response.setReferralName(lead.getReferralName());
         response.setAlternateContactNumber(lead.getAlternateContactNumber());
         response.setFloorPlan(lead.getFloorPlan());

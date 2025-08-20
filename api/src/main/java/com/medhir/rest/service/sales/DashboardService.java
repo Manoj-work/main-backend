@@ -27,97 +27,302 @@ public class DashboardService {
 
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
-    // Company Dashboard: /dashboard/{companyId}
+    // Legacy method for backward compatibility
     public Map<String, Object> getCompanyDashboard(String companyId) {
+        return getCompanyDashboard(companyId, null, null);
+    }
+
+    // Legacy method that applies same date filter to both dimensions
+    public Map<String, Object> getCompanyDashboard(String companyId, String startDate, String endDate) {
+        return getCompanyDashboard(companyId,
+                startDate, endDate,  // pipeline dates (creation)
+                startDate, endDate); // performance dates (payment)
+    }
+
+    // Enhanced method with dual date filtering
+    public Map<String, Object> getCompanyDashboard(String companyId,
+                                                   String startDateCreated, String endDateCreated,
+                                                   String startDateClosed, String endDateClosed) {
         System.out.println("=== Company Dashboard Request ===");
         System.out.println("companyId: " + companyId);
+        System.out.println("Pipeline filter - startDate: " + startDateCreated + ", endDate: " + endDateCreated);
+        System.out.println("Performance filter - startDate: " + startDateClosed + ", endDate: " + endDateClosed);
 
-        // 1) Fetch all leads for the company
-        List<KanbanLeadProjection> projections = leadRepository.findByCompanyId(companyId, KanbanLeadProjection.class);
-        if (projections == null) {
-            projections = Collections.emptyList();
-        }
-        System.out.println("Total company leads found: " + projections.size());
+        // 1) Fetch pipeline leads (filtered by dateOfCreation)
+        List<KanbanLeadProjection> pipelineLeads = fetchPipelineLeads(companyId, startDateCreated, endDateCreated);
+        System.out.println("Pipeline leads found: " + pipelineLeads.size());
 
-        // 2) Get converted stages
+        // 2) Fetch performance leads (filtered by paymentDate)
+        List<KanbanLeadProjection> performanceLeads = fetchPerformanceLeads(companyId, startDateClosed, endDateClosed);
+        System.out.println("Performance leads found: " + performanceLeads.size());
+
+        // 3) Get converted stages
         Set<String> convertedStageIds = getConvertedStageIds();
+        Set<String> lostStageIds = getLostStageIds();
 
-        // 3) Calculate company-level metrics (aggregated from all sales reps)
-        CompanyDashboardDTO companyMetrics = calculateCompanyMetrics(projections, convertedStageIds);
+        // 4) Calculate company-level metrics using appropriate datasets
+        CompanyDashboardDTO companyMetrics = calculateCompanyMetrics(
+                pipelineLeads,     // for pipeline metrics
+                performanceLeads,   // for performance metrics
+                convertedStageIds,
+                lostStageIds);
 
-        // 4) Calculate individual employee performance
-        List<EmployeePerformanceDTO> employees = calculateEmployeePerformance(projections, convertedStageIds);
+        // 5) Calculate individual employee performance using performance leads
+        List<EmployeePerformanceDTO> employees = calculateEmployeePerformance(performanceLeads, convertedStageIds);
         companyMetrics.setEmployees(employees);
 
-        // 5) Return as Map with companyId as key
+        // 6) Add date range information
+        Map<String, Object> dateRanges = new HashMap<>();
+        if (startDateCreated != null || endDateCreated != null) {
+            Map<String, String> pipelineDates = new HashMap<>();
+            pipelineDates.put("startDate", startDateCreated);
+            pipelineDates.put("endDate", endDateCreated);
+            dateRanges.put("pipeline", pipelineDates);
+        }
+        if (startDateClosed != null || endDateClosed != null) {
+            Map<String, String> performanceDates = new HashMap<>();
+            performanceDates.put("startDate", startDateClosed);
+            performanceDates.put("endDate", endDateClosed);
+            dateRanges.put("performance", performanceDates);
+        }
+        if (!dateRanges.isEmpty()) {
+            companyMetrics.setDateRanges(dateRanges);
+        }
+
+        // 7) Return as Map with companyId as key
         Map<String, Object> result = new HashMap<>();
         result.put(companyId, companyMetrics);
         return result;
     }
 
-    // Sales Rep Dashboard: /dashboard/{companyId}?salesRep=xxx
+    // Legacy method for backward compatibility
     public Map<String, Object> getSalesRepDashboard(String companyId, String salesRep) {
+        return getSalesRepDashboard(companyId, salesRep, null, null);
+    }
+
+    // Legacy method that applies same date filter to both dimensions
+    public Map<String, Object> getSalesRepDashboard(String companyId, String salesRep, String startDate, String endDate) {
+        return getSalesRepDashboard(companyId, salesRep,
+                startDate, endDate,  // pipeline dates (creation)
+                startDate, endDate); // performance dates (payment)
+    }
+
+    // Enhanced method with dual date filtering
+    public Map<String, Object> getSalesRepDashboard(String companyId, String salesRep,
+                                                    String startDateCreated, String endDateCreated,
+                                                    String startDateClosed, String endDateClosed) {
         System.out.println("=== Sales Rep Dashboard Request ===");
         System.out.println("companyId: " + companyId);
         System.out.println("salesRep: " + salesRep);
+        System.out.println("Pipeline filter - startDate: " + startDateCreated + ", endDate: " + endDateCreated);
+        System.out.println("Performance filter - startDate: " + startDateClosed + ", endDate: " + endDateClosed);
 
-        // 1) Fetch leads for specific sales rep
-        List<KanbanLeadProjection> projections = leadRepository.findByCompanyIdAndSalesRep(companyId, salesRep, KanbanLeadProjection.class);
-        if (projections == null) {
-            projections = Collections.emptyList();
-        }
-        System.out.println("Sales rep leads found: " + projections.size());
+        // 1) Fetch pipeline leads (filtered by dateOfCreation)
+        List<KanbanLeadProjection> pipelineLeads = fetchPipelineLeadsForSalesRep(
+                companyId, salesRep, startDateCreated, endDateCreated);
+        System.out.println("Pipeline leads found for sales rep: " + pipelineLeads.size());
 
-        // 2) Get converted stages
+        // 2) Fetch performance leads (filtered by paymentDate)
+        List<KanbanLeadProjection> performanceLeads = fetchPerformanceLeadsForSalesRep(
+                companyId, salesRep, startDateClosed, endDateClosed);
+        System.out.println("Performance leads found for sales rep: " + performanceLeads.size());
+
+        // 3) Get converted stages
         Set<String> convertedStageIds = getConvertedStageIds();
+        Set<String> lostStageIds = getLostStageIds();
 
-        // 3) Calculate metrics for this sales rep
-        SalesRepMetricsDTO repMetrics = calculateMetricsForSalesRep(projections, convertedStageIds);
+        // 4) Calculate metrics for this sales rep using appropriate datasets
+        SalesRepMetricsDTO repMetrics = calculateMetricsForSalesRep(
+                pipelineLeads,     // for pipeline metrics
+                performanceLeads,   // for performance metrics
+                convertedStageIds,
+                lostStageIds);
 
-        // 4) Return as Map with salesRep as key
+        // 5) Add date range information
+        Map<String, Object> dateRanges = new HashMap<>();
+        if (startDateCreated != null || endDateCreated != null) {
+            Map<String, String> pipelineDates = new HashMap<>();
+            pipelineDates.put("startDate", startDateCreated);
+            pipelineDates.put("endDate", endDateCreated);
+            dateRanges.put("pipeline", pipelineDates);
+        }
+        if (startDateClosed != null || endDateClosed != null) {
+            Map<String, String> performanceDates = new HashMap<>();
+            performanceDates.put("startDate", startDateClosed);
+            performanceDates.put("endDate", endDateClosed);
+            dateRanges.put("performance", performanceDates);
+        }
+        if (!dateRanges.isEmpty()) {
+            repMetrics.setDateRanges(dateRanges);
+        }
+
+        // 6) Return as Map with salesRep as key
         Map<String, Object> result = new HashMap<>();
         result.put(salesRep, repMetrics);
         return result;
     }
 
-    private CompanyDashboardDTO calculateCompanyMetrics(List<KanbanLeadProjection> allLeads,
-                                                        Set<String> convertedStageIds) {
-        Set<String> lostStageIds = getLostStageIds();
+    // Helper method to fetch pipeline leads (filtered by dateOfCreation)
+    private List<KanbanLeadProjection> fetchPipelineLeads(String companyId, String startDate, String endDate) {
+        List<KanbanLeadProjection> projections;
+        if (startDate != null && endDate != null) {
+            projections = leadRepository.findByCompanyIdAndDateOfCreationBetween(
+                    companyId, startDate, endDate, KanbanLeadProjection.class);
+        } else if (startDate != null) {
+            projections = leadRepository.findByCompanyIdAndDateOfCreationGreaterThanEqual(
+                    companyId, startDate, KanbanLeadProjection.class);
+        } else if (endDate != null) {
+            projections = leadRepository.findByCompanyIdAndDateOfCreationLessThanEqual(
+                    companyId, endDate, KanbanLeadProjection.class);
+        } else {
+            projections = leadRepository.findByCompanyId(companyId, KanbanLeadProjection.class);
+        }
 
-        // Filter converted leads for entire company
-        List<KanbanLeadProjection> convertedLeads = allLeads.stream()
+        if (projections == null) {
+            projections = Collections.emptyList();
+        }
+
+        // Filter out leads with null/blank dateOfCreation when date filters are applied
+        if (startDate != null || endDate != null) {
+            projections = projections.stream()
+                    .filter(lead -> lead.getDateOfCreation() != null && !lead.getDateOfCreation().trim().isEmpty())
+                    .collect(Collectors.toList());
+        }
+
+        return projections;
+    }
+
+    // Helper method to fetch performance leads (filtered by paymentDate)
+    private List<KanbanLeadProjection> fetchPerformanceLeads(String companyId, String startDate, String endDate) {
+        List<KanbanLeadProjection> projections;
+        if (startDate != null && endDate != null) {
+            projections = leadRepository.findByCompanyIdAndPaymentDateBetween(
+                    companyId, startDate, endDate, KanbanLeadProjection.class);
+        } else if (startDate != null) {
+            projections = leadRepository.findByCompanyIdAndPaymentDateGreaterThanEqual(
+                    companyId, startDate, KanbanLeadProjection.class);
+        } else if (endDate != null) {
+            projections = leadRepository.findByCompanyIdAndPaymentDateLessThanEqual(
+                    companyId, endDate, KanbanLeadProjection.class);
+        } else {
+            projections = leadRepository.findByCompanyId(companyId, KanbanLeadProjection.class);
+        }
+
+        if (projections == null) {
+            projections = Collections.emptyList();
+        }
+
+        // Filter out leads with null/blank paymentDate when date filters are applied
+        if (startDate != null || endDate != null) {
+            projections = projections.stream()
+                    .filter(lead -> lead.getPaymentDate() != null && !lead.getPaymentDate().trim().isEmpty())
+                    .collect(Collectors.toList());
+        }
+
+        return projections;
+    }
+
+    // Helper method to fetch pipeline leads for sales rep (filtered by dateOfCreation)
+    private List<KanbanLeadProjection> fetchPipelineLeadsForSalesRep(
+            String companyId, String salesRep, String startDate, String endDate) {
+        List<KanbanLeadProjection> projections;
+        if (startDate != null && endDate != null) {
+            projections = leadRepository.findByCompanyIdAndSalesRepAndDateOfCreationBetween(
+                    companyId, salesRep, startDate, endDate, KanbanLeadProjection.class);
+        } else if (startDate != null) {
+            projections = leadRepository.findByCompanyIdAndSalesRepAndDateOfCreationGreaterThanEqual(
+                    companyId, salesRep, startDate, KanbanLeadProjection.class);
+        } else if (endDate != null) {
+            projections = leadRepository.findByCompanyIdAndSalesRepAndDateOfCreationLessThanEqual(
+                    companyId, salesRep, endDate, KanbanLeadProjection.class);
+        } else {
+            projections = leadRepository.findByCompanyIdAndSalesRep(companyId, salesRep, KanbanLeadProjection.class);
+        }
+
+        if (projections == null) {
+            projections = Collections.emptyList();
+        }
+
+        // Filter out leads with null/blank dateOfCreation when date filters are applied
+        if (startDate != null || endDate != null) {
+            projections = projections.stream()
+                    .filter(lead -> lead.getDateOfCreation() != null && !lead.getDateOfCreation().trim().isEmpty())
+                    .collect(Collectors.toList());
+        }
+
+        return projections;
+    }
+
+    // Helper method to fetch performance leads for sales rep (filtered by paymentDate)
+    private List<KanbanLeadProjection> fetchPerformanceLeadsForSalesRep(
+            String companyId, String salesRep, String startDate, String endDate) {
+        List<KanbanLeadProjection> projections;
+        if (startDate != null && endDate != null) {
+            projections = leadRepository.findByCompanyIdAndSalesRepAndPaymentDateBetween(
+                    companyId, salesRep, startDate, endDate, KanbanLeadProjection.class);
+        } else if (startDate != null) {
+            projections = leadRepository.findByCompanyIdAndSalesRepAndPaymentDateGreaterThanEqual(
+                    companyId, salesRep, startDate, KanbanLeadProjection.class);
+        } else if (endDate != null) {
+            projections = leadRepository.findByCompanyIdAndSalesRepAndPaymentDateLessThanEqual(
+                    companyId, salesRep, endDate, KanbanLeadProjection.class);
+        } else {
+            projections = leadRepository.findByCompanyIdAndSalesRep(companyId, salesRep, KanbanLeadProjection.class);
+        }
+
+        if (projections == null) {
+            projections = Collections.emptyList();
+        }
+
+        // Filter out leads with null/blank paymentDate when date filters are applied
+        if (startDate != null || endDate != null) {
+            projections = projections.stream()
+                    .filter(lead -> lead.getPaymentDate() != null && !lead.getPaymentDate().trim().isEmpty())
+                    .collect(Collectors.toList());
+        }
+
+        return projections;
+    }
+
+    private CompanyDashboardDTO calculateCompanyMetrics(List<KanbanLeadProjection> pipelineLeads,
+                                                        List<KanbanLeadProjection> performanceLeads,
+                                                        Set<String> convertedStageIds,
+                                                        Set<String> lostStageIds) {
+        // Filter converted leads for entire company from performance dataset
+        List<KanbanLeadProjection> convertedPerformanceLeads = performanceLeads.stream()
                 .filter(lead -> convertedStageIds.contains(lead.getStageId()))
                 .collect(Collectors.toList());
 
-        System.out.println("Company total leads: " + allLeads.size());
-        System.out.println("Company converted leads: " + convertedLeads.size());
+        System.out.println("Pipeline total leads: " + pipelineLeads.size());
+        System.out.println("Performance converted leads: " + convertedPerformanceLeads.size());
 
-        // Calculate company-level aggregated metrics
-        String avgDurationTime = calculateAvgDurationTime(allLeads, convertedStageIds, lostStageIds); // Placeholder
-        String conversionRate = calculateConversionRate(allLeads, convertedLeads);
-        Double avgDealValue = calculateAvgDealValue(convertedLeads);
-        String avgSalesCycle = calculateAvgSalesCycle(convertedLeads);
-        Double revenueWon = calculateRevenueWon(convertedLeads);
-        Integer dealsWon = convertedLeads.size();
-        List<PipelineStageDTO> salesPipelineFunnel = calculateCompanyPipelineFunnel(allLeads);
+        // Calculate pipeline metrics using pipeline leads
+        String avgDurationTime = calculateAvgDurationTime(pipelineLeads, convertedStageIds, lostStageIds);
+        List<PipelineStageDTO> salesPipelineFunnel = calculateCompanyPipelineFunnel(pipelineLeads);
 
-        return new CompanyDashboardDTO(
-                avgDurationTime,
-                conversionRate,
-                avgDealValue,
-                avgSalesCycle,
-                revenueWon,
-                dealsWon,
-                salesPipelineFunnel,
-                new ArrayList<>() // employees will be set separately
-        );
+        // Calculate performance metrics using performance leads
+        String conversionRate = calculateConversionRate(performanceLeads, convertedPerformanceLeads);
+        Double avgDealValue = calculateAvgDealValue(convertedPerformanceLeads);
+        String avgSalesCycle = calculateAvgSalesCycle(convertedPerformanceLeads);
+        Double revenueWon = calculateRevenueWon(convertedPerformanceLeads);
+        Integer dealsWon = convertedPerformanceLeads.size();
+
+        return CompanyDashboardDTO.builder()
+                .avgDurationTime(avgDurationTime)
+                .conversionRate(conversionRate)
+                .avgDealValue(avgDealValue)
+                .avgSalesCycle(avgSalesCycle)
+                .revenueWon(revenueWon)
+                .dealsWon(dealsWon)
+                .salesPipelineFunnel(salesPipelineFunnel)
+                .employees(new ArrayList<>())
+                .build();
     }
 
-    private List<EmployeePerformanceDTO> calculateEmployeePerformance(List<KanbanLeadProjection> allLeads,
+    private List<EmployeePerformanceDTO> calculateEmployeePerformance(List<KanbanLeadProjection> performanceLeads,
                                                                       Set<String> convertedStageIds) {
-
         // Group leads by sales rep
-        Map<String, List<KanbanLeadProjection>> leadsBySalesRep = allLeads.stream()
+        Map<String, List<KanbanLeadProjection>> leadsBySalesRep = performanceLeads.stream()
                 .filter(lead -> lead.getSalesRep() != null && !lead.getSalesRep().trim().isEmpty())
                 .collect(Collectors.groupingBy(KanbanLeadProjection::getSalesRep));
 
@@ -153,43 +358,46 @@ public class DashboardService {
                             .average()
                             .orElse(0.0);
 
-                    System.out.println("Employee " + salesRep + ": " + dealsWon + " deals,revenue:" + revenueWon + " ,avg value: " + avgDealValue);
+                    System.out.println("Employee " + salesRep + ": " + dealsWon + " deals, revenue:" + revenueWon + " ,avg value: " + avgDealValue);
 
-                    return new EmployeePerformanceDTO(salesRep, dealsWon, avgDealValue,revenueWon);
+                    return new EmployeePerformanceDTO(salesRep, dealsWon, avgDealValue, revenueWon);
                 })
-                .sorted((a, b) -> Double.compare(b.getRevenueWon(), a.getRevenueWon())) // Sort by deals won desc
+                .sorted((a, b) -> Double.compare(b.getRevenueWon(), a.getRevenueWon())) // Sort by revenue won desc
                 .collect(Collectors.toList());
     }
 
-    private SalesRepMetricsDTO calculateMetricsForSalesRep(List<KanbanLeadProjection> repLeads,
-                                                           Set<String> convertedStageIds) {
-        Set<String> lostStageIds = getLostStageIds();
-
-        // Filter converted leads for this sales rep
-        List<KanbanLeadProjection> convertedLeads = repLeads.stream()
+    private SalesRepMetricsDTO calculateMetricsForSalesRep(List<KanbanLeadProjection> pipelineLeads,
+                                                           List<KanbanLeadProjection> performanceLeads,
+                                                           Set<String> convertedStageIds,
+                                                           Set<String> lostStageIds) {
+        // Filter converted leads for this sales rep from performance dataset
+        List<KanbanLeadProjection> convertedPerformanceLeads = performanceLeads.stream()
                 .filter(lead -> convertedStageIds.contains(lead.getStageId()))
                 .collect(Collectors.toList());
 
-        System.out.println("Rep converted leads: " + convertedLeads.size());
+        System.out.println("Pipeline total leads: " + pipelineLeads.size());
+        System.out.println("Performance converted leads: " + convertedPerformanceLeads.size());
 
-        // Calculate metrics
-        String avgDurationTime = calculateAvgDurationTime(repLeads, convertedStageIds, lostStageIds); // Placeholder
-        String conversionRate = calculateConversionRate(repLeads, convertedLeads);
-        Double avgDealValue = calculateAvgDealValue(convertedLeads);
-        String avgSalesCycle = calculateAvgSalesCycle(convertedLeads);
-        Double revenueWon = calculateRevenueWon(convertedLeads);
-        Integer dealsWon = convertedLeads.size();
-        List<PipelineStageDTO> salesPipelineFunnel = calculatePipelineFunnel(repLeads);
+        // Calculate pipeline metrics using pipeline leads
+        String avgDurationTime = calculateAvgDurationTime(pipelineLeads, convertedStageIds, lostStageIds);
+        List<PipelineStageDTO> salesPipelineFunnel = calculatePipelineFunnel(pipelineLeads);
 
-        return new SalesRepMetricsDTO(
-                avgDurationTime,
-                conversionRate,
-                avgDealValue,
-                avgSalesCycle,
-                revenueWon,
-                dealsWon,
-                salesPipelineFunnel
-        );
+        // Calculate performance metrics using performance leads
+        String conversionRate = calculateConversionRate(performanceLeads, convertedPerformanceLeads);
+        Double avgDealValue = calculateAvgDealValue(convertedPerformanceLeads);
+        String avgSalesCycle = calculateAvgSalesCycle(convertedPerformanceLeads);
+        Double revenueWon = calculateRevenueWon(convertedPerformanceLeads);
+        Integer dealsWon = convertedPerformanceLeads.size();
+
+        return SalesRepMetricsDTO.builder()
+                .avgDurationTime(avgDurationTime)
+                .conversionRate(conversionRate)
+                .avgDealValue(avgDealValue)
+                .avgSalesCycle(avgSalesCycle)
+                .revenueWon(revenueWon)
+                .dealsWon(dealsWon)
+                .salesPipelineFunnel(salesPipelineFunnel)
+                .build();
     }
 
     // Company pipeline funnel (all leads in company)
@@ -301,7 +509,7 @@ public class DashboardService {
         return String.format("%.1f months", avgMonths);
     }
 
-    // Add the missing calculateRevenueWon method:
+    // Revenue Won = Sum(finalQuotation) for converted leads
     private Double calculateRevenueWon(List<KanbanLeadProjection> convertedLeads) {
         double revenue = convertedLeads.stream()
                 .map(KanbanLeadProjection::getFinalQuotation)
@@ -326,6 +534,7 @@ public class DashboardService {
         System.out.println("Found converted stage IDs: " + convertedIds);
         return convertedIds;
     }
+
     private Set<String> getLostStageIds() {
         List<PipelineStage> allStages = Optional.ofNullable(pipelineStageRepository.findAll())
                 .orElse(Collections.emptyList());
@@ -339,7 +548,8 @@ public class DashboardService {
         System.out.println("Found lost stage IDs: " + lostIds);
         return lostIds;
     }
-    // Updated calculateAvgDurationTime method
+
+    // Duration Time = time from creation to either conversion or loss
     private String calculateAvgDurationTime(List<KanbanLeadProjection> allLeads,
                                             Set<String> convertedStageIds,
                                             Set<String> lostStageIds) {

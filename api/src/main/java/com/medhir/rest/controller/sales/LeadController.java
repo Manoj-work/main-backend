@@ -19,10 +19,12 @@ import com.medhir.rest.service.employee.EmployeeService;
 import com.medhir.rest.utils.MinioService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -395,12 +397,32 @@ public LeadResponseDTO updateActivityWithFile(
 //        return leadService.getKanbanLeadsForBoard();
 //    }
 
-    @GetMapping("/kanban-cards/{companyId}")
-    public List<LeadService.KanbanStageGroupDTO> getKanbanLeads(
-            @PathVariable String companyId,
-            @RequestParam(value = "assignedSalesRep", required = false) String assignedSalesRep) {
-        return leadService.getKanbanLeadsForBoard(companyId, assignedSalesRep);
-    }
+//    @GetMapping("/kanban-cards/{companyId}")
+//    public List<LeadService.KanbanStageGroupDTO> getKanbanLeads(
+//            @PathVariable String companyId,
+//            @RequestParam(value = "assignedSalesRep", required = false) String assignedSalesRep) {
+//        return leadService.getKanbanLeadsForBoard(companyId, assignedSalesRep);
+//    }
+@GetMapping("/kanban-cards/{companyId}")
+public List<LeadService.KanbanStageGroupDTO> getKanbanLeads(
+        @PathVariable String companyId,
+        @RequestParam(value = "assignedSalesRep", required = false) String assignedSalesRep,
+        @RequestParam(value = "formTypes", required = false) List<FormType> formTypes,
+        @RequestParam(value = "startDate", required = false)
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+        @RequestParam(value = "endDate", required = false)
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
+) {
+    return leadService.getKanbanLeadsForBoard(companyId, assignedSalesRep, formTypes, startDate, endDate);
+}
+//@GetMapping("/kanban-cards/{companyId}")
+//public List<LeadService.KanbanStageGroupDTO> getKanbanLeads(
+//        @PathVariable String companyId,
+//        @RequestParam(value = "assignedSalesRep", required = false) String assignedSalesRep,
+//        @RequestParam(value = "formTypes", required = false) List<FormType> formTypes
+//) {
+//    return leadService.getKanbanLeadsForBoard(companyId, assignedSalesRep, formTypes);
+//}
     @GetMapping("/dashboard/{companyId}")
     public Map<String, Object> getDashboard(
             @PathVariable String companyId,

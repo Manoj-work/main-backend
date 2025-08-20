@@ -98,3 +98,7 @@ public interface LeadRepository extends MongoRepository<LeadModel, String> {
     List<LeadModel> findByCompanyIdAndSalesRep(String companyId, String salesRep);
     List<LeadModel> findByCompanyIdAndSalesRepAndStageId(String companyId, String salesRep, String stageId);
 }
+
+
+
+

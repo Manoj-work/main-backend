@@ -1541,7 +1541,6 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
                 .filter(lead -> lead.getCustomerId() != null) // skip bad data
                 .map(lead -> new LeadProjectCustomerResponseDTO(
                         lead.getLeadId(),
-                        lead.getProjectName(),
                         lead.getProjectId(),
                         lead.getCustomerId(),
                         lead.getName(),

@@ -1,0 +1,74 @@
+server:
+  port: 9090
+
+spring:
+  application:
+    name: gateway-service
+
+  cloud:
+    gateway:
+      routes:
+        - id: attendance-service
+          uri: lb://ATTENDANCE   # serviceId must match Eureka registration name
+          predicates:
+            - Path=/attendance/**
+          # no StripPrefix, backend expects /attendance
+
+        - id: minio-service
+          uri: lb://MINIO-SERVICE
+          predicates:
+            - Path=/minio/**
+          filters:
+            - StripPrefix=1
+
+        - id: face-recognition-service
+          uri: lb://FACE-RECOGNITION
+          predicates:
+            - Path=/face-recognition/**
+          filters:
+            - StripPrefix=1
+
+        - id: backend-main
+          uri: lb://API
+          predicates:
+            - Path=/api/**
+          filters:
+            - StripPrefix=1
+
+      globalcors:
+        corsConfigurations:
+          '[/**]':
+            allowedOrigins:
+              - "http://192.168.0.200:3000"
+              - "http://localhost:3000"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - PATCH
+            allowedHeaders: "*"
+            allowCredentials: true
+
+    loadbalancer:
+      cache:
+        enabled: true
+        caffeine:
+          spec: expireAfterWrite=30s,maximumSize=1000
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://192.168.0.200:8480/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+
+  instance:
+    prefer-ip-address: true
+    ip-address: 192.168.0.200
+
+logging:
+  level:
+    org.springframework.cloud.gateway: INFO
+    org.springframework.cloud.loadbalancer: DEBUG
+    org.springframework.cache: DEBUG

@@ -30,6 +30,13 @@ public class SecurityConfig {
     @Value("${frontend.testUrl:}")
     private String backendTestUrl;
 
+
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
+
+    public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) {
+        this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+    }
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -37,6 +44,14 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                                .requestMatchers(
+                                        "/auth/**",
+                                        "/api/auth/**",
+                                        "/actuator/**",
+                                        "/api/payroll-freeze-status/**" // used by attendance service TODO : change it grpc for interservice communication
+//                                "/leads/**",
+//                                "/pipeline-stages/**"
+                                ).permitAll()
                         .requestMatchers("/admin/**").hasRole("SUPERADMIN")
                         .requestMatchers("/manager/**").hasRole("MANAGER")
                         .requestMatchers("/superadmin/**").hasRole("SUPERADMIN")

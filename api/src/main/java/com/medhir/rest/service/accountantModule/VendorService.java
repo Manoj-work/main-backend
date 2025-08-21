@@ -137,9 +137,9 @@ public VendorModel createVendor(VendorModel vendor, MultipartFile gstDocument, M
         // Check if company exists
         companyService.getCompanyById(companyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + companyId));
-        return vendorRepository.findAll().stream()
-                .filter(v -> companyId.equals(v.getCompanyId()))
-                .toList();
+        
+        // Use the repository method instead of fetching all vendors
+        return vendorRepository.findByCompanyId(companyId);
     }
 
     public VendorModel updateVendorCredits(String vendorId, VendorCreditUpdateRequest request) {

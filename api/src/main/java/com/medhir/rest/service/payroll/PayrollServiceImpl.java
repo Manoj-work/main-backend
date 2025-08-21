@@ -2,6 +2,7 @@ package com.medhir.rest.service.payroll;
 
 import com.medhir.rest.dto.payroll.*;
 import com.medhir.rest.exception.PayrollGenerationException;
+import com.medhir.rest.exception.ResourceNotFoundException;
 import com.medhir.rest.mapper.payroll.PayrollMapper;
 import com.medhir.rest.model.attendance.DateWiseAttendance;
 import com.medhir.rest.model.employee.EmployeeModel;
@@ -23,6 +24,7 @@ import com.medhir.rest.service.settings.DepartmentService;
 import com.medhir.rest.service.employee.EmployeeAdvanceService;
 import com.medhir.rest.service.ArrearsService;
 import com.medhir.rest.model.Arrears;
+import com.medhir.rest.service.settings.CompanyPayrollFreezeStatusService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -54,14 +56,18 @@ public class PayrollServiceImpl implements PayrollService {
     private final DepartmentService departmentService;
     private final EmployeeAdvanceService employeeAdvanceService;
     private final ArrearsService arrearsService;
+    private final CompanyPayrollFreezeStatusService payrollFreezeService;
 
     @Override
     public PayrollGenerationResponseDTO generatePayroll(PayrollRequestDTO requestDTO) {
         log.info("Starting payroll generation for company: {}, year: {}, month: {}", 
                 requestDTO.getCompanyId(), requestDTO.getYear(), requestDTO.getMonth());
 
-        // Validate payroll generation dates
-        validatePayrollGenerationDates(requestDTO.getCompanyId(), requestDTO.getYear(), requestDTO.getMonth());
+        // Validate payroll generation against freeze rules
+        validatePayrollGenerationAgainstFreeze(requestDTO.getCompanyId(), requestDTO.getYear(), requestDTO.getMonth());
+
+        // Check if payroll settings exist for the company
+        CompanyPayrollSettingsModel companySettings = validateAndGetPayrollSettings(requestDTO.getCompanyId());
 
         // Check if payroll generation is already in progress
         String statusId = PayrollGenerationStatusModel.generateId(
@@ -93,7 +99,7 @@ public class PayrollServiceImpl implements PayrollService {
 
         for (EmployeeModel employee : employees) {
             try {
-                PayrollModel payrollModel = calculateEmployeePayroll(employee, requestDTO.getYear(), requestDTO.getMonth());
+                PayrollModel payrollModel = calculateEmployeePayroll(employee, requestDTO.getYear(), requestDTO.getMonth(), companySettings);
                 if (payrollModel != null) {
                     payrollRepository.save(payrollModel);
                     
@@ -289,40 +295,17 @@ public class PayrollServiceImpl implements PayrollService {
     }
 
     /**
-     * Validate if payroll generation is allowed based on company settings
+     * Validate if payroll generation is allowed based on freeze rules
      */
-    private void validatePayrollGenerationDates(String companyId, int year, int month) {
-        CompanyPayrollSettingsModel settings = companyPayrollSettingsRepository.findByCompanyId(companyId)
-                .orElseGet(() -> {
-                    log.warn("No payroll settings found for company: {}. Using default settings for validation.", companyId);
-                    return getDefaultPayrollSettings(companyId);
-                });
-
-        // Check if payroll generation is enabled for this month
-        if (!settings.isPayrollGenerationAllowed(year, month)) {
-            LocalDate currentDate = LocalDate.now();
-            LocalDate enablementDate = LocalDate.of(currentDate.getYear(), currentDate.getMonth(), settings.getPayrollEnablementDate());
-            LocalDate previousMonth = currentDate.minusMonths(1);
-            
-            throw new PayrollGenerationException(
-                String.format("Payroll generation is not allowed. Enablement date: %d of current month, Current date: %s, Target month: %d-%d, Previous month: %d-%d", 
-                    settings.getPayrollEnablementDate(), currentDate, year, month, 
-                    previousMonth.getYear(), previousMonth.getMonthValue())
-            );
+    private void validatePayrollGenerationAgainstFreeze(String companyId, int year, int month) {
+        log.info("Validating payroll generation against freeze rules for company: {}, year: {}, month: {}", 
+                companyId, year, month);
+        
+        // Check if payroll is frozen for this month/year
+        if (payrollFreezeService.isPayrollFrozen(companyId, year, month)) {
+            throw new PayrollGenerationException("Cannot generate payroll - payroll is frozen for this period");
         }
-
-        // Check if payroll generation is frozen
-        if (settings.isPayrollGenerationFrozen(year, month)) {
-            LocalDate currentDate = LocalDate.now();
-            LocalDate enablementDate = LocalDate.of(currentDate.getYear(), currentDate.getMonth(), settings.getPayrollEnablementDate());
-            LocalDate freezeDate = enablementDate.plusDays(settings.getFreezeAfterDays());
-            
-            throw new PayrollGenerationException(
-                String.format("Payroll generation is frozen. Enablement date: %s, Freeze date: %s, Current date: %s", 
-                    enablementDate, freezeDate, currentDate)
-            );
-        }
-
+        
         log.info("Payroll generation validation passed for company: {}, year: {}, month: {}", companyId, year, month);
     }
 
@@ -344,9 +327,20 @@ public class PayrollServiceImpl implements PayrollService {
     }
 
     /**
+     * Validate and get payroll settings for a company.
+     * Throws ResourceNotFoundException if no settings are found.
+     */
+    private CompanyPayrollSettingsModel validateAndGetPayrollSettings(String companyId) {
+        return companyPayrollSettingsRepository.findByCompanyId(companyId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                    String.format("No payroll settings found for company: %s. Please configure payroll settings.", companyId)
+                ));
+    }
+
+    /**
      * Calculate payroll for a specific employee
      */
-    private PayrollModel calculateEmployeePayroll(EmployeeModel employee, int year, int month) {
+    private PayrollModel calculateEmployeePayroll(EmployeeModel employee, int year, int month, CompanyPayrollSettingsModel companySettings) {
         String employeeId = employee.getEmployeeId();
         int daysInMonth = YearMonth.of(year, month).lengthOfMonth();
 
@@ -388,7 +382,7 @@ public class PayrollServiceImpl implements PayrollService {
         }
 
         // Calculate salary components
-        PayrollCalculationResult calculationResult = calculateSalaryComponents(monthlyCTC, paidDaysResult.getPaidDays(), daysInMonth, employee.getCompanyId(), employeeId, month, year, employee);
+        PayrollCalculationResult calculationResult = calculateSalaryComponents(monthlyCTC, paidDaysResult.getPaidDays(), daysInMonth, employee.getCompanyId(), employeeId, month, year, employee, companySettings);
 
         // Calculate pro-rated reimbursements
         float fuelReimbursementThisMonth = (fuelReimbursements / daysInMonth) * paidDaysResult.getPaidDays();
@@ -1058,13 +1052,7 @@ public class PayrollServiceImpl implements PayrollService {
     /**
      * Calculate salary components based on monthly CTC and paid days
      */
-    private PayrollCalculationResult calculateSalaryComponents(float monthlyCTC, float paidDays, int daysInMonth, String companyId, String employeeId, int month, int year, EmployeeModel employee) {
-        // Fetch company payroll settings
-        CompanyPayrollSettingsModel companySettings = companyPayrollSettingsRepository.findByCompanyId(companyId)
-                .orElseGet(() -> {
-                    log.warn("No payroll settings found for company: {}. Using default values.", companyId);
-                    return getDefaultPayrollSettings(companyId);
-                });
+    private PayrollCalculationResult calculateSalaryComponents(float monthlyCTC, float paidDays, int daysInMonth, String companyId, String employeeId, int month, int year, EmployeeModel employee, CompanyPayrollSettingsModel companySettings) {
         
         log.info("Using payroll settings for company: {} - Basic: {}%, HRA: {}%, PF: {}%, PF Cap: {}", 
                 companyId, companySettings.getBasicPercentage(), companySettings.getHraPercentage(), 

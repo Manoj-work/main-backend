@@ -1,5 +1,5 @@
 plugins {
-    id("org.springframework.boot") version "3.4.0"  // Use the same Boot version as your other services
+    id("org.springframework.boot") version "3.2.0" //  Match Boot version used across services
     id("io.spring.dependency-management") version "1.1.0"
     id("java")
 }
@@ -12,13 +12,19 @@ repositories {
     mavenCentral()
 }
 
-extra["springCloudVersion"] = "2024.0.0" // Match Spring Boot 3.2.x with Spring Cloud 2023.x
+extra["springCloudVersion"] = "2023.0.3" // Compatible with Boot 3.2.x
 
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webflux")
     implementation("org.springframework.cloud:spring-cloud-starter-netflix-eureka-client")
-    implementation ("org.springframework.cloud:spring-cloud-starter-gateway")
+    implementation("org.springframework.cloud:spring-cloud-starter-gateway")
+    implementation("org.springframework.boot:spring-boot-starter-cache")
+    implementation("com.github.ben-manes.caffeine:caffeine")
+     // Add these two for JWT validation
+    implementation("org.springframework.boot:spring-boot-starter-security")
+    implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
+    implementation("org.springframework.boot:spring-boot-starter-oauth2-client")
 }
 
 dependencyManagement {

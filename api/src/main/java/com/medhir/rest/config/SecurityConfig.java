@@ -48,7 +48,8 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/auth/**",
                                 "/api/auth/**",
-                                "/actuator/**"
+                                "/actuator/**",
+                                "/api/payroll-freeze-status/**" // used by attendance service TODO : change it grpc for interservice communication
 //                                "/leads/**",
 //                                "/pipeline-stages/**"
                         ).permitAll()

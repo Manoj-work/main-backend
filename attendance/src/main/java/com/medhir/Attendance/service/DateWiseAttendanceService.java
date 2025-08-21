@@ -5,8 +5,8 @@ import com.medhir.Attendance.dto.BulkDateAttendanceRequest;
 import com.medhir.Attendance.dto.CompanyMonthlyAttendanceResponse;
 import com.medhir.Attendance.dto.ManagerMonthlyAttendanceResponse;
 import com.medhir.Attendance.dto.EmployeeMonthlyAttendanceResponse;
-import com.medhir.Attendance.exception.AttendanceUpdateException;
 import com.medhir.Attendance.exception.DateWiseAttendanceException;
+import com.medhir.Attendance.exception.PayrollFreezeException;
 import com.medhir.Attendance.model.DepartmentModel;
 import com.medhir.Attendance.model.Employee;
 import com.medhir.Attendance.model.DateWiseAttendance;
@@ -38,7 +38,7 @@ public class DateWiseAttendanceService {
     private DepartmentRepository departmentRepository;
     
     @Autowired
-    private AttendanceUpdateValidationService validationService;
+    private PayrollFreezeClientService payrollFreezeClientService;
 
     /**
      * Create or update attendance for a specific date and employee
@@ -407,8 +407,14 @@ public class DateWiseAttendanceService {
             int month = localDate.getMonthValue();
             int day = localDate.getDayOfMonth();
             
-            // Validate attendance update for this date
-            validationService.validateAttendanceUpdate(updatedBy, localDate);
+            // Get company ID from the updatedBy user
+            String companyId = getCompanyIdFromUser(updatedBy);
+            if (companyId == null) {
+                throw new DateWiseAttendanceException("Cannot determine company ID for user: " + updatedBy);
+            }
+            
+            // Check payroll freeze status
+            payrollFreezeClientService.checkPayrollFreezeStatus(companyId, year, month);
             
             String id = DateWiseAttendance.generateId(year, month, day);
             
@@ -453,8 +459,8 @@ public class DateWiseAttendanceService {
             }
             
             return repository.save(dateWiseAttendance);
-        } catch (AttendanceUpdateException e) {
-            log.error("Attendance update validation failed for date {}: {}", date, e.getMessage());
+        } catch (PayrollFreezeException e) {
+            log.error("Payroll freeze validation failed for date {}: {}", date, e.getMessage());
             throw e;
         } catch (Exception e) {
             log.error("Error updating bulk date attendance for date {}: {}", date, e.getMessage());
@@ -469,14 +475,27 @@ public class DateWiseAttendanceService {
         try {
             List<DateWiseAttendance> updatedAttendances = new ArrayList<>();
             
+            // Get company ID from the updatedBy user
+            String companyId = getCompanyIdFromUser(updatedBy);
+            if (companyId == null) {
+                throw new DateWiseAttendanceException("Cannot determine company ID for user: " + updatedBy);
+            }
+            
             // Collect all dates for validation
             List<LocalDate> targetDates = new ArrayList<>();
             for (String date : dateStatusMap.keySet()) {
                 targetDates.add(LocalDate.parse(date));
             }
             
-            // Validate attendance update for all dates
-            validationService.validateAttendanceUpdateForMultipleDates(updatedBy, targetDates);
+            // Check payroll freeze status for all dates
+            if (!targetDates.isEmpty()) {
+                // Get the first date to check freeze status (assuming all dates are in the same month)
+                LocalDate firstDate = targetDates.get(0);
+                int year = firstDate.getYear();
+                int month = firstDate.getMonthValue();
+                
+                payrollFreezeClientService.checkPayrollFreezeStatus(companyId, year, month);
+            }
             
             for (Map.Entry<String, String> entry : dateStatusMap.entrySet()) {
                 String date = entry.getKey();
@@ -528,8 +547,8 @@ public class DateWiseAttendanceService {
             }
             
             return updatedAttendances;
-        } catch (AttendanceUpdateException e) {
-            log.error("Attendance update validation failed for employee {}: {}", employeeId, e.getMessage());
+        } catch (PayrollFreezeException e) {
+            log.error("Payroll freeze validation failed for employee {}: {}", employeeId, e.getMessage());
             throw e;
         } catch (Exception e) {
             log.error("Error updating bulk employee attendance for employee {}: {}", employeeId, e.getMessage());
@@ -992,6 +1011,23 @@ public class DateWiseAttendanceService {
         } catch (Exception e) {
             log.error("Error checking joining date for employee {}: {}", employeeId, e.getMessage());
             return false;
+        }
+    }
+
+    /**
+     * Helper method to get company ID from user
+     */
+    private String getCompanyIdFromUser(String updatedBy) {
+        try {
+            Optional<Employee> employeeOpt = employeeRepository.findByEmployeeId(updatedBy);
+            if (employeeOpt.isPresent()) {
+                return employeeOpt.get().getCompanyId();
+            }
+            log.warn("User {} not found in employee repository, cannot determine company ID.", updatedBy);
+            return null;
+        } catch (Exception e) {
+            log.error("Error getting company ID for user {}: {}", updatedBy, e.getMessage());
+            return null;
         }
     }
 } 

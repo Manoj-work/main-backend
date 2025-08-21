@@ -46,7 +46,6 @@ public class AttendanceController {
         return ResponseEntity.ok(result);
     }
 
-
     @PostMapping("employee/checkout")
     public ResponseEntity<String> checkOut(@RequestParam String employeeId) {
         return ResponseEntity.ok(attendanceService.checkOut(employeeId));

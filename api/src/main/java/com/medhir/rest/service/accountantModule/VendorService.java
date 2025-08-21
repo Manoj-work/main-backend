@@ -61,6 +61,9 @@ public VendorModel createVendor(VendorModel vendor, MultipartFile gstDocument, M
     validateGstin(vendor.getGstin());
 
     vendor.setVendorId("VID" + snowflakeIdGenerator.nextId());
+    if (vendor.getVendorTag() != null && !vendor.getVendorTag().isEmpty()) {
+        vendor.setVendorTag(vendor.getVendorTag());
+    }
 
     // Upload GST Document
     if (gstDocument != null && !gstDocument.isEmpty()) {
@@ -106,7 +109,10 @@ public VendorModel createVendor(VendorModel vendor, MultipartFile gstDocument, M
         if (updatedVendor.getMobile() != null) existingVendor.setMobile(updatedVendor.getMobile());
         if (updatedVendor.getEmail() != null) existingVendor.setEmail(updatedVendor.getEmail());
         if (updatedVendor.getBankDetails() != null) existingVendor.setBankDetails(updatedVendor.getBankDetails());
-        if (updatedVendor.getVendorTag() != null) existingVendor.setVendorTag(updatedVendor.getVendorTag());
+//        if (updatedVendor.getVendorTag() != null) existingVendor.setVendorTag(updatedVendor.getVendorTag());
+        if (updatedVendor.getVendorTag() != null && !updatedVendor.getVendorTag().isEmpty()) {
+            existingVendor.setVendorTag(updatedVendor.getVendorTag());
+        }
         if( updatedVendor.getTdsPercentage()!= null) existingVendor.setTdsPercentage(updatedVendor.getTdsPercentage());
 //         Handle GST document update
         if (gstDocument != null && !gstDocument.isEmpty()) {

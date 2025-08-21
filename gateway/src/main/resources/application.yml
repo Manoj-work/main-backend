@@ -10,7 +10,7 @@ spring:
       resource-server:
         jwt:
           issuer-uri: http://192.168.0.200:8080
-
+          audiences: 333030405429003079
   cloud:
     gateway:
       # Global filters applied to all routes

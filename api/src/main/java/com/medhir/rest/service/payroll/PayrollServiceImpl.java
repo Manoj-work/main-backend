@@ -2,6 +2,7 @@ package com.medhir.rest.service.payroll;
 
 import com.medhir.rest.dto.payroll.*;
 import com.medhir.rest.exception.PayrollGenerationException;
+import com.medhir.rest.exception.ResourceNotFoundException;
 import com.medhir.rest.mapper.payroll.PayrollMapper;
 import com.medhir.rest.model.attendance.DateWiseAttendance;
 import com.medhir.rest.model.employee.EmployeeModel;
@@ -1041,8 +1042,7 @@ public class PayrollServiceImpl implements PayrollService {
         // Fetch company payroll settings
         CompanyPayrollSettingsModel companySettings = companyPayrollSettingsRepository.findByCompanyId(companyId)
                 .orElseGet(() -> {
-                    log.warn("No payroll settings found for company: {}. Using default values.", companyId);
-                    return getDefaultPayrollSettings(companyId);
+                    throw new ResourceNotFoundException("No payroll settings found for company , configure the payroll settings");
                 });
         
         log.info("Using payroll settings for company: {} - Basic: {}%, HRA: {}%, PF: {}%, PF Cap: {}", 

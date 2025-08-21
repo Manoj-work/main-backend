@@ -88,7 +88,7 @@ public class LeadService {
         if (dto.getName() != null) lead.setName(dto.getName());
         if (dto.getContactNumber() != null) lead.setContactNumber(dto.getContactNumber());
         if (dto.getEmail() != null) lead.setEmail(dto.getEmail());
-        if (dto.getProjectType() != null) lead.setProjectType(dto.getProjectType());
+        if (dto.getPropertyType() != null) lead.setPropertyType(dto.getPropertyType());
 
         if (dto.getAddress() != null) lead.setAddress(dto.getAddress());
         if (dto.getArea() != null) lead.setArea(dto.getArea());
@@ -140,7 +140,7 @@ public class LeadService {
         if (dto.getIsFreeze() != null) lead.setIsFreeze(dto.getIsFreeze());
         if (dto.getDesignTimeline() != null) lead.setDesignTimeline(dto.getDesignTimeline());
         if (dto.getFloorPlan() != null) lead.setFloorPlan(dto.getFloorPlan());
-        if (dto.getProjectName() != null) lead.setProjectName(dto.getProjectName());
+        if (dto.getPropertyName() != null) lead.setPropertyName(dto.getPropertyName());
         if (dto.getCompanyId() != null) lead.setCompanyId(dto.getCompanyId());
         if (dto.getRequirements() != null) lead.setRequirements(dto.getRequirements());
         if (dto.getGst() != null) lead.setGst(dto.getGst());
@@ -290,7 +290,7 @@ public class LeadService {
         }
         return leadRepository.save(existingLead);
     }
-    public LeadModel updateLeadagain(String leadId, LeadRequestDTO dto,MultipartFile freezingAmountProofFile) {
+    public LeadModel updateLeadAgain(String leadId, LeadRequestDTO dto,MultipartFile freezingAmountProofFile) {
         LeadModel existingLead = getLeadByLeadId(leadId);
         assignLeadFields(existingLead, dto);
         if (freezingAmountProofFile != null && !freezingAmountProofFile.isEmpty()) {
@@ -1209,6 +1209,8 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         private String paymentDate;
         private String dateOfLost;
         private String dateOfJunk;
+        private Float finalQuotation;
+        private Float signupAmount;
         // getters and setters
         public String getLeadId() { return leadId; }
         public void setLeadId(String leadId) { this.leadId = leadId; }
@@ -1240,6 +1242,10 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         public void setDateOfLost(String dateOfLost) { this.dateOfLost = dateOfLost; }
         public String getDateOfJunk() { return dateOfJunk; }
         public void setDateOfJunk(String dateOfJunk) { this.dateOfJunk = dateOfJunk; }
+        public Float getFinalQuotation() { return finalQuotation; }
+        public void setFinalQuotation(Float  finalQuotation) { this.finalQuotation = finalQuotation; }
+        public Float getSignupAmount() { return signupAmount; }
+        public void setSignupAmount(Float  signupAmount) { this.signupAmount = signupAmount; }
     }
 
     public static class KanbanStageGroupDTO {
@@ -1440,6 +1446,8 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
             dto.setPaymentDate(p.getPaymentDate());
             dto.setDateOfLost(p.getDateOfLost());
             dto.setDateOfJunk(p.getDateOfJunk());
+            dto.setSignupAmount(p.getSignupAmount());
+            dto.setFinalQuotation(p.getFinalQuotation());
             if (p.getFinalQuotation() == null) {
                 dto.setIsFreeze(null);
             } else if (p.getFinalQuotation() > 0 && p.getFreezingAmount() == null) {
@@ -1541,7 +1549,6 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
                 .filter(lead -> lead.getCustomerId() != null) // skip bad data
                 .map(lead -> new LeadProjectCustomerResponseDTO(
                         lead.getLeadId(),
-                        lead.getProjectName(),
                         lead.getProjectId(),
                         lead.getCustomerId(),
                         lead.getName(),
@@ -1551,10 +1558,4 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
                 ))
                 .collect(Collectors.toList());
     }
-
-
-
-
-
-
 }

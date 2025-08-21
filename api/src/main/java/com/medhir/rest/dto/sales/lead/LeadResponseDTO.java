@@ -16,10 +16,11 @@ import java.util.List;
 public class LeadResponseDTO {
     private String companyId;
     private String leadId;
+    private String projectId;
     private String name;
     private String contactNumber;
     private String email;
-    private String projectType;
+    private String propertyType;
 
     private String address;
     private Float area;
@@ -34,7 +35,7 @@ public class LeadResponseDTO {
     private Boolean isFreeze;
     private String designTimeline;
     private String floorPlan;
-    private String projectName;
+    private String propertyName;
 
     private Float budget;
     private String designStyle;

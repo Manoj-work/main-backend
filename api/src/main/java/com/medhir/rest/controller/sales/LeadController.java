@@ -107,7 +107,7 @@ public LeadResponseDTO updateLead(
         LeadRequestDTO leadData = objectMapper.readValue(leadDataJson, LeadRequestDTO.class);
 
         return LeadMapper.mapToResponseDTO(
-                leadService.updateLeadagain(leadId, leadData, freezingAmountProofFile),
+                leadService.updateLeadAgain(leadId, leadData, freezingAmountProofFile),
                 pipelineStageService, employeeService
         );
     }

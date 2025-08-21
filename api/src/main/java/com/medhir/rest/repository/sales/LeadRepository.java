@@ -89,7 +89,7 @@ public interface LeadRepository extends MongoRepository<LeadModel, String> {
 
     // ========== EXISTING METHODS ==========
 
-    Optional<LeadModel> findByProjectName(String projectName);
+
     List<LeadModel> findAllByLeadIdIn(Set<String> leadIds);
     List<LeadModel> findAllByProjectIdIn(Set<String> projectIds);
     List<LeadModel> findByCompanyId(String companyId);

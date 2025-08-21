@@ -30,7 +30,7 @@ public class LeadModel {
     @Indexed(unique = true)
     private String leadId;
     private String customerId;
-    private String projectName;
+    private String propertyName;
     private String projectId;
     private String name;
     private String contactNumber;
@@ -50,7 +50,7 @@ public class LeadModel {
 
 
     private String email;
-    private String projectType;
+    private String propertyType;
 
     private String address;
     private Float area;

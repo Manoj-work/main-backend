@@ -4,34 +4,48 @@ server:
 spring:
   application:
     name: gateway-service
+
+  security:
+    oauth2:
+      resource-server:
+        jwt:
+          issuer-uri: http://192.168.0.200:8080
+
   cloud:
     gateway:
+      # Global filters applied to all routes
+      default-filters:
+        - TokenRelay
+
+      # Actual routes
       routes:
         - id: attendance-service
-          uri: lb://attendance
+          uri: lb://ATTENDANCE
           predicates:
             - Path=/attendance/**
-          # no StripPrefix here, since backend expects /attendance
+
         - id: minio-service
-          uri: lb://minio-service
+          uri: lb://MINIO-SERVICE
           predicates:
             - Path=/minio/**
           filters:
             - StripPrefix=1
+
         - id: face-recognition-service
           uri: lb://FACE-RECOGNITION
           predicates:
             - Path=/face-recognition/**
           filters:
             - StripPrefix=1
+
         - id: backend-main
-          uri: lb://api
+          uri: lb://API
           predicates:
             - Path=/api/**
           filters:
             - StripPrefix=1
 
-      global cors:
+      global-cors:
         corsConfigurations:
           '[/**]':
             allowedOrigins:
@@ -43,18 +57,29 @@ spring:
               - PUT
               - DELETE
               - PATCH
-            allowedHeaders:
-              - "*"
+            allowedHeaders: "*"
             allowCredentials: true
+
+    loadbalancer:
+      cache:
+        enabled: true
+        caffeine:
+          spec: expireAfterWrite=30s,maximumSize=1000
+
 eureka:
   client:
     service-url:
       defaultZone: http://192.168.0.200:8480/eureka/
     register-with-eureka: true
     fetch-registry: true
+
   instance:
     prefer-ip-address: true
     ip-address: 192.168.0.200
+
 logging:
   level:
     org.springframework.cloud.gateway: INFO
+    org.springframework.cloud.loadbalancer: DEBUG
+    org.springframework.cache: DEBUG
+    org.springframework.security: DEBUG

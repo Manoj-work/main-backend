@@ -66,6 +66,9 @@ public class PayrollServiceImpl implements PayrollService {
         // Validate payroll generation against freeze rules
         validatePayrollGenerationAgainstFreeze(requestDTO.getCompanyId(), requestDTO.getYear(), requestDTO.getMonth());
 
+        // Check if payroll settings exist for the company
+        CompanyPayrollSettingsModel companySettings = validateAndGetPayrollSettings(requestDTO.getCompanyId());
+
         // Check if payroll generation is already in progress
         String statusId = PayrollGenerationStatusModel.generateId(
                 requestDTO.getCompanyId(), requestDTO.getYear(), requestDTO.getMonth());
@@ -96,7 +99,7 @@ public class PayrollServiceImpl implements PayrollService {
 
         for (EmployeeModel employee : employees) {
             try {
-                PayrollModel payrollModel = calculateEmployeePayroll(employee, requestDTO.getYear(), requestDTO.getMonth());
+                PayrollModel payrollModel = calculateEmployeePayroll(employee, requestDTO.getYear(), requestDTO.getMonth(), companySettings);
                 if (payrollModel != null) {
                     payrollRepository.save(payrollModel);
                     
@@ -324,9 +327,20 @@ public class PayrollServiceImpl implements PayrollService {
     }
 
     /**
+     * Validate and get payroll settings for a company.
+     * Throws ResourceNotFoundException if no settings are found.
+     */
+    private CompanyPayrollSettingsModel validateAndGetPayrollSettings(String companyId) {
+        return companyPayrollSettingsRepository.findByCompanyId(companyId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                    String.format("No payroll settings found for company: %s. Please configure payroll settings.", companyId)
+                ));
+    }
+
+    /**
      * Calculate payroll for a specific employee
      */
-    private PayrollModel calculateEmployeePayroll(EmployeeModel employee, int year, int month) {
+    private PayrollModel calculateEmployeePayroll(EmployeeModel employee, int year, int month, CompanyPayrollSettingsModel companySettings) {
         String employeeId = employee.getEmployeeId();
         int daysInMonth = YearMonth.of(year, month).lengthOfMonth();
 
@@ -368,7 +382,7 @@ public class PayrollServiceImpl implements PayrollService {
         }
 
         // Calculate salary components
-        PayrollCalculationResult calculationResult = calculateSalaryComponents(monthlyCTC, paidDaysResult.getPaidDays(), daysInMonth, employee.getCompanyId(), employeeId, month, year, employee);
+        PayrollCalculationResult calculationResult = calculateSalaryComponents(monthlyCTC, paidDaysResult.getPaidDays(), daysInMonth, employee.getCompanyId(), employeeId, month, year, employee, companySettings);
 
         // Calculate pro-rated reimbursements
         float fuelReimbursementThisMonth = (fuelReimbursements / daysInMonth) * paidDaysResult.getPaidDays();
@@ -1038,12 +1052,7 @@ public class PayrollServiceImpl implements PayrollService {
     /**
      * Calculate salary components based on monthly CTC and paid days
      */
-    private PayrollCalculationResult calculateSalaryComponents(float monthlyCTC, float paidDays, int daysInMonth, String companyId, String employeeId, int month, int year, EmployeeModel employee) {
-        // Fetch company payroll settings
-        CompanyPayrollSettingsModel companySettings = companyPayrollSettingsRepository.findByCompanyId(companyId)
-                .orElseGet(() -> {
-                    throw new ResourceNotFoundException("No payroll settings found for company , configure the payroll settings");
-                });
+    private PayrollCalculationResult calculateSalaryComponents(float monthlyCTC, float paidDays, int daysInMonth, String companyId, String employeeId, int month, int year, EmployeeModel employee, CompanyPayrollSettingsModel companySettings) {
         
         log.info("Using payroll settings for company: {} - Basic: {}%, HRA: {}%, PF: {}%, PF Cap: {}", 
                 companyId, companySettings.getBasicPercentage(), companySettings.getHraPercentage(), 

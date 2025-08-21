@@ -143,7 +143,7 @@ public class LeaveApplicationService {
             
             // Check if payroll is frozen for this month/year
             if (payrollFreezeService.isPayrollFrozen(companyId, year, month)) {
-                throw new BadRequestException("Cannot apply leave for %s %d - payroll is frozen for this period");
+                throw new BadRequestException("Cannot apply leave, payroll is frozen for this period");
             }
         }
     }
@@ -158,7 +158,7 @@ public class LeaveApplicationService {
             
             // Check if payroll is frozen for this month/year
             if (payrollFreezeService.isPayrollFrozen(companyId, year, month)) {
-                throw new BadRequestException("Cannot update leave status - payroll is frozen for this period");
+                throw new BadRequestException("Cannot update leave status, payroll is frozen for this period");
             }
         }
     }

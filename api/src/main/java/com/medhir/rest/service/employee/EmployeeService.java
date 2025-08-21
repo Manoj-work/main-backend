@@ -29,6 +29,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.file.AccessDeniedException;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 import com.medhir.rest.dto.EmployeeDTO;
@@ -220,7 +221,8 @@ public class EmployeeService {
             String middleName,
             String lastName,
             String email,
-            String phone
+            String phone,
+            LocalDate joiningDate
     ) {
         EmployeeModel employee = new EmployeeModel();
         employee.setCompanyId(companyId);
@@ -231,6 +233,7 @@ public class EmployeeService {
         employee.setLastName(lastName);
         employee.setEmailPersonal(email);
         employee.setPhone(phone);
+        employee.setJoiningDate(joiningDate);
         String employeeId= generateAdminsId(companyId);
         employee.setEmployeeId(employeeId);
         employee.setReportingManager(employeeId);

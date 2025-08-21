@@ -5,7 +5,6 @@ import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
-import com.fasterxml.jackson.databind.JsonNode;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -25,29 +24,17 @@ public class CustomForm {
     @Field("companyId")
     private String companyId;
     
-    @Field("title")
-    private String title;
+    @Field("name")
+    private String name;
     
-    @Field("description")
-    private String description;
-    
-    @Field("categoryType")
-    private String categoryType; // "asset", "employee", "sales", "hr"
-    
-    @Field("categoryId")
-    private String categoryId; // For asset-specific forms
-    
-    @Field("formConfig")
-    private JsonNode formConfig; // JSON-based field definitions
+    @Field("assignedCategoryId")
+    private String assignedCategoryId;
+
+    @Field("assignedSubCategoryId")
+    private String assignedSubCategoryId;
     
     @Field("isActive")
     private Boolean isActive = true;
-    
-    @Field("createdBy")
-    private String createdBy;
-    
-    @Field("updatedBy")
-    private String updatedBy;
     
     @Field("createdAt")
     private LocalDateTime createdAt;
@@ -55,26 +42,12 @@ public class CustomForm {
     @Field("updatedAt")
     private LocalDateTime updatedAt;
     
-    // Legacy fields for backward compatibility
-    @Field("name")
-    private String name;
-    
-    @Field("assignedCategoryId")
-    private String assignedCategoryId;
-
-    // New: assigned sub-category under the category (for asset-specific forms)
-    @Field("assignedSubCategoryId")
-    private String assignedSubCategoryId;
-    
-    // Field for storing form fields (for compatibility with mapper)
     @Field("fields")
     private List<CustomFormField> fields;
     
-    public CustomForm(String title, String categoryType, String companyId, String createdBy) {
-        this.title = title;
-        this.categoryType = categoryType;
+    public CustomForm(String name, String companyId) {
+        this.name = name;
         this.companyId = companyId;
-        this.createdBy = createdBy;
         this.isActive = true;
         this.createdAt = LocalDateTime.now();
         this.updatedAt = LocalDateTime.now();
@@ -100,33 +73,6 @@ public class CustomForm {
     public String getCompanyId() { return companyId; }
     public void setCompanyId(String companyId) { this.companyId = companyId; }
     
-    public String getTitle() { return title; }
-    public void setTitle(String title) { this.title = title; }
-    
-    public String getDescription() { return description; }
-    public void setDescription(String description) { this.description = description; }
-    
-    public String getCategoryType() { return categoryType; }
-    public void setCategoryType(String categoryType) { this.categoryType = categoryType; }
-    
-    public String getCategoryId() { return categoryId; }
-    public void setCategoryId(String categoryId) { this.categoryId = categoryId; }
-    
-    public JsonNode getFormConfig() { return formConfig; }
-    public void setFormConfig(JsonNode formConfig) { this.formConfig = formConfig; }
-    
-    public String getCreatedBy() { return createdBy; }
-    public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
-    
-    public String getUpdatedBy() { return updatedBy; }
-    public void setUpdatedBy(String updatedBy) { this.updatedBy = updatedBy; }
-    
-    public LocalDateTime getCreatedAt() { return createdAt; }
-    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
-    
-    public LocalDateTime getUpdatedAt() { return updatedAt; }
-    public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
-    
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
     
@@ -135,6 +81,12 @@ public class CustomForm {
     
     public String getAssignedSubCategoryId() { return assignedSubCategoryId; }
     public void setAssignedSubCategoryId(String assignedSubCategoryId) { this.assignedSubCategoryId = assignedSubCategoryId; }
+    
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+    
+    public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
     
     public List<CustomFormField> getFields() { return fields; }
     public void setFields(List<CustomFormField> fields) { this.fields = fields; }
@@ -163,25 +115,11 @@ public class CustomForm {
         @Field("defaultValue")
         private String defaultValue;
         
-        @Field("validationRules")
-        private Map<String, Object> validationRules;
-        
         @Field("fieldOrder")
         private int fieldOrder;
         
         @Field("isActive")
         private boolean isActive;
-        
-        // For select, radio fields
-        @Field("options")
-        private String[] options;
-        
-        // For file fields
-        @Field("allowedFileTypes")
-        private String[] allowedFileTypes;
-        
-        @Field("maxFileSize")
-        private Long maxFileSize; // in bytes
         
         public CustomFormField(String fieldName, String fieldType, String fieldLabel, boolean isRequired, int fieldOrder) {
             this.fieldName = fieldName;

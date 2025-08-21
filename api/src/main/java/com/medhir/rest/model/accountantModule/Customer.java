@@ -28,7 +28,8 @@ public class Customer {
     private String customerName;
     private String companyId;
     private String companyName;
-    
+    @NotBlank(message="ProjectID is required")
+    private String projectId;
     @NotBlank(message = "Email is required")
     @Email(message = "Email should be valid")
     private String email;

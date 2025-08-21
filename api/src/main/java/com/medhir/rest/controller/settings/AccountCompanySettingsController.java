@@ -50,18 +50,27 @@ public class AccountCompanySettingsController {
         Optional<AccountCompanySettingsModel> updated = service.deleteBankAccountByAccountNumber(companyId, accountNumber);
         return updated.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
     }
-    @PutMapping("/{companyId}/update/{accountNumber}")
-    public ResponseEntity<AccountCompanySettingsModel> updateBankAccount(
-            @PathVariable String companyId,
-            @PathVariable String accountNumber,
-            @Valid @RequestBody AccountCompanySettingsModel.BankAccount updatedAccount) {
+//    @PutMapping("/{companyId}/update/{accountNumber}")
+//    public ResponseEntity<AccountCompanySettingsModel> updateBankAccount(
+//            @PathVariable String companyId,
+//            @PathVariable String accountNumber,
+//            @Valid @RequestBody AccountCompanySettingsModel.BankAccount updatedAccount) {
+//
+//        Optional<AccountCompanySettingsModel> updated = service.updateBankAccount(companyId, accountNumber, updatedAccount);
+//
+//        return updated
+//                .map(ResponseEntity::ok)
+//                .orElseGet(() -> ResponseEntity.notFound().build());
+//    }
+@PutMapping("/{companyId}/update/{accountNumber}")
+public ResponseEntity<AccountCompanySettingsModel> updateBankAccount(
+        @PathVariable String companyId,
+        @PathVariable String accountNumber,
+        @Valid @RequestBody AccountCompanySettingsModel.BankAccount updatedAccount) {
 
-        Optional<AccountCompanySettingsModel> updated = service.updateBankAccount(companyId, accountNumber, updatedAccount);
-
-        return updated
-                .map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.notFound().build());
-    }
-
+    Optional<AccountCompanySettingsModel> updated = service.updateBankAccount(companyId, accountNumber, updatedAccount);
+    return updated.map(ResponseEntity::ok)
+            .orElseGet(() -> ResponseEntity.notFound().build());
+}
 
 }

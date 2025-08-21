@@ -13,4 +13,7 @@ public interface VendorRepository extends MongoRepository<VendorModel, String> {
     Optional<VendorModel> findByVendorId(String vendorId);
 
     List<VendorModel> findByVendorIdIn(Set<String> vendorIds);
+    
+    // Add this method to filter vendors by company ID
+    List<VendorModel> findByCompanyId(String companyId);
 }

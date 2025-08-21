@@ -23,6 +23,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -87,6 +89,8 @@ public class CompanyOrchestratorService {
                 designation = designationService.createDesignation(designation);
                 log.info("Designation created with ID: {}", designation.getDesignationId());
 
+                LocalDate joiningDate = LocalDate.now(ZoneId.of("Asia/Kolkata"));
+
                 // 4. Create company head employees
                 Set<String> headEmployeeIds = new HashSet<>();
                 for (CompanyHeadDetailsDTO headDto : headsDto) {
@@ -101,7 +105,8 @@ public class CompanyOrchestratorService {
                                 headDto.getMiddleName(),
                                 headDto.getLastName(),
                                 headDto.getEmail(),
-                                headDto.getPhone()
+                                headDto.getPhone(),
+                                joiningDate
                         );
 
                         headEmployeeIds.add(headEmployee.getEmployeeId());

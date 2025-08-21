@@ -6,7 +6,9 @@ import com.medhir.rest.dto.accountantModule.receipt.ReceiptCreateDTO;
 import com.medhir.rest.dto.accountantModule.receipt.ReceiptResponse;
 import com.medhir.rest.dto.accountantModule.receipt.UnallocatedReceiptsResponse;
 import com.medhir.rest.model.accountantModule.Receipt;
+import com.medhir.rest.model.accountantModule.VendorModel;
 import com.medhir.rest.service.accountantModule.ReceiptService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -76,14 +78,16 @@ public class ReceiptController {
         return ResponseEntity.ok(receiptService.getReceiptsByProjectId(projectId, companyId));
     }
 
-    /**
-     * Get unallocated receipts for a specific project within a company
-     */
     @GetMapping("/unallocated/project/{projectId}")
     public ResponseEntity<UnallocatedReceiptsResponse> getUnallocatedReceipts(
             @PathVariable String projectId,
             @RequestParam String companyId) {
 
         return ResponseEntity.ok(receiptService.getUnallocatedReceipts(projectId, companyId));
+    }
+
+    @GetMapping("/company/{companyId}")
+    public ResponseEntity<List<Receipt>> geReceiptByCompanyId(@PathVariable String companyId) {
+        return ResponseEntity.ok(receiptService.getReceiptsByCompanyId(companyId));
     }
 }

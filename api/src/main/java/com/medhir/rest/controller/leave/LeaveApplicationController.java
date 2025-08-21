@@ -1,14 +1,9 @@
 package com.medhir.rest.controller.leave;
-
-import com.medhir.rest.exception.BadRequestException;
-import com.medhir.rest.exception.PermissionDeniedException;
-import com.medhir.rest.exception.ResourceNotFoundException;
 import com.medhir.rest.dto.leave.LeaveWithEmployeeDetails;
 import com.medhir.rest.dto.leave.UpdateLeaveStatusRequest;
 import com.medhir.rest.model.leave.LeaveModel;
 import com.medhir.rest.service.auth.JwtService;
 import com.medhir.rest.service.leave.LeaveApplicationService;
-import com.medhir.rest.service.leave.LeaveApplicationValidationService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,8 +21,6 @@ public class LeaveApplicationController {
     private LeaveApplicationService leaveApplicationService;
     @Autowired
     private JwtService jwtService;
-    @Autowired
-    private LeaveApplicationValidationService validationService;
 
     @PostMapping("/apply")
     public ResponseEntity<?> applyLeave(@Valid @RequestBody LeaveModel request) {

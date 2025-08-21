@@ -17,7 +17,7 @@ jobs:
         uses: actions/setup-java@v3
         with:
           distribution: 'temurin'
-          java-version: '21'  # Change this to match your JDK version
+          java-version: '21'
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
@@ -42,7 +42,7 @@ jobs:
               "body": " Auto-created after successful build and tests."
             }'
         env:
-          GITEA_URL: https://git.home.medhir.in      # ✅ your Gitea instance URL
-          OWNER: jadhav.manoj                              # ✅ your Gitea username
-          REPO: nayati-main-backend                     # ✅ your repo name
-          GITEA_TOKEN: ${{ secrets.TOKEN_GITEA }}    # ✅ stored in repo secrets
+          GITEA_URL: https://git.home.medhir.in
+          OWNER: jadhav.manoj
+          REPO: nayati-main-backend
+          GITEA_TOKEN: ${{ secrets.TOKEN_GITEA }}

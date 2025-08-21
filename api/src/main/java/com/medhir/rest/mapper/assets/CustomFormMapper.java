@@ -2,6 +2,7 @@ package com.medhir.rest.mapper.assets;
 
 import com.medhir.rest.model.assets.CustomForm;
 import com.medhir.rest.dto.assets.CustomFormDTO;
+import com.medhir.rest.dto.assets.CustomFormResponseDTO;
 import org.springframework.stereotype.Component;
 
 import java.util.stream.Collectors;
@@ -27,10 +28,6 @@ public class CustomFormMapper {
         entity.setCompanyId(dto.getCompanyId());
         entity.setAssignedCategoryId(dto.getAssignedCategoryId());
         entity.setAssignedSubCategoryId(dto.getAssignedSubCategoryId());
-        entity.setCreatedBy(dto.getCreatedBy());
-        entity.setUpdatedBy(dto.getUpdatedBy());
-        entity.setCreatedAt(dto.getCreatedAt());
-        entity.setUpdatedAt(dto.getUpdatedAt());
         entity.setActive(dto.isActive());
         
         if (dto.getFields() != null) {
@@ -54,10 +51,6 @@ public class CustomFormMapper {
         dto.setCompanyId(entity.getCompanyId());
         dto.setAssignedCategoryId(entity.getAssignedCategoryId());
         dto.setAssignedSubCategoryId(entity.getAssignedSubCategoryId());
-        dto.setCreatedBy(entity.getCreatedBy());
-        dto.setUpdatedBy(entity.getUpdatedBy());
-        dto.setCreatedAt(entity.getCreatedAt());
-        dto.setUpdatedAt(entity.getUpdatedAt());
         dto.setActive(entity.isActive());
         
         if (entity.getFields() != null) {
@@ -69,6 +62,30 @@ public class CustomFormMapper {
         return dto;
     }
     
+    public CustomFormResponseDTO toResponseDTO(CustomForm entity) {
+        if (entity == null) {
+            return null;
+        }
+        
+        CustomFormResponseDTO responseDTO = new CustomFormResponseDTO();
+        responseDTO.setId(entity.getId());
+        responseDTO.setFormId(entity.getFormId());
+        responseDTO.setCompanyId(entity.getCompanyId());
+        responseDTO.setName(entity.getName());
+        responseDTO.setAssignedCategoryId(entity.getAssignedCategoryId());
+        responseDTO.setAssignedSubCategoryId(entity.getAssignedSubCategoryId());
+        responseDTO.setCreatedAt(entity.getCreatedAt());
+        responseDTO.setUpdatedAt(entity.getUpdatedAt());
+        
+        if (entity.getFields() != null) {
+            responseDTO.setFields(entity.getFields().stream()
+                .map(fieldMapper::toDTO)
+                .collect(Collectors.toList()));
+        }
+        
+        return responseDTO;
+    }
+    
     public void updateEntityFromDTO(CustomFormDTO dto, CustomForm entity) {
         if (dto == null || entity == null) {
             return;
@@ -78,8 +95,6 @@ public class CustomFormMapper {
         entity.setCompanyId(dto.getCompanyId());
         entity.setAssignedCategoryId(dto.getAssignedCategoryId());
         entity.setAssignedSubCategoryId(dto.getAssignedSubCategoryId());
-        entity.setUpdatedBy(dto.getUpdatedBy());
-        entity.setUpdatedAt(dto.getUpdatedAt());
         entity.setActive(dto.isActive());
         
         if (dto.getFields() != null) {

@@ -9,11 +9,13 @@ import com.medhir.rest.mapper.accountantModule.ReceiptMapper;
 import com.medhir.rest.model.accountantModule.Customer;
 import com.medhir.rest.model.accountantModule.Invoice;
 import com.medhir.rest.model.accountantModule.Receipt;
+import com.medhir.rest.model.accountantModule.VendorModel;
 import com.medhir.rest.repository.accountantModule.CustomerRepository;
 import com.medhir.rest.repository.accountantModule.InvoiceRepository;
 import com.medhir.rest.repository.accountantModule.ReceiptRepository;
 import com.medhir.rest.model.sales.LeadModel;
 import com.medhir.rest.repository.sales.LeadRepository;
+import com.medhir.rest.service.company.CompanyService;
 import com.medhir.rest.service.settings.DocumentNumberingSettingsService;
 import com.medhir.rest.utils.MinioService;
 import lombok.RequiredArgsConstructor;
@@ -43,11 +45,14 @@ public class ReceiptService {
     @Autowired
     private MinioService minioService;
 
+    @Autowired
+    private CompanyService companyService;
+
     @Transactional
     public Receipt createReceipt(ReceiptCreateDTO dto,MultipartFile attachment) {
 
 
-        
+
         // Generate receipt number if not provided
         String receiptNumber = dto.getReceiptNumber();
         if (receiptNumber == null || receiptNumber.trim().isEmpty()) {
@@ -57,10 +62,11 @@ public class ReceiptService {
                 throw new ResourceNotFoundException("Document numbering settings not found for company: " + dto.getCompanyId() + ". Please configure document numbering settings first.");
             }
         }
+//
+//        if (receiptRepository.existsByReceiptNumberAndCompanyId(receiptNumber, dto.getCompanyId())) {
+//            throw new DuplicateResourceException("Receipt number already exists for the company: " + receiptNumber);
+//        }
 
-        if (receiptRepository.existsByReceiptNumberAndCompanyId(receiptNumber, dto.getCompanyId())) {
-            throw new DuplicateResourceException("Receipt number already exists for the company: " + receiptNumber);
-        }
 
 
         LeadModel project = leadRepository.findByLeadId(dto.getProjectId())
@@ -68,11 +74,11 @@ public class ReceiptService {
 
 
         Receipt receipt = receiptMapper.toReceipt(dto);
-        receipt.setCompanyId(dto.getCompanyId());
+//        receipt.setCompanyId(dto.getCompanyId());
         // Set the generated receipt number
         receipt.setReceiptNumber(receiptNumber);
-        
-        log.info("mapped to dto");
+
+
         if (attachment != null && !attachment.isEmpty()) {
             String url = minioService.uploadReceiptAttachment(attachment, receiptNumber);
 //            dto.setReceiptFileUrl(Collections.singletonList(url));
@@ -430,36 +436,14 @@ public class ReceiptService {
      * Debug method to find receipts with null companyId and optionally fix them
      * This method should be used only for debugging and fixing existing data issues
      */
-    public List<Receipt> findReceiptsWithNullCompanyId() {
-        log.warn("Searching for receipts with null companyId - this is a debug method");
-        List<Receipt> allReceipts = receiptRepository.findAll();
-        return allReceipts.stream()
-                .filter(receipt -> receipt.getCompanyId() == null || receipt.getCompanyId().trim().isEmpty())
-                .collect(Collectors.toList());
-    }
 
-    /**
-     * Fix receipts with null companyId by setting a default companyId
-     * WARNING: This method should be used carefully and only when you know the correct companyId
-     */
-    @Transactional
-    public void fixReceiptsWithNullCompanyId(String defaultCompanyId) {
-        log.warn("Fixing receipts with null companyId by setting default companyId: {}", defaultCompanyId);
-        List<Receipt> receiptsToFix = findReceiptsWithNullCompanyId();
-        
-        if (receiptsToFix.isEmpty()) {
-            log.info("No receipts found with null companyId");
-            return;
-        }
-        
-        log.info("Found {} receipts with null companyId, fixing them...", receiptsToFix.size());
-        
-        for (Receipt receipt : receiptsToFix) {
-            receipt.setCompanyId(defaultCompanyId);
-            receiptRepository.save(receipt);
-            log.info("Fixed receipt {} with companyId: {}", receipt.getReceiptNumber(), defaultCompanyId);
-        }
-        
-        log.info("Successfully fixed {} receipts", receiptsToFix.size());
+
+    public List<Receipt> getReceiptsByCompanyId(String companyId) {
+        // Check if company exists
+        companyService.getCompanyById(companyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + companyId));
+        return receiptRepository.findAll().stream()
+                .filter(v -> companyId.equals(v.getCompanyId()))
+                .toList();
     }
 }

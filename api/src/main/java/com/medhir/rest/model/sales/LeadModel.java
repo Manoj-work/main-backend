@@ -90,7 +90,7 @@ public class LeadModel {
     @Indexed
     private String dateOfCreation;
     private String dateOfLost;
-
+    private String dateOfJunk;
     private List<Activity> activities = new ArrayList<>();
     private List<Note> notesList = new ArrayList<>();
     private List<ActivityLog> activityLogs = new ArrayList<>();

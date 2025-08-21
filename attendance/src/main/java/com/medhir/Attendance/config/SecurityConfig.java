@@ -17,6 +17,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/admin/**").hasRole("SUPERADMIN")
                         .requestMatchers("/manager/**").hasRole("MANAGER")
+                        .requestMatchers("/attendance/**").hasRole("SUPERADMIN")
                         .anyRequest().authenticated()
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2

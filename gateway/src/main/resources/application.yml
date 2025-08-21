@@ -23,7 +23,8 @@ spring:
           uri: lb://ATTENDANCE
           predicates:
             - Path=/attendance/**
-
+          filters:
+            - StripPrefix=1
         - id: minio-service
           uri: lb://MINIO-SERVICE
           predicates:
@@ -69,13 +70,13 @@ spring:
 eureka:
   client:
     service-url:
-      defaultZone: http://192.168.0.200:8480/eureka/
+      defaultZone: http://localhost:8480/eureka/
     register-with-eureka: true
     fetch-registry: true
 
   instance:
-    prefer-ip-address: true
-    ip-address: 192.168.0.200
+    prefer-ip-address: false
+    ip-address: localhost
 
 logging:
   level:

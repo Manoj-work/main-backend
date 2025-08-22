@@ -2,7 +2,9 @@ package com.medhir.rest.service.accountantModule;
 import com.medhir.rest.dto.accountantModule.VendorCreditUpdateRequest;
 import com.medhir.rest.exception.ResourceNotFoundException;
 import com.medhir.rest.model.accountantModule.VendorModel;
+import com.medhir.rest.model.accountantModule.VendorProfileTag;
 import com.medhir.rest.model.settings.DocumentNumberingSettingsModel;
+import com.medhir.rest.repository.accountantModule.VendorProfileTagRepository;
 import com.medhir.rest.repository.accountantModule.VendorRepository;
 import com.medhir.rest.repository.settings.DocumentNumberingSettingsRepository;
 import com.medhir.rest.service.company.CompanyService;
@@ -36,7 +38,7 @@ public class VendorService {
     private MinioService minioService;
 
     @Autowired
-    private DocumentNumberingSettingsRepository repository;
+    private VendorProfileTagRepository vendorProfileTagRepository;
 
     @Autowired
     private DocumentNumberingSettingsRepository documentNumberingSettingsRepository;
@@ -202,6 +204,7 @@ public VendorModel createVendor(VendorModel vendor, MultipartFile gstDocument, M
                 .availableCredit(vendor.getTotalCredit() != null ? vendor.getTotalCredit() : 0f)
                 .build();
     }
+
 
 
 

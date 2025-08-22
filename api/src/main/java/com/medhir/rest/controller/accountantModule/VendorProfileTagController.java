@@ -46,4 +46,13 @@ public class VendorProfileTagController {
         vendorProfileTagService.deleteVendorTag(companyId, tagId);
         return ResponseEntity.noContent().build();
     }
+
+    @GetMapping("/{companyId}/tags/{tagId}")
+    public ResponseEntity<VendorProfileTag.VendorTag> getVendorTagById(
+            @PathVariable String companyId,
+            @PathVariable String tagId) {
+        VendorProfileTag.VendorTag tag = vendorProfileTagService.getVendorTagById(companyId, tagId);
+        return ResponseEntity.ok(tag);
+    }
+
 }

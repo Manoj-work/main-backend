@@ -4,6 +4,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import java.util.List;
 
@@ -22,7 +23,9 @@ public class VendorProfileTag {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class VendorTag {
-        private String id;      // Snowflake-generated unique ID
+
+        @Indexed(unique = true)
+        private String tagId;
         private String tagName;
     }
 }

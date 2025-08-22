@@ -4,7 +4,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.medhir.rest.dto.accountantModule.VendorCreditUpdateRequest;
 import com.medhir.rest.model.accountantModule.VendorModel;
+import com.medhir.rest.model.accountantModule.VendorProfileTag;
 import com.medhir.rest.model.settings.DocumentNumberingSettingsModel;
+import com.medhir.rest.service.accountantModule.VendorProfileTagService;
 import com.medhir.rest.service.accountantModule.VendorService;
 import com.medhir.rest.service.settings.DocumentNumberingSettingsService;
 import jakarta.validation.Valid;
@@ -27,7 +29,9 @@ public class VendorController {
     private VendorService vendorService;
 
     @Autowired
-    private DocumentNumberingSettingsService settingsService;
+    private VendorProfileTagService vendorProfileTagService;
+
+
 
 //
 @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -95,8 +99,9 @@ public ResponseEntity<Map<String, Object>> createVendor(
     }
 
     @GetMapping("/{companyId}/vendor-tag")
-    public ResponseEntity<List<String>> getVendorTags(@PathVariable String companyId) {
-        List<String> vendorTags = settingsService.getVendorTagsByCompanyId(companyId);
-        return ResponseEntity.ok(vendorTags);
+    public ResponseEntity<List<VendorProfileTag.VendorTag>> getVendorTags(@PathVariable String companyId) {
+        List<VendorProfileTag.VendorTag> tags = vendorProfileTagService.getVendorTagsByCompanyId(companyId);
+        return ResponseEntity.ok(tags);
     }
+
 }

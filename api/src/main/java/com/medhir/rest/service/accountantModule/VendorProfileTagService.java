@@ -57,7 +57,7 @@ public class VendorProfileTagService {
 
         Optional<VendorProfileTag.VendorTag> tagOpt = vendorProfileTag.getVendorTags()
                 .stream()
-                .filter(t -> t.getId().equals(tagId))
+                .filter(t -> t.getTagId().equals(tagId))
                 .findFirst();
 
         if (tagOpt.isEmpty()) {
@@ -76,7 +76,7 @@ public class VendorProfileTagService {
         VendorProfileTag vendorProfileTag = vendorProfileTagRepository.findByCompanyId(companyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + companyId));
 
-        boolean removed = vendorProfileTag.getVendorTags().removeIf(t -> t.getId().equals(tagId));
+        boolean removed = vendorProfileTag.getVendorTags().removeIf(t -> t.getTagId().equals(tagId));
 
         if (!removed) {
             throw new ResourceNotFoundException("Vendor Tag not found with ID: " + tagId);
@@ -84,4 +84,16 @@ public class VendorProfileTagService {
 
         vendorProfileTagRepository.save(vendorProfileTag);
     }
+
+    public VendorProfileTag.VendorTag getVendorTagById(String companyId, String tagId) {
+        VendorProfileTag vendorProfileTag = vendorProfileTagRepository.findByCompanyId(companyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + companyId));
+
+        return vendorProfileTag.getVendorTags()
+                .stream()
+                .filter(tag -> tag.getTagId().equals(tagId))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Vendor Tag not found with ID: " + tagId));
+    }
+
 }

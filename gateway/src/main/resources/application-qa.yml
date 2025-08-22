@@ -34,22 +34,6 @@ spring:
             - Path=/api/**
           filters:
             - StripPrefix=1
-
-      globalcors:
-        corsConfigurations:
-          '[/**]':
-            allowedOrigins:
-              - "http://192.168.0.200:3000"
-              - "http://localhost:3000"
-            allowedMethods:
-              - GET
-              - POST
-              - PUT
-              - DELETE
-              - PATCH
-            allowedHeaders: "*"
-            allowCredentials: true
-
     loadbalancer:
       cache:
         enabled: true

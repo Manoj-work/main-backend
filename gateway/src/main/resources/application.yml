@@ -69,7 +69,7 @@ spring:
 eureka:
   client:
     service-url:
-      defaultZone: http://192.168.0.200:8480/eureka/
+      defaultZone: http://localhost:8480/eureka/
     register-with-eureka: true
     fetch-registry: true
 

@@ -5,6 +5,8 @@ import com.medhir.rest.model.assets.CustomForm.CustomFormData;
 import com.medhir.rest.model.assets.CustomForm.CustomFormField;
 import com.medhir.rest.repository.assets.CustomFormRepository;
 import com.medhir.rest.repository.assets.CustomFormDataRepository;
+import com.medhir.rest.repository.assets.CategoryRepository;
+import com.medhir.rest.repository.assets.AssetSubCategoryRepository;
 import com.medhir.rest.mapper.assets.CustomFormMapper;
 import com.medhir.rest.mapper.assets.CustomFormDataMapper;
 import com.medhir.rest.dto.assets.CustomFormDTO;
@@ -12,6 +14,8 @@ import com.medhir.rest.dto.assets.CustomFormFieldDTO;
 import com.medhir.rest.dto.assets.CustomFormDataDTO;
 import com.medhir.rest.utils.SnowflakeIdGenerator;
 import com.medhir.rest.utils.MinioService;
+import com.medhir.rest.exception.BadRequestException;
+import com.medhir.rest.exception.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -23,6 +27,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.HashMap;
+import com.medhir.rest.model.assets.AssetSubCategory;
 
 @Service
 public class CustomFormService {
@@ -44,6 +49,12 @@ public class CustomFormService {
     
     @Autowired
     private MinioService minioService;
+    
+    @Autowired
+    private CategoryRepository categoryRepository;
+    
+    @Autowired
+    private AssetSubCategoryRepository assetSubCategoryRepository;
     
     // Form Management Methods
     
@@ -71,6 +82,32 @@ public class CustomFormService {
             formDTO.getCompanyId(), formDTO.getName());
         if (existingForm.isPresent()) {
             throw new RuntimeException("Form name must be unique within a company");
+        }
+        
+        // Validate category exists and belongs to company
+        if (formDTO.getAssignedCategoryId() != null && !formDTO.getAssignedCategoryId().trim().isEmpty()) {
+            categoryRepository.findByCategoryIdAndCompanyId(formDTO.getAssignedCategoryId(), formDTO.getCompanyId())
+                .orElseThrow(() -> new BadRequestException("Category not found or does not belong to this company"));
+        }
+        
+        // Validate subcategory exists and belongs to the specified category
+        if (formDTO.getAssignedSubCategoryId() != null && !formDTO.getAssignedSubCategoryId().trim().isEmpty()) {
+            if (formDTO.getAssignedCategoryId() == null || formDTO.getAssignedCategoryId().trim().isEmpty()) {
+                throw new BadRequestException("Category must be specified when assigning a sub-category");
+            }
+            
+            // First validate the subcategory exists
+            AssetSubCategory subCategory = assetSubCategoryRepository.findBySubCategoryId(formDTO.getAssignedSubCategoryId())
+                .orElseThrow(() -> new BadRequestException("Sub-category not found"));
+            
+            // Then validate it belongs to the specified category
+            if (!subCategory.getCategoryId().equals(formDTO.getAssignedCategoryId())) {
+                throw new BadRequestException("Sub-category does not belong to the specified category");
+            }
+            
+            // Finally validate the parent category belongs to the company
+            categoryRepository.findByCategoryIdAndCompanyId(subCategory.getCategoryId(), formDTO.getCompanyId())
+                .orElseThrow(() -> new BadRequestException("Sub-category does not belong to this company"));
         }
         
         CustomForm form = customFormMapper.toEntity(formDTO);

@@ -165,4 +165,18 @@ public class PurchaseOrderService {
                 .filter(v -> companyId.equals(v.getCompanyId()))
                 .toList();
     }
+
+    /**
+     * Get purchase orders by company ID and vendor ID
+     */
+    public List<PurchaseOrderModel> getPurchaseOrderByCompanyIdAndVendorId(String companyId, String vendorId) {
+        // Check if company exists
+        companyService.getCompanyById(companyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + companyId));
+        
+        // Check if vendor exists
+        vendorService.getVendorById(vendorId);
+        
+        return purchaseOrderRepository.findByCompanyIdAndVendorId(companyId, vendorId);
+    }
 }

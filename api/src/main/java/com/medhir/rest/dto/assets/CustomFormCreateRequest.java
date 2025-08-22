@@ -61,3 +61,14 @@ public class CustomFormCreateRequest {
         return fieldDTO;
     }
 } 
+        fieldDTO.setFieldName(fieldRequest.getName());
+        fieldDTO.setFieldType(fieldRequest.getType() != null ? fieldRequest.getType() : "text");
+        fieldDTO.setFieldLabel(fieldRequest.getName()); // Use name as label
+        fieldDTO.setRequired(fieldRequest.getRequired() != null ? fieldRequest.getRequired() : false);
+        fieldDTO.setDefaultValue(fieldRequest.getPlaceholder());
+        fieldDTO.setFieldOrder(0); // Will be set properly in service
+        fieldDTO.setActive(true);
+        
+        return fieldDTO;
+    }
+} 

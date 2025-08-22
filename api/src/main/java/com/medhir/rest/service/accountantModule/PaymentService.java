@@ -257,4 +257,19 @@ public class PaymentService {
                 .filter(v -> companyId.equals(v.getCompanyId()))
                 .toList();
     }
+
+    /**
+     * Get payments by company ID and vendor ID
+     */
+    public List<PaymentDTO> getPaymentDTOsByCompanyIdAndVendorId(String companyId, String vendorId) {
+        // Check if company exists
+        companyService.getCompanyById(companyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + companyId));
+        
+        // Check if vendor exists
+        vendorService.getVendorById(vendorId);
+        
+        List<PaymentModel> payments = paymentRepository.findByCompanyIdAndVendorId(companyId, vendorId);
+        return payments.stream().map(this::mapToDTO).toList();
+    }
 }

@@ -18,6 +18,4 @@ public interface ReceiptRepository extends MongoRepository<Receipt,String > {
     List<Receipt> findAllByProjectIdAndCompanyId(String projectId, String companyId);
 
     boolean existsByReceiptNumberAndCompanyId(String receiptNumber, String companyId);
-
-
 }

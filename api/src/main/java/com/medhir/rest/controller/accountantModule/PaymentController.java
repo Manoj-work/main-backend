@@ -79,4 +79,15 @@ public class PaymentController {
         return ResponseEntity.ok(paymentService.getPaymentByCompanyId(companyId));
     }
 
+    /**
+     * Get payments by company ID and vendor ID
+     * Example: GET /payments?companyId=123&vendorId=456
+     */
+    @GetMapping("/filter")
+    public ResponseEntity<List<PaymentDTO>> getPaymentsByCompanyIdAndVendorId(
+            @RequestParam String companyId,
+            @RequestParam String vendorId) {
+        List<PaymentDTO> payments = paymentService.getPaymentDTOsByCompanyIdAndVendorId(companyId, vendorId);
+        return ResponseEntity.ok(payments);
+    }
 } 

@@ -72,6 +72,18 @@ public class BillController {
         return ResponseEntity.ok(billService.getBillDTOsByVendorId(vendorId));
     }
 
+    /**
+     * Get bills by company ID and vendor ID
+     * Example: GET /bills?companyId=123&vendorId=456
+     */
+    @GetMapping("/filter")
+    public ResponseEntity<List<BillDTO>> getBillsByCompanyIdAndVendorId(
+            @RequestParam String companyId,
+            @RequestParam String vendorId) {
+        List<BillDTO> bills = billService.getBillDTOsByCompanyIdAndVendorId(companyId, vendorId);
+        return ResponseEntity.ok(bills);
+    }
+
     @GetMapping("/{billId}/payment-history")
     public ResponseEntity<List<BillDTO.BillPaymentDTO>> getBillPaymentHistory(@PathVariable String billId) {
         return ResponseEntity.ok(billService.getBillPaymentHistory(billId));

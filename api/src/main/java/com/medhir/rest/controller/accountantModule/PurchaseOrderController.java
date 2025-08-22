@@ -77,4 +77,16 @@ public class PurchaseOrderController {
     public ResponseEntity<List<PurchaseOrderModel>> getVendorsByCompanyId(@PathVariable String companyId) {
         return ResponseEntity.ok(purchaseOrderService.getPurchaseOrderByCompanyId(companyId));
     }
+
+    /**
+     * Get purchase orders by company ID and vendor ID
+     * Example: GET /purchase-orders?companyId=123&vendorId=456
+     */
+    @GetMapping("/filter")
+    public ResponseEntity<List<PurchaseOrderModel>> getPurchaseOrdersByCompanyIdAndVendorId(
+            @RequestParam String companyId,
+            @RequestParam String vendorId) {
+        List<PurchaseOrderModel> purchaseOrders = purchaseOrderService.getPurchaseOrderByCompanyIdAndVendorId(companyId, vendorId);
+        return ResponseEntity.ok(purchaseOrders);
+    }
 } 

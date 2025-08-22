@@ -50,6 +50,9 @@ eureka:
   instance:
     prefer-ip-address: true
     ip-address: 192.168.0.200
+internal:
+  gateway-header: X-GATEWAY-SECRET
+  gateway-secret: my-super-secret-token
 
 logging:
   level:

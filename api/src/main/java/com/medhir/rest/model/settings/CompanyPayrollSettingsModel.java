@@ -64,14 +64,9 @@ public class CompanyPayrollSettingsModel {
     private Double professionalTaxAmountAboveThreshold = 200.0; // Default ₹200
     private Double professionalTaxAmountBelowThreshold = 0.0; // Default ₹0
 
-    // Payroll date restrictions
-    @NotNull(message = "Payroll enablement date is required")
-    @DecimalMin(value = "1", message = "Payroll enablement date must be at least 1")
-    @DecimalMax(value = "31", message = "Payroll enablement date cannot exceed 31")
+
     private Integer payrollEnablementDate; // Day of month (e.g., 1 for 1st of month)
 
-    @NotNull(message = "Freeze after days is required")
-    @DecimalMin(value = "1", message = "Freeze after days must be at least 1")
     private Integer freezeAfterDays = 15; // Number of days after month end when payroll generation is frozen
 
     // Additional settings
@@ -96,20 +91,20 @@ public class CompanyPayrollSettingsModel {
         if (payrollEnablementDate == null) {
             return false;
         }
-        
+
         LocalDate currentDate = LocalDate.now();
         LocalDate enablementDate = LocalDate.of(currentDate.getYear(), currentDate.getMonth(), payrollEnablementDate);
-        
+
         // If current date is before enablement date of current month, return false
         if (currentDate.isBefore(enablementDate)) {
             return false;
         }
-        
+
         // Can only generate payroll for previous month
         LocalDate targetMonth = LocalDate.of(year, month, 1);
         LocalDate previousMonth = currentDate.minusMonths(1);
         LocalDate previousMonthStart = previousMonth.withDayOfMonth(1);
-        
+
         return targetMonth.equals(previousMonthStart);
     }
 
@@ -120,11 +115,11 @@ public class CompanyPayrollSettingsModel {
         if (freezeAfterDays == null || payrollEnablementDate == null) {
             return false;
         }
-        
+
         LocalDate currentDate = LocalDate.now();
         LocalDate enablementDate = LocalDate.of(currentDate.getYear(), currentDate.getMonth(), payrollEnablementDate);
         LocalDate freezeDate = enablementDate.plusDays(freezeAfterDays);
-        
+
         return currentDate.isAfter(freezeDate);
     }
 } 

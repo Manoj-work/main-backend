@@ -22,6 +22,14 @@ public class GatewayHeaderFilter implements Filter {
             throws IOException, ServletException {
 
         HttpServletRequest request = (HttpServletRequest) servletRequest;
+
+        // Skip filter for actuator endpoints
+        String path = request.getRequestURI();
+        if (path.startsWith("/actuator")) {
+            chain.doFilter(servletRequest, servletResponse);
+            return;
+        }
+
         String receivedSecret = request.getHeader(headerName);
 
         if (!expectedSecret.equals(receivedSecret)) {

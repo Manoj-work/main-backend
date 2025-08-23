@@ -12,4 +12,6 @@ public interface PaymentRepository extends MongoRepository<PaymentModel, String>
     List<PaymentModel> findByCompanyId(String companyId);
     List<PaymentModel> findByVendorId(String vendorId);
     Optional<PaymentModel> findByPaymentId(String paymentId);
+
+    List<PaymentModel> findByCompanyIdAndVendorId(String companyId, String vendorId);
 } 

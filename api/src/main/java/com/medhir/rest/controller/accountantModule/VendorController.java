@@ -53,8 +53,14 @@ public ResponseEntity<Map<String, Object>> createVendor(
 
 
     @GetMapping
-    public ResponseEntity<List<VendorModel>> getAllVendors() {
-        return ResponseEntity.ok(vendorService.getAllVendors());
+    public ResponseEntity<List<VendorModel>> getAllVendors(@RequestParam(required = false) String companyId) {
+        if (companyId != null && !companyId.trim().isEmpty()) {
+            // Filter vendors by company ID
+            return ResponseEntity.ok(vendorService.getAllVendorsByCompany(companyId));
+        } else {
+            // Return all vendors without company filter (for backward compatibility)
+            return ResponseEntity.ok(vendorService.getAllVendorsWithoutCompanyFilter());
+        }
     }
 
     @GetMapping("/{vendorId}")

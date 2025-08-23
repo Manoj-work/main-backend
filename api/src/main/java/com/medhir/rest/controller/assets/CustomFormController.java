@@ -16,6 +16,10 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import jakarta.validation.Valid;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
+import java.util.HashMap;
 
 @RestController
 @RequestMapping("/api/asset-settings/custom-forms")
@@ -57,8 +61,20 @@ public class CustomFormController {
      * @return Created custom form
      */
     @PostMapping
-    public ResponseEntity<Map<String, Object>> createCustomForm(@RequestBody CustomFormCreateRequest request) {
+    public ResponseEntity<Map<String, Object>> createCustomForm(@Valid @RequestBody CustomFormCreateRequest request, BindingResult bindingResult) {
         try {
+            // Check for validation errors
+            if (bindingResult.hasErrors()) {
+                Map<String, String> errors = new HashMap<>();
+                for (FieldError error : bindingResult.getFieldErrors()) {
+                    errors.put(error.getField(), error.getDefaultMessage());
+                }
+                return ResponseEntity.badRequest().body(Map.of(
+                    "error", "Validation failed",
+                    "details", errors
+                ));
+            }
+            
             String companyId = extractCompanyIdFromJWT();
             
             // Convert the request to CustomFormDTO
@@ -102,8 +118,21 @@ public class CustomFormController {
     @PutMapping("/{formId}")
     public ResponseEntity<Map<String, Object>> updateCustomForm(
             @PathVariable String formId, 
-            @RequestBody CustomFormCreateRequest request) {
+            @Valid @RequestBody CustomFormCreateRequest request, 
+            BindingResult bindingResult) {
         try {
+            // Check for validation errors
+            if (bindingResult.hasErrors()) {
+                Map<String, String> errors = new HashMap<>();
+                for (FieldError error : bindingResult.getFieldErrors()) {
+                    errors.put(error.getField(), error.getDefaultMessage());
+                }
+                return ResponseEntity.badRequest().body(Map.of(
+                    "error", "Validation failed",
+                    "details", errors
+                ));
+            }
+            
             String companyId = extractCompanyIdFromJWT();
             CustomForm updatedForm = customFormService.updateCustomFormForCompany(companyId, formId, request.toCustomFormDTO());
             

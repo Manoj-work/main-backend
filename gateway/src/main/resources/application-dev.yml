@@ -4,7 +4,12 @@ server:
 spring:
   application:
     name: gateway-service
-
+  security:
+    oauth2:
+      resource-server:
+        jwt:
+          issuer-uri: https://zitadel-dev.medhir.in
+          audiences: 333030405429003079
   cloud:
     gateway:
       routes:

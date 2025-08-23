@@ -9,7 +9,7 @@ spring:
     oauth2:
       resource-server:
         jwt:
-          issuer-uri: http://192.168.0.200:8080
+          issuer-uri: https://zitadel-dev.medhir.in
           audiences: 333030405429003079
   cloud:
     gateway:

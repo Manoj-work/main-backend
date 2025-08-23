@@ -1,72 +1,58 @@
-# Stage 1: Build a minimized custom JDK runtime with jlink
-FROM eclipse-temurin:21-jdk-alpine-3.21 AS jre-builder
+# Stage 1: Build minimal JDK with jlink
+FROM eclipse-temurin:21-jdk AS jre-builder
 
 WORKDIR /app
 
-COPY build/libs/api-0.0.1.jar ./app.jar
+COPY build/libs/api-0.0.1.jar /app/app.jar
 
-RUN apk update && apk add --no-cache tar binutils bash curl wget
+# Install tools for jar extraction and jdeps
+RUN apt-get update && apt-get install -y binutils
 
-# Unpack the jar
-RUN jar xvf app.jar
+# Extract Spring Boot fat JAR
+RUN mkdir unpacked && cd unpacked && jar -xf /app/app.jar
 
-# Generate module dependencies (note: removed problematic module jdk.crypto.mscapi)
+# Generate required modules
 RUN jdeps \
     --ignore-missing-deps \
     --print-module-deps \
     -q \
     --recursive \
     --multi-release 21 \
-    --class-path "BOOT-INF/lib/*" \
-    --module-path "BOOT-INF/lib/*" \
-    app.jar | sed 's/,jdk.crypto.mscapi//g' > modules.info
+    --class-path "unpacked/BOOT-INF/lib/*" \
+    unpacked/BOOT-INF/classes \
+    > /app/modules.info
 
-# Create minimized custom JDK image with jlink (without jdk.crypto.mscapi)
+# Build optimized JDK including crypto & HTTP modules
 RUN $JAVA_HOME/bin/jlink \
     --verbose \
-    --add-modules $(cat modules.info),java.logging,java.security.sasl,java.security.jgss,jdk.crypto.cryptoki,jdk.crypto.ec,jdk.unsupported,jdk.httpserver,jdk.internal.le \
+    --add-modules $(cat modules.info),java.logging,java.security.sasl,java.security.jgss,jdk.crypto.cryptoki,jdk.crypto.ec,java.net.http \
     --strip-debug \
     --no-man-pages \
     --no-header-files \
     --compress=2 \
     --output /optimized-jdk-21
 
-# Stage 2: Use a minimal Alpine base, add glibc compatibility, and copy the custom JDK plus app
-FROM alpine:latest
-
-# Install dependencies, include glibc compatibility for Java
-RUN apk update && apk add --no-cache \
-    bash \
-    curl \
-    wget \
-    libstdc++ \
-    gnupg \
-    libgcc \
-    && wget -q -O /etc/apk/keys/sgerrand.rsa.pub https://alpine-pkgs.sgerrand.com/sgerrand.rsa.pub \
-    && wget https://github.com/sgerrand/alpine-pkg-glibc/releases/download/2.35-r0/glibc-2.35-r0.apk \
-    && apk add --allow-untrusted glibc-2.35-r0.apk \
-    && rm glibc-2.35-r0.apk
+# Stage 2: Minimal runtime image
+FROM debian:bullseye-slim
 
 ENV JAVA_HOME=/opt/jdk/jdk-21
 ENV PATH="${JAVA_HOME}/bin:${PATH}"
+ENV JAVA_OPTS="-Xmx512m"
 
-# Copy the custom JDK runtime from the builder stage
-COPY --from=jre-builder /optimized-jdk-21 $JAVA_HOME
-
-# Setup application user
+# Add app user
 ARG APPLICATION_USER=springboot
-RUN adduser --no-create-home -u 1000 -D $APPLICATION_USER
+RUN useradd -m -u 1000 $APPLICATION_USER
 
-WORKDIR /app
+# Create application directory
 RUN mkdir /app && chown -R $APPLICATION_USER /app
 
-# Copy application jar with user ownership
+# Copy JDK and application
+COPY --from=jre-builder /optimized-jdk-21 $JAVA_HOME
 COPY --chown=$APPLICATION_USER:$APPLICATION_USER build/libs/api-0.0.1.jar /app/app.jar
 
+WORKDIR /app
 USER $APPLICATION_USER
 
 EXPOSE 8083
-
-ENV JAVA_OPTS="-Xmx512m"
 
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

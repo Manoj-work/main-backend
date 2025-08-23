@@ -1,6 +1,7 @@
 package com.medhir.rest.controller.sales;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.medhir.rest.dto.sales.KanbanStageGroupDTO;
 import com.medhir.rest.dto.sales.SalesRepMetricsDTO;
 import com.medhir.rest.dto.sales.activity.ActivityDTO;
 import com.medhir.rest.dto.sales.activity.ActivityLogDTO;
@@ -404,7 +405,7 @@ public LeadResponseDTO updateLead(
 //        return leadService.getKanbanLeadsForBoard(companyId, assignedSalesRep);
 //    }
       @GetMapping("/kanban-cards/{companyId}")
-      public List<LeadService.KanbanStageGroupDTO> getKanbanLeads(
+      public List<KanbanStageGroupDTO> getKanbanLeads(
         @PathVariable String companyId,
         @RequestParam(value = "assignedSalesRep", required = false) String assignedSalesRep,
         @RequestParam(value = "formTypes", required = false) List<FormType> formTypes,

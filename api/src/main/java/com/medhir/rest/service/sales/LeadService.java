@@ -1,5 +1,6 @@
 package com.medhir.rest.service.sales;
 
+import com.medhir.rest.dto.accountantModule.CustomerResponse;
 import com.medhir.rest.dto.sales.lead.*;
 import com.medhir.rest.model.accountantModule.Customer;
 import com.medhir.rest.model.sales.*;
@@ -8,6 +9,7 @@ import com.medhir.rest.repository.employee.EmployeeRepository;
 import com.medhir.rest.dto.sales.activity.ActivityDTO;
 import com.medhir.rest.dto.sales.activity.ActivityLogRequestDTO;
 import com.medhir.rest.dto.sales.activity.NoteDTO;
+import com.medhir.rest.dto.accountantModule.CustomerResponse;
 import com.medhir.rest.repository.sales.KanbanLeadProjection;
 import com.medhir.rest.repository.sales.LeadRepository;
 import com.medhir.rest.repository.sales.PipelineStageRepository;
@@ -1549,8 +1551,45 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
                         lead.getEmail()
                 ))
                 .collect(Collectors.toList());
+
+
     }
 
+//    public List<LeadProjectCustomerResponseDTO> getAllProjectCustomerInfo(String companyId) {
+//        List<LeadModel> leads = leadRepository.findAllByCompanyId(companyId);
+//
+//        return leads.stream()
+//                .filter(lead -> lead.getCustomerId() != null)
+//                .map(lead -> {
+//                    // Get related customers for this lead
+//                    // Use lead.getCustomerId() to fetch projects related to that customer
+//                    List<Customer> customers = customerRepository.findAllByCustomerId(lead.getCustomerId());
+//
+//
+//                    // Map Customer to CustomerResponse selectively (only needed fields)
+//                    List<CustomerResponse> customerResponses = customers.stream()
+//                            .map(customer -> CustomerResponse.builder()
+//                                    .customerId(customer.getCustomerId())
+//                                    .customerName(customer.getCustomerName())
+//                                    .email(customer.getEmail())
+//                                    .projectId(customer.getProjectId())
+//                                    // Only map the fields you want here
+//                                    .build())
+//                            .collect(Collectors.toList());
+//
+//                    return new LeadProjectCustomerResponseDTO(
+//                            lead.getLeadId(),
+//                            lead.getProjectId(),
+//                            lead.getCustomerId(),
+//                            lead.getName(),
+//                            lead.getAddress(),
+//                            lead.getGst(),
+//                            lead.getEmail(),
+//                            customerResponses
+//                    );
+//                })
+//                .collect(Collectors.toList());
+//    }
 
 
 

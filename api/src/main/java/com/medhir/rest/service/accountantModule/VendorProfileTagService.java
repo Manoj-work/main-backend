@@ -72,6 +72,8 @@ public class VendorProfileTagService {
         return tag;
     }
 
+
+
     public void deleteVendorTag(String companyId, String tagId) {
         VendorProfileTag vendorProfileTag = vendorProfileTagRepository.findByCompanyId(companyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + companyId));

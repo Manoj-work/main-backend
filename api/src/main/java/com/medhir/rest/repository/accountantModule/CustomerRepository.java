@@ -11,8 +11,9 @@ import java.util.Set;
 public interface CustomerRepository extends MongoRepository<Customer, String> {
 
     Optional<Customer> findByCustomerId(String customerId);
-
+    List<Customer> findAllByCustomerId(String customerId);
     List<Customer> findAllByCustomerIdIn(Set<String> customerIds);
+    List<Customer> findAllByProjectId(String projectId);
 
     Boolean existsByCustomerId(String customerId);
 

@@ -1,8 +1,11 @@
 package com.medhir.rest.dto.sales.lead;
 
+import com.medhir.rest.dto.accountantModule.CustomerResponse;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+
+import java.util.List;
 
 @Data
 @AllArgsConstructor
@@ -17,4 +20,9 @@ public class LeadProjectCustomerResponseDTO {
     private String address;
     private String gst;
     private String email;
+
+
 }
+
+
+

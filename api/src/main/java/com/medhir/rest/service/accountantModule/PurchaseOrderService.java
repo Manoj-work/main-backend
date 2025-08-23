@@ -11,12 +11,13 @@ import com.medhir.rest.utils.SnowflakeIdGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import lombok.extern.slf4j.Slf4j;
 
- 
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
+@Slf4j
 @Service
 public class PurchaseOrderService {
     private final PurchaseOrderRepository purchaseOrderRepository;
@@ -170,13 +171,30 @@ public class PurchaseOrderService {
      * Get purchase orders by company ID and vendor ID
      */
     public List<PurchaseOrderModel> getPurchaseOrderByCompanyIdAndVendorId(String companyId, String vendorId) {
+        log.info("getPurchaseOrderByCompanyIdAndVendorId called with companyId: {} and vendorId: {}", companyId, vendorId);
+        
         // Check if company exists
-        companyService.getCompanyById(companyId)
-                .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + companyId));
+        try {
+            companyService.getCompanyById(companyId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + companyId));
+            log.info("Company validation passed for companyId: {}", companyId);
+        } catch (Exception e) {
+            log.error("Company validation failed for companyId: {}", companyId, e);
+            throw e;
+        }
         
         // Check if vendor exists
-        vendorService.getVendorById(vendorId);
+        try {
+            vendorService.getVendorById(vendorId);
+            log.info("Vendor validation passed for vendorId: {}", vendorId);
+        } catch (Exception e) {
+            log.error("Vendor validation failed for vendorId: {}", vendorId, e);
+            throw e;
+        }
         
-        return purchaseOrderRepository.findByCompanyIdAndVendorId(companyId, vendorId);
+        List<PurchaseOrderModel> result = purchaseOrderRepository.findByCompanyIdAndVendorId(companyId, vendorId);
+        log.info("Repository query returned {} purchase orders for companyId: {} and vendorId: {}", result.size(), companyId, vendorId);
+        
+        return result;
     }
 }

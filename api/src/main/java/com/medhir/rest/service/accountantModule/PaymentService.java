@@ -84,15 +84,14 @@ public class PaymentService {
             payment.setPaymentProofUrl(url);
         }
 
-        // Update each bill with paid amount and status
-        if (payment.getBillPayments() != null) {
-            for (PaymentModel.BillPaymentDetail detail : payment.getBillPayments()) {
-                billService.updateBillPaymentDetails(
-                        detail.getBillId(),
-                        detail.getPaidAmount(),
-                        payment.getPaymentId()
-                );
-            }
+        // Update bill with paid amount and status
+        if (payment.getBillPayment() != null) {
+            PaymentModel.BillPaymentDetail detail = payment.getBillPayment();
+            billService.updateBillPaymentDetails(
+                detail.getBillId(),
+                detail.getPaidAmount(),
+                payment.getPaymentId()
+            );
         }
 
         // Save payment to DB
@@ -155,15 +154,14 @@ public class PaymentService {
         }
 
         // Update bill payments if present
-        if (updatedPayment.getBillPayments() != null) {
-            existing.setBillPayments(updatedPayment.getBillPayments());
-            for (PaymentModel.BillPaymentDetail detail : updatedPayment.getBillPayments()) {
-                billService.updateBillPaymentDetails(
-                        detail.getBillId(),
-                        detail.getPaidAmount(),
-                        updatedPayment.getPaymentId()
-                );
-            }
+        if (updatedPayment.getBillPayment() != null) {
+            existing.setBillPayment(updatedPayment.getBillPayment());
+            PaymentModel.BillPaymentDetail detail = updatedPayment.getBillPayment();
+            billService.updateBillPaymentDetails(
+                detail.getBillId(),
+                detail.getPaidAmount(),
+                updatedPayment.getPaymentId()
+            );
         }
 
         // Upload payment proof if provided
@@ -236,9 +234,7 @@ public class PaymentService {
                 .tdsApplied(payment.isTdsApplied())
                 .notes(payment.getNotes())
                 .paymentProofUrl(payment.getPaymentProofUrl())
-                .billPayments(payment.getBillPayments().stream()
-                        .map(this::mapBillPayments)
-                        .toList())
+                .billPayment(payment.getBillPayment() != null ? mapBillPayments(payment.getBillPayment()) : null)
                 .build();
     }
 
@@ -270,6 +266,20 @@ public class PaymentService {
         vendorService.getVendorById(vendorId);
         
         List<PaymentModel> payments = paymentRepository.findByCompanyIdAndVendorId(companyId, vendorId);
+        return payments.stream().map(this::mapToDTO).toList();
+    }
+
+    /**
+     * Get payment DTOs by company ID
+     */
+    public List<PaymentDTO> getPaymentDTOsByCompanyId(String companyId) {
+        // Check if company exists
+        companyService.getCompanyById(companyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + companyId));
+        
+        List<PaymentModel> payments = paymentRepository.findAll().stream()
+                .filter(v -> companyId.equals(v.getCompanyId()))
+                .toList();
         return payments.stream().map(this::mapToDTO).toList();
     }
 }

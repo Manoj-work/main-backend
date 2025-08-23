@@ -11,6 +11,7 @@ import com.medhir.rest.dto.sales.activity.NoteDTO;
 import com.medhir.rest.repository.sales.KanbanLeadProjection;
 import com.medhir.rest.repository.sales.LeadRepository;
 import com.medhir.rest.repository.sales.PipelineStageRepository;
+import com.medhir.rest.service.accountantModule.CustomerService;
 import com.medhir.rest.service.employee.EmployeeService;
 import com.medhir.rest.utils.GeneratedId;
 import com.medhir.rest.utils.MinioService;
@@ -19,7 +20,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.*;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
@@ -56,6 +60,8 @@ public class LeadService {
     @Autowired
     private  PipelineStageRepository pipelineStageRepository;
 
+    @Autowired
+    private CustomerService customerService;
 
     public List<LeadModel> getAllLeads() {
         return leadRepository.findAll();
@@ -122,6 +128,7 @@ public class LeadService {
         if (dto.getAssignedDesigner() != null) lead.setAssignedDesigner(dto.getAssignedDesigner());
         if (dto.getDateOfCreation() != null) lead.setDateOfCreation(dto.getDateOfCreation());
         if (dto.getDateOfLost() != null) lead.setDateOfLost(dto.getDateOfLost());
+        if (dto.getDateOfJunk() != null) lead.setDateOfJunk(dto.getDateOfJunk());
         if (dto.getReferralName() != null) lead.setReferralName(dto.getReferralName());
         if (dto.getAlternateContactNumber() != null) lead.setAlternateContactNumber(dto.getAlternateContactNumber());
         if (dto.getFirstMeetingDate() != null) lead.setFirstMeetingDate(dto.getFirstMeetingDate());
@@ -165,7 +172,7 @@ public class LeadService {
         assignLeadFields(lead, dto);
         return lead;
     }
-    
+
     /**
      * Handle customer ID generation based on phone number
      * - If phone number exists in customers table, use existing customer ID
@@ -176,24 +183,24 @@ public class LeadService {
         if (lead.getContactNumber() == null || lead.getContactNumber().trim().isEmpty()) {
             return;
         }
-        
+
         // Check if customer with this phone number already exists
         Optional<Customer> existingCustomer = customerRepository.findByContactNumber(lead.getContactNumber());
-        
+
         if (existingCustomer.isPresent()) {
             // Customer exists with this phone number - use existing customer ID
             Customer customer = existingCustomer.get();
             lead.setCustomerId(customer.getCustomerId());
-            
+
             // Update customer information if lead has newer data
             boolean customerUpdated = false;
-            if (lead.getName() != null && !lead.getName().trim().isEmpty() && 
-                (customer.getCustomerName() == null || customer.getCustomerName().trim().isEmpty())) {
+            if (lead.getName() != null && !lead.getName().trim().isEmpty() &&
+                    (customer.getCustomerName() == null || customer.getCustomerName().trim().isEmpty())) {
                 customer.setCustomerName(lead.getName());
                 customerUpdated = true;
             }
-            if (lead.getEmail() != null && !lead.getEmail().trim().isEmpty() && 
-                (customer.getEmail() == null || customer.getEmail().trim().isEmpty())) {
+            if (lead.getEmail() != null && !lead.getEmail().trim().isEmpty() &&
+                    (customer.getEmail() == null || customer.getEmail().trim().isEmpty())) {
                 customer.setEmail(lead.getEmail());
                 customerUpdated = true;
             }
@@ -201,7 +208,7 @@ public class LeadService {
             if ((lead.getGst() == null || lead.getGst().trim().isEmpty()) && customer.getGst() != null) {
                 lead.setGst(customer.getGst());
             }
-            
+
             // Save updated customer if any changes were made
             if (customerUpdated) {
                 customerRepository.save(customer);
@@ -210,9 +217,10 @@ public class LeadService {
             // New customer - generate new customer ID and create customer record
             String newCustomerId = "CUS-" + snowflakeIdGenerator.nextId();
             lead.setCustomerId(newCustomerId);
-            
+
             Customer newCustomer = Customer.builder()
                     .customerId(newCustomerId)
+                    .companyId(lead.getCompanyId())
                     .customerName(lead.getName())
                     .email(lead.getEmail())
                     .contactNumber(lead.getContactNumber())
@@ -227,7 +235,7 @@ public class LeadService {
         if (lead.getLeadId() == null || lead.getLeadId().isBlank()) {
             lead.setLeadId("LEAD-" + snowflakeIdGenerator.nextId());
         }
-        
+
         // Handle customer ID generation based on phone number
         handleCustomerIdGeneration(lead);
 
@@ -318,18 +326,18 @@ public class LeadService {
     public LeadModel updateLeadStageId(String leadId, String stageId) {
         LeadModel lead = getLeadByLeadId(leadId);
         String oldStageId = lead.getStageId();
-        
+
         // Validate that the new stageId exists in pipeline stages
         validateStageId(stageId);
-        
+
         lead.setStageId(stageId);
-        
+
         // Log stage change
         logStageChange(lead, oldStageId, stageId, lead.getSubmittedBy() != null ? lead.getSubmittedBy() : "System");
-        
+
         return leadRepository.save(lead);
     }
-    public LeadModel updateLeadStageByFormType(String leadId, FormType formType,String reasonForLost,String dateOfLost, String reasonForJunk) {
+    public LeadModel updateLeadStageByFormType(String leadId, FormType formType,String reasonForLost,String dateOfLost, String reasonForJunk,String dateOfJunk) {
         LeadModel lead = getLeadByLeadId(leadId);
 
         // Find the stage that matches the given formType and is active
@@ -345,11 +353,11 @@ public class LeadService {
         if (dateOfLost != null && !dateOfLost.trim().isEmpty()) {
             lead.setDateOfLost (dateOfLost.trim());
         }
-        if (reasonForJunk != null && !reasonForJunk.trim().isEmpty()) {
-            lead.setReasonForJunk(reasonForJunk.trim());
-        }
         if (dateOfJunk != null && !dateOfJunk.trim().isEmpty()) {
             lead.setDateOfJunk (dateOfJunk.trim());
+        }
+        if (reasonForJunk != null && !reasonForJunk.trim().isEmpty()) {
+            lead.setReasonForJunk(reasonForJunk.trim());
         }
 
         logStageChange(lead, oldStageId, stage.getStageId(), lead.getSubmittedBy() != null ? lead.getSubmittedBy() : "System");
@@ -362,21 +370,21 @@ public class LeadService {
         Map<String, Object> metadata = new HashMap<>();
         metadata.put("oldStageId", oldStageId);
         metadata.put("newStageId", newStageId);
-        
+
         // Get stage names for better logging
         String oldStageName = "Unknown";
         String newStageName = "Unknown";
-        
+
         var oldStage = pipelineStageService.getStageByIdOptional(oldStageId);
         var newStage = pipelineStageService.getStageByIdOptional(newStageId);
-        
+
         if (oldStage.isPresent()) {
             oldStageName = oldStage.get().getName();
         }
         if (newStage.isPresent()) {
             newStageName = newStage.get().getName();
         }
-        
+
         ActivityLog log = new ActivityLog();
         log.setId("LOG-" + snowflakeIdGenerator.nextId());
         log.setAction("Stage changed");
@@ -385,7 +393,7 @@ public class LeadService {
         log.setTimestamp(LocalDateTime.now().toString());
         log.setActivityType("STATUS_CHANGE");
         log.setMetadata(metadata);
-        
+
         if (lead.getActivityLogs() == null) {
             lead.setActivityLogs(new ArrayList<>());
         }
@@ -398,7 +406,7 @@ public class LeadService {
         metadata.put("activityType", activity.getType());
         metadata.put("activityTitle", activity.getTitle());
         metadata.put("activityNotes", activity.getNotes());
-        
+
         ActivityLog log = new ActivityLog();
         log.setId("LOG-" + snowflakeIdGenerator.nextId());
         log.setAction("Activity completed");
@@ -407,7 +415,7 @@ public class LeadService {
         log.setTimestamp(LocalDateTime.now().toString());
         log.setActivityType("ACTIVITY_COMPLETION");
         log.setMetadata(metadata);
-        
+
         if (lead.getActivityLogs() == null) {
             lead.setActivityLogs(new ArrayList<>());
         }
@@ -433,7 +441,7 @@ public class LeadService {
     // Lead Conversion Method
     public LeadModel convertLead(String leadId, ConvertLeadRequestDTO conversionData, String user) {
         LeadModel lead = getLeadByLeadId(leadId);
-        
+
         // Get the "Converted" stage ID
         var convertedStage = pipelineStageService.getStageByName("Converted");
         if (convertedStage.isEmpty()) {
@@ -442,40 +450,40 @@ public class LeadService {
 
         }
         String convertedStageId = convertedStage.get().getStageId();
-        
+
         // Validate lead can be converted
         if (convertedStageId.equals(lead.getStageId())) {
 
             throw new RuntimeException(" Lead is already converted");
 
         }
-        
+
         var lostStage = pipelineStageService.getStageByName("Lost");
         if (lostStage.isPresent() && lostStage.get().getStageId().equals(lead.getStageId())) {
 
             throw new RuntimeException(" Cannot convert a lost lead");
 
         }
-        
+
         // Validate required lead information
         if (lead.getName() == null || lead.getName().trim().isEmpty()) {
 
             throw new RuntimeException(" Lead name is required for conversion");
         }
-        
+
         if (lead.getContactNumber() == null || lead.getContactNumber().trim().isEmpty()) {
             throw new RuntimeException(" Contact number is required for conversion");
         }
-        
+
         // Email is optional for conversion - removed validation
-        
 
 
-        
+
+
         if (conversionData.getSignupAmount() == null || conversionData.getSignupAmount() <=0 ) {
             throw new RuntimeException("Sign-up amount is required for conversion");
         }
-        
+
         // Update lead with conversion data
 
         lead.setSignupAmount(conversionData.getSignupAmount());
@@ -486,12 +494,12 @@ public class LeadService {
         lead.setGst(conversionData.getGst());
 
 
-        
+
         // Change stageId to CONVERTED
         lead.setStageId(convertedStageId);
-        
+
         // Note: Conversion note creation removed as per user request
-        
+
         return leadRepository.save(lead);
     }
 
@@ -514,11 +522,11 @@ public class LeadService {
 
     public LeadModel addActivity(String leadId, ActivityDTO activityDTO, String user) {
         LeadModel lead = getLeadByLeadId(leadId);
-        
+
         if (lead.getActivities() == null) {
             lead.setActivities(new ArrayList<>());
         }
-        
+
         Activity activity = new Activity();
         activity.setId("ACT-" + snowflakeIdGenerator.nextId());
         activity.setType(activityDTO.getType());
@@ -537,7 +545,7 @@ public class LeadService {
         activity.setMeetingVenue(activityDTO.getMeetingVenue());
         activity.setNote(activityDTO.getNote());
         activity.setAttachment(activityDTO.getAttachment());
-        
+
         lead.getActivities().add(activity);
         // Log activity creation
         if (lead.getActivityLogs() == null) {
@@ -557,11 +565,11 @@ public class LeadService {
         metadata.put("activityType", activity.getType());
         log.setMetadata(metadata);
         lead.getActivityLogs().add(log);
-        
+
         return leadRepository.save(lead);
     }
 
-//    public LeadModel updateActivity(String leadId, String activityId, ActivityDTO activityDTO, String user) {
+    //    public LeadModel updateActivity(String leadId, String activityId, ActivityDTO activityDTO, String user) {
 //        LeadModel lead = getLeadByLeadId(leadId);
 //
 //        if (lead.getActivities() == null) {
@@ -624,68 +632,68 @@ public class LeadService {
 //
 //        return leadRepository.save(lead);
 //    }
-public LeadModel updateActivityWithFile(String leadId, String activityId, ActivityDTO activityDTO, MultipartFile file, String user) {
-    LeadModel lead = getLeadByLeadId(leadId);
+    public LeadModel updateActivityWithFile(String leadId, String activityId, ActivityDTO activityDTO, MultipartFile file, String user) {
+        LeadModel lead = getLeadByLeadId(leadId);
 
-    List<Activity> activities = lead.getActivities();
-    if (activities == null) {
-        throw new RuntimeException("No activities found for this lead.");
-    }
+        List<Activity> activities = lead.getActivities();
+        if (activities == null) {
+            throw new RuntimeException("No activities found for this lead.");
+        }
 
-    Activity activity = activities.stream()
-            .filter(a -> a.getId().equals(activityId))
-            .findFirst()
-            .orElseThrow(() -> new RuntimeException("Activity not found."));
+        Activity activity = activities.stream()
+                .filter(a -> a.getId().equals(activityId))
+                .findFirst()
+                .orElseThrow(() -> new RuntimeException("Activity not found."));
 
-    if (activityDTO.getType() != null) activity.setType(activityDTO.getType());
-    if (activityDTO.getTitle() != null) activity.setTitle(activityDTO.getTitle());
-    if (activityDTO.getNotes() != null) activity.setNotes(activityDTO.getNotes());
-    if (activityDTO.getDueDate() != null) activity.setDueDate(activityDTO.getDueDate());
-    if (activityDTO.getDueTime() != null) activity.setDueTime(activityDTO.getDueTime());
-    if (activityDTO.getStatus() != null) activity.setStatus(activityDTO.getStatus());
-    if (activityDTO.getMeetingLink() != null) activity.setMeetingLink(activityDTO.getMeetingLink());
-    if (activityDTO.getAttendees() != null) activity.setAttendees(activityDTO.getAttendees());
-    if (activityDTO.getCallPurpose() != null) activity.setCallPurpose(activityDTO.getCallPurpose());
-    if (activityDTO.getCallOutcome() != null) activity.setCallOutcome(activityDTO.getCallOutcome());
-    if (activityDTO.getNextFollowUpDate() != null) activity.setNextFollowUpDate(activityDTO.getNextFollowUpDate());
-    if (activityDTO.getNextFollowUpTime() != null) activity.setNextFollowUpTime(activityDTO.getNextFollowUpTime());
-    if (activityDTO.getMeetingVenue() != null) activity.setMeetingVenue(activityDTO.getMeetingVenue());
-    if (activityDTO.getNote() != null) activity.setNote(activityDTO.getNote());
+        if (activityDTO.getType() != null) activity.setType(activityDTO.getType());
+        if (activityDTO.getTitle() != null) activity.setTitle(activityDTO.getTitle());
+        if (activityDTO.getNotes() != null) activity.setNotes(activityDTO.getNotes());
+        if (activityDTO.getDueDate() != null) activity.setDueDate(activityDTO.getDueDate());
+        if (activityDTO.getDueTime() != null) activity.setDueTime(activityDTO.getDueTime());
+        if (activityDTO.getStatus() != null) activity.setStatus(activityDTO.getStatus());
+        if (activityDTO.getMeetingLink() != null) activity.setMeetingLink(activityDTO.getMeetingLink());
+        if (activityDTO.getAttendees() != null) activity.setAttendees(activityDTO.getAttendees());
+        if (activityDTO.getCallPurpose() != null) activity.setCallPurpose(activityDTO.getCallPurpose());
+        if (activityDTO.getCallOutcome() != null) activity.setCallOutcome(activityDTO.getCallOutcome());
+        if (activityDTO.getNextFollowUpDate() != null) activity.setNextFollowUpDate(activityDTO.getNextFollowUpDate());
+        if (activityDTO.getNextFollowUpTime() != null) activity.setNextFollowUpTime(activityDTO.getNextFollowUpTime());
+        if (activityDTO.getMeetingVenue() != null) activity.setMeetingVenue(activityDTO.getMeetingVenue());
+        if (activityDTO.getNote() != null) activity.setNote(activityDTO.getNote());
 
 
-    if (file != null && !file.isEmpty()) {
-        String fileUrl = minioService.uploadDocumentsImg(file, leadId);
-        activity.setAttachment(fileUrl);
-    } else if (activityDTO.getAttachment() != null && activityDTO.getAttachment().isBlank()) {
-        // If frontend sent blank string, user wants to remove the file
-        activity.setAttachment("");
-    }
+        if (file != null && !file.isEmpty()) {
+            String fileUrl = minioService.uploadDocumentsImg(file, leadId);
+            activity.setAttachment(fileUrl);
+        } else if (activityDTO.getAttachment() != null && activityDTO.getAttachment().isBlank()) {
+            // If frontend sent blank string, user wants to remove the file
+            activity.setAttachment("");
+        }
 // else: keep existing attachment as-is
 
 
 
-    // Log the update
-    if (lead.getActivityLogs() == null) {
-        lead.setActivityLogs(new ArrayList<>());
-    }
-    ActivityLog log = new ActivityLog();
-    log.setId("LOG-" + snowflakeIdGenerator.nextId());
-    log.setAction("Activity updated");
-    log.setDetails(activity.getTitle());
-    log.setUser(user);
-    log.setTimestamp(LocalDateTime.now().toString());
-    log.setActivityType(activity.getType());
-    Map<String, Object> metadata = new HashMap<>();
-    metadata.put("activityId", activity.getId());
-    metadata.put("activityTitle", activity.getTitle());
-    metadata.put("activityNotes", activity.getNotes());
-    metadata.put("activityType", activity.getType());
-    log.setMetadata(metadata);
-    lead.getActivityLogs().add(log);
+        // Log the update
+        if (lead.getActivityLogs() == null) {
+            lead.setActivityLogs(new ArrayList<>());
+        }
+        ActivityLog log = new ActivityLog();
+        log.setId("LOG-" + snowflakeIdGenerator.nextId());
+        log.setAction("Activity updated");
+        log.setDetails(activity.getTitle());
+        log.setUser(user);
+        log.setTimestamp(LocalDateTime.now().toString());
+        log.setActivityType(activity.getType());
+        Map<String, Object> metadata = new HashMap<>();
+        metadata.put("activityId", activity.getId());
+        metadata.put("activityTitle", activity.getTitle());
+        metadata.put("activityNotes", activity.getNotes());
+        metadata.put("activityType", activity.getType());
+        log.setMetadata(metadata);
+        lead.getActivityLogs().add(log);
 
-    leadRepository.save(lead); // Save updated lead
-    return lead;
-}
+        leadRepository.save(lead); // Save updated lead
+        return lead;
+    }
 
     public LeadModel deleteActivity(String leadId, String activityId) {
         LeadModel lead = getLeadByLeadId(leadId);
@@ -693,9 +701,9 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
             throw new RuntimeException(" No activities found for this lead");
         }
         Activity deletedActivity = lead.getActivities().stream()
-            .filter(activity -> activity.getId().equals(activityId))
-            .findFirst()
-            .orElse(null);
+                .filter(activity -> activity.getId().equals(activityId))
+                .findFirst()
+                .orElse(null);
         boolean removed = lead.getActivities().removeIf(activity -> activity.getId().equals(activityId));
         if (!removed) {
             throw new RuntimeException(" Activity not found with id: " + activityId);
@@ -720,72 +728,72 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
 
     public String getActivityStatus(String leadId, String activityId) {
         LeadModel lead = getLeadByLeadId(leadId);
-        
+
         if (lead.getActivities() == null) {
             throw new RuntimeException(" No activities found for this lead");
         }
-        
+
         Activity activity = lead.getActivities().stream()
                 .filter(act -> act.getId().equals(activityId))
                 .findFirst()
                 .orElseThrow(() -> new RuntimeException(" Activity not found with id: " + activityId));
-        
+
         return activity.getStatus();
     }
 
     public LeadModel updateActivityStatus(String leadId, String activityId, String status) {
         LeadModel lead = getLeadByLeadId(leadId);
-        
+
         if (lead.getActivities() == null) {
             throw new RuntimeException(" No activities found for this lead");
         }
-        
+
         Activity activity = lead.getActivities().stream()
                 .filter(act -> act.getId().equals(activityId))
                 .findFirst()
                 .orElseThrow(() -> new RuntimeException(" Activity not found with id: " + activityId));
-        
+
         String oldStatus = activity.getStatus();
         activity.setStatus(status);
         // Log when activity is completed or done
         if (("completed".equalsIgnoreCase(status) || "done".equalsIgnoreCase(status)) &&
-            !("completed".equalsIgnoreCase(oldStatus) || "done".equalsIgnoreCase(oldStatus))) {
+                !("completed".equalsIgnoreCase(oldStatus) || "done".equalsIgnoreCase(oldStatus))) {
             logActivityCompletion(lead, activity, lead.getSubmittedBy() != null ? lead.getSubmittedBy() : "System");
         }
-        
+
         return leadRepository.save(lead);
     }
 
     public LeadModel addNote(String leadId, NoteDTO noteDTO, String user) {
         LeadModel lead = getLeadByLeadId(leadId);
-        
+
         if (lead.getNotesList() == null) {
             lead.setNotesList(new ArrayList<>());
         }
-        
+
         Note note = new Note();
         note.setId("NOTE-" + snowflakeIdGenerator.nextId());
         note.setContent(noteDTO.getContent());
         note.setUser(user);
         note.setTimestamp(LocalDateTime.now().toString());
-        
+
         lead.getNotesList().add(note);
-        
+
         return leadRepository.save(lead);
     }
 
     public LeadModel updateNote(String leadId, String noteId, NoteDTO noteDTO, String user) {
         LeadModel lead = getLeadByLeadId(leadId);
-        
+
         if (lead.getNotesList() == null) {
             throw new RuntimeException(" No notes found for this lead");
         }
-        
+
         Note noteToUpdate = lead.getNotesList().stream()
                 .filter(note -> note.getId().equals(noteId))
                 .findFirst()
                 .orElseThrow(() -> new RuntimeException(" Note not found with id: " + noteId));
-        
+
         if (noteDTO.getContent() != null) {
             noteToUpdate.setContent(noteDTO.getContent());
         }
@@ -795,17 +803,17 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
 
     public LeadModel deleteNote(String leadId, String noteId) {
         LeadModel lead = getLeadByLeadId(leadId);
-        
+
         if (lead.getNotesList() == null) {
             throw new RuntimeException(" No notes found for this lead");
         }
-        
+
         boolean removed = lead.getNotesList().removeIf(note -> note.getId().equals(noteId));
-        
+
         if (!removed) {
             throw new RuntimeException(" Note not found with id: " + noteId);
         }
-        
+
         return leadRepository.save(lead);
     }
 
@@ -816,11 +824,11 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
 
     public LeadModel addActivityLog(String leadId, ActivityLogRequestDTO activityLogDTO, String user) {
         LeadModel lead = getLeadByLeadId(leadId);
-        
+
         if (lead.getActivityLogs() == null) {
             lead.setActivityLogs(new ArrayList<>());
         }
-        
+
         ActivityLog log = new ActivityLog();
         log.setId(activityLogDTO.getId() != null ? activityLogDTO.getId() : "LOG-" + snowflakeIdGenerator.nextId());
         log.setAction(activityLogDTO.getAction());
@@ -831,31 +839,31 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         if (activityLogDTO.getMetadata() != null) {
             log.setMetadata(activityLogDTO.getMetadata());
         }
-        
+
         lead.getActivityLogs().add(log);
-        
+
         return leadRepository.save(lead);
     }
 
     public LeadModel uploadPaymentDetails(String leadId, MultipartFile file, String user) {
         LeadModel lead = getLeadByLeadId(leadId);
-        
+
         String fileName = file.getOriginalFilename();
         minioService.uploadFile("documents", file, leadId);
-        
+
         lead.setPaymentDetailsFileName(fileName);
-        
+
         return leadRepository.save(lead);
     }
 
     public LeadModel uploadBookingForm(String leadId, MultipartFile file, String user) {
         LeadModel lead = getLeadByLeadId(leadId);
-        
+
         String fileName = file.getOriginalFilename();
         minioService.uploadFile("documents", file, leadId);
-        
+
         lead.setBookingFormFileName(fileName);
-        
+
         return leadRepository.save(lead);
     }
 
@@ -869,12 +877,12 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
 
     // Consolidated statistics method
     public ConversionStatsResponse getConversionStats(String employeeId) {
-        List<LeadModel> leads = employeeId != null ? 
-            getLeadsForSales(employeeId) : getAllLeads();
-        
+        List<LeadModel> leads = employeeId != null ?
+                getLeadsForSales(employeeId) : getAllLeads();
+
         ConversionStatsResponse stats = new ConversionStatsResponse();
         stats.setTotalLeads(leads.size());
-        
+
         // Get stage names for counting
         var newStage = pipelineStageService.getStageByName("New");
         var assignedStage = pipelineStageService.getStageByName("Assigned");
@@ -885,7 +893,7 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         var convertedStage = pipelineStageService.getStageByName("Converted");
         var junkStage = pipelineStageService.getStageByName("Junk");
         var lostStage = pipelineStageService.getStageByName("Lost");
-        
+
         for (LeadModel lead : leads) {
 
             if (assignedStage.isPresent() && assignedStage.get().getStageId().equals(lead.getStageId())) {
@@ -908,12 +916,12 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
                 stats.setFreezeLeads(stats.getFreezeLeads() + 1);
             }
         }
-        
+
         // Calculate conversion rate
         if (stats.getTotalLeads() > 0) {
             stats.setConversionRate((double) stats.getConvertedLeads() / stats.getTotalLeads() * 100);
         }
-        
+
         return stats;
     }
 
@@ -922,10 +930,10 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
     }
 
     public List<CompletedActivityResponse> getCompletedActivitiesForSales(String employeeId) {
-        List<LeadModel> leads = employeeId != null ? 
-            getLeadsForSales(employeeId) : getAllLeads();
+        List<LeadModel> leads = employeeId != null ?
+                getLeadsForSales(employeeId) : getAllLeads();
         List<CompletedActivityResponse> completedActivities = new ArrayList<>();
-        
+
         for (LeadModel lead : leads) {
             if (lead.getActivities() != null) {
                 for (Activity activity : lead.getActivities()) {
@@ -939,7 +947,7 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
                 }
             }
         }
-        
+
         return completedActivities;
     }
 
@@ -1009,7 +1017,7 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
 
     public LeadConversionResponseDTO convertLeadWithResponse(String leadId, ConvertLeadRequestDTO conversionData, String user) {
         LeadModel convertedLead = convertLead(leadId, conversionData, user);
-        
+
         LeadConversionResponseDTO response = new LeadConversionResponseDTO();
         response.setLeadId(convertedLead.getLeadId());
         response.setLeadName(convertedLead.getName());
@@ -1022,7 +1030,7 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         response.setConversionNoteId(findConversionNoteId(convertedLead));
         response.setConversionTimestamp(LocalDateTime.now().toString());
         response.setConvertedBy(user);
-        
+
         return response;
     }
 
@@ -1141,11 +1149,11 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
     }
 
     public LeadConversionResponseDTO convertLeadWithDocs(
-        String leadId,
-        ConvertLeadRequestDTO conversionData,
-        MultipartFile paymentDetailsFile,
-        MultipartFile bookingFormFile,
-        String user
+            String leadId,
+            ConvertLeadRequestDTO conversionData,
+            MultipartFile paymentDetailsFile,
+            MultipartFile bookingFormFile,
+            String user
     ) {
         LeadModel lead = getLeadByLeadId(leadId);
 
@@ -1199,6 +1207,8 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         private String contactNumber;
         private String email;
         private String paymentDate;
+        private String dateOfLost;
+        private String dateOfJunk;
         // getters and setters
         public String getLeadId() { return leadId; }
         public void setLeadId(String leadId) { this.leadId = leadId; }
@@ -1226,6 +1236,10 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         public void setAddress(String address) { this.address = address; }
         public String getPaymentDate(){return paymentDate;}
         public void setPaymentDate(String paymentDate) { this.paymentDate = paymentDate; }
+        public String getDateOfLost() { return dateOfLost; }
+        public void setDateOfLost(String dateOfLost) { this.dateOfLost = dateOfLost; }
+        public String getDateOfJunk() { return dateOfJunk; }
+        public void setDateOfJunk(String dateOfJunk) { this.dateOfJunk = dateOfJunk; }
     }
 
     public static class KanbanStageGroupDTO {
@@ -1249,178 +1263,279 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         public void setLeads(List<KanbanLeadDTO> leads) { this.leads = leads; }
     }
 
-//public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String assignedSalesRep) {
-//    // 1) Fetch projections filtered by companyId and optional assignedSalesRep
-//    List<KanbanLeadProjection> projections;
-//    if (assignedSalesRep != null && !assignedSalesRep.trim().isEmpty()) {
-//        projections = leadRepository.findByCompanyIdAndSalesRep(companyId, assignedSalesRep, KanbanLeadProjection.class);
-//    } else {
-//        projections = leadRepository.findByCompanyId(companyId, KanbanLeadProjection.class);
-//    }
+    //public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String assignedSalesRep) {
 //
-//    // 2) Map projections to DTO (same as you had)
+//    System.out.println("=== Kanban Leads Request ===");
+//    System.out.println("companyId: " + companyId);
+//    System.out.println("assignedSalesRep: " + assignedSalesRep);
+//
+//    // 1) Fetch leads safely
+//    List<KanbanLeadProjection> projections =
+//            (assignedSalesRep != null && !assignedSalesRep.trim().isEmpty())
+//                    ? leadRepository.findByCompanyIdAndSalesRep(companyId, assignedSalesRep, KanbanLeadProjection.class)
+//                    : leadRepository.findByCompanyId(companyId, KanbanLeadProjection.class);
+//
+//    if (projections == null) {
+//        projections = Collections.emptyList();
+//    }
+//    System.out.println("Projections found: " + projections.size());
+//
+//    // 2) Map projections -> DTOs
 //    List<KanbanLeadDTO> dtos = projections.stream().map(p -> {
 //        KanbanLeadDTO dto = new KanbanLeadDTO();
 //        dto.setLeadId(p.getLeadId());
 //        dto.setCompanyId(p.getCompanyId());
 //        dto.setName(p.getName());
+//        dto.setEmail(p.getEmail());
+//        dto.setContactNumber(p.getContactNumber());
 //        dto.setSalesRep(p.getSalesRep());
 //        dto.setDesigner(p.getDesigner());
 //        dto.setPriority(p.getPriority());
 //        dto.setDateOfCreation(p.getDateOfCreation());
 //        dto.setBudget(p.getBudget());
-//        // Dynamic isFreeze logic based on finalQuotation
+//        dto.setAddress(p.getAddress());
+//        dto.setPaymentDate(p.getPaymentDate());
+//        dto.setDateOfLost(p.getDateOfLost());
+//        dto.setDateOfJunk(p.getDateOfJunk());
 //        if (p.getFinalQuotation() == null) {
 //            dto.setIsFreeze(null);
-//        } else if (p.getFinalQuotation() > 0) {
+//        } else if (p.getFinalQuotation() > 0 && p.getFreezingAmount() == null) {
 //            dto.setIsFreeze(false);
-//        } else {
-//            dto.setIsFreeze(true); // or false/null depending on your use case
+//        } else if (p.getFreezingAmount() > 0 && p.getFinalQuotation() > 0) {
+//            dto.setIsFreeze(true);
 //        }
-//
 //        return dto;
 //    }).toList();
 //
-//
-//// 3) Extract unique stageIds
+//    // 3) Collect non-null stage IDs
 //    Set<String> stageIds = projections.stream()
 //            .map(KanbanLeadProjection::getStageId)
+//            .filter(Objects::nonNull)
 //            .collect(Collectors.toSet());
 //
-//// 4) Fetch stages
-//    List<PipelineStage> stages = pipelineStageRepository.findByStageIdIn(new ArrayList<>(stageIds));
+//    if (stageIds.isEmpty()) {
+//        System.out.println("⚠ No stageIds found for these leads");
+//    }
 //
-//// 5) Map stageId -> formType/orderIndex
+//    // 4) Fetch stages safely
+//    List<PipelineStage> stages = stageIds.isEmpty()
+//            ? Collections.emptyList()
+//            : Optional.ofNullable(pipelineStageRepository.findByStageIdIn(new ArrayList<>(stageIds)))
+//            .orElse(Collections.emptyList());
+//
+//    System.out.println("Stages found: " + stages.size());
+//
+//    // 5) Build maps without null keys
 //    Map<String, FormType> stageToFormType = stages.stream()
-//            .collect(Collectors.toMap(PipelineStage::getStageId, PipelineStage::getFormType));
+//            .filter(s -> s.getStageId() != null)
+//            .collect(Collectors.toMap(
+//                    PipelineStage::getStageId,
+//                    PipelineStage::getFormType,
+//                    (a, b) -> a
+//            ));
 //
 //    Map<String, Integer> stageToOrderIndex = stages.stream()
-//            .collect(Collectors.toMap(PipelineStage::getStageId, PipelineStage::getOrderIndex));
+//            .filter(s -> s.getStageId() != null)
+//            .collect(Collectors.toMap(
+//                    PipelineStage::getStageId,
+//                    s -> Optional.ofNullable(s.getOrderIndex()).orElse(0),
+//                    (a, b) -> a
+//            ));
 //
-//// 6) Group leads by stageId
-//    Map<String, List<KanbanLeadDTO>> grouped = dtos.stream()
-//            .collect(Collectors.groupingBy(dto -> projections.stream()
-//                    .filter(p -> p.getLeadId().equals(dto.getLeadId()))
-//                    .findFirst()
-//                    .map(KanbanLeadProjection::getStageId)
-//                    .orElse("UNKNOWN_STAGE")));
+//    // 6) Group leads by stageId (null-safe comparison)
+//    Map<String, List<KanbanLeadDTO>> grouped = new HashMap<>();
+//    for (KanbanLeadDTO dto : dtos) {
+//        String stageId = projections.stream()
+//                .filter(p -> Objects.equals(p.getLeadId(), dto.getLeadId()))
+//                .findFirst()
+//                .map(KanbanLeadProjection::getStageId)
+//                .orElse("UNKNOWN_STAGE");
 //
-//// 7) Build final list
+//        grouped.computeIfAbsent(stageId, k -> new ArrayList<>()).add(dto);
+//    }
+//
+//    // 7) Final response
 //    return grouped.entrySet().stream()
 //            .map(e -> new KanbanStageGroupDTO(
 //                    e.getKey(),
-//                    stageToFormType.getOrDefault(e.getKey(),null),
-//                    stageToOrderIndex.getOrDefault(e.getKey(),0),
+//                    stageToFormType.getOrDefault(e.getKey(),FormType.CUSTOM ),
+//                    stageToOrderIndex.getOrDefault(e.getKey(), -1),
 //                    e.getValue()
 //            ))
-//            .collect(Collectors.toList());
+//            .toList();
 //}
-public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String assignedSalesRep) {
-
-    System.out.println("=== Kanban Leads Request ===");
-    System.out.println("companyId: " + companyId);
-    System.out.println("assignedSalesRep: " + assignedSalesRep);
-
-    // 1) Fetch leads safely
-    List<KanbanLeadProjection> projections =
-            (assignedSalesRep != null && !assignedSalesRep.trim().isEmpty())
-                    ? leadRepository.findByCompanyIdAndSalesRep(companyId, assignedSalesRep, KanbanLeadProjection.class)
-                    : leadRepository.findByCompanyId(companyId, KanbanLeadProjection.class);
-
-    if (projections == null) {
-        projections = Collections.emptyList();
+//
+//
+//
+    public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String assignedSalesRep) {
+        return getKanbanLeadsForBoard(companyId, assignedSalesRep, null, null, null);
     }
-    System.out.println("Projections found: " + projections.size());
 
-    // 2) Map projections -> DTOs
-    List<KanbanLeadDTO> dtos = projections.stream().map(p -> {
-        KanbanLeadDTO dto = new KanbanLeadDTO();
-        dto.setLeadId(p.getLeadId());
-        dto.setCompanyId(p.getCompanyId());
-        dto.setName(p.getName());
-        dto.setEmail(p.getEmail());
-        dto.setContactNumber(p.getContactNumber());
-        dto.setSalesRep(p.getSalesRep());
-        dto.setDesigner(p.getDesigner());
-        dto.setPriority(p.getPriority());
-        dto.setDateOfCreation(p.getDateOfCreation());
-        dto.setBudget(p.getBudget());
-        dto.setAddress(p.getAddress());
-        dto.setPaymentDate(p.getPaymentDate());
-        if (p.getFinalQuotation() == null) {
-            dto.setIsFreeze(null);
-        } else if (p.getFinalQuotation() > 0 && p.getFreezingAmount() == null) {
-            dto.setIsFreeze(false);
-        } else if (p.getFreezingAmount() > 0 && p.getFinalQuotation() > 0) {
-            dto.setIsFreeze(true);
+    public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(
+            String companyId,
+            String assignedSalesRep,
+            List<FormType> requestedFormTypes,
+            LocalDate startDate,
+            LocalDate endDate
+    ) {
+        System.out.println("=== Kanban Leads Request ===");
+        System.out.println("companyId: " + companyId);
+        System.out.println("assignedSalesRep: " + assignedSalesRep);
+        System.out.println("formTypes: " + requestedFormTypes);
+        System.out.println("startDate: " + startDate + ", endDate: " + endDate);
+
+        if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+            throw new IllegalArgumentException("startDate must be <= endDate");
         }
-        return dto;
-    }).toList();
+        boolean hasDateFilter = (startDate != null || endDate != null);
 
-    // 3) Collect non-null stage IDs
-    Set<String> stageIds = projections.stream()
-            .map(KanbanLeadProjection::getStageId)
-            .filter(Objects::nonNull)
-            .collect(Collectors.toSet());
+        // 1) Fetch leads
+        List<KanbanLeadProjection> projections =
+                (assignedSalesRep != null && !assignedSalesRep.trim().isEmpty())
+                        ? leadRepository.findByCompanyIdAndSalesRep(companyId, assignedSalesRep, KanbanLeadProjection.class)
+                        : leadRepository.findByCompanyId(companyId, KanbanLeadProjection.class);
+        if (projections == null) projections = Collections.emptyList();
+        System.out.println("Projections found: " + projections.size());
 
-    if (stageIds.isEmpty()) {
-        System.out.println("⚠ No stageIds found for these leads");
-    }
-
-    // 4) Fetch stages safely
-    List<PipelineStage> stages = stageIds.isEmpty()
-            ? Collections.emptyList()
-            : Optional.ofNullable(pipelineStageRepository.findByStageIdIn(new ArrayList<>(stageIds)))
-            .orElse(Collections.emptyList());
-
-    System.out.println("Stages found: " + stages.size());
-
-    // 5) Build maps without null keys
-    Map<String, FormType> stageToFormType = stages.stream()
-            .filter(s -> s.getStageId() != null)
-            .collect(Collectors.toMap(
-                    PipelineStage::getStageId,
-                    PipelineStage::getFormType,
-                    (a, b) -> a
-            ));
-
-    Map<String, Integer> stageToOrderIndex = stages.stream()
-            .filter(s -> s.getStageId() != null)
-            .collect(Collectors.toMap(
-                    PipelineStage::getStageId,
-                    s -> Optional.ofNullable(s.getOrderIndex()).orElse(0),
-                    (a, b) -> a
-            ));
-
-    // 6) Group leads by stageId (null-safe comparison)
-    Map<String, List<KanbanLeadDTO>> grouped = new HashMap<>();
-    for (KanbanLeadDTO dto : dtos) {
-        String stageId = projections.stream()
-                .filter(p -> Objects.equals(p.getLeadId(), dto.getLeadId()))
-                .findFirst()
+        // 2) Collect stageIds
+        Set<String> stageIds = projections.stream()
                 .map(KanbanLeadProjection::getStageId)
-                .orElse("UNKNOWN_STAGE");
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
 
-        grouped.computeIfAbsent(stageId, k -> new ArrayList<>()).add(dto);
+        // 3) Fetch stages
+        List<PipelineStage> stages = stageIds.isEmpty()
+                ? Collections.emptyList()
+                : Optional.ofNullable(pipelineStageRepository.findByStageIdIn(new ArrayList<>(stageIds)))
+                .orElse(Collections.emptyList());
+        System.out.println("Stages found: " + stages.size());
+
+        // 4) Build lookups
+        Map<String, FormType> stageToFormType = stages.stream()
+                .filter(s -> s.getStageId() != null)
+                .collect(Collectors.toMap(PipelineStage::getStageId, PipelineStage::getFormType, (a, b) -> a));
+
+        Map<String, Integer> stageToOrderIndex = stages.stream()
+                .filter(s -> s.getStageId() != null)
+                .collect(Collectors.toMap(PipelineStage::getStageId,
+                        s -> Optional.ofNullable(s.getOrderIndex()).orElse(0), (a, b) -> a));
+
+        Map<String, String> leadToStage = projections.stream()
+                .collect(Collectors.toMap(KanbanLeadProjection::getLeadId, KanbanLeadProjection::getStageId, (a, b) -> a));
+
+        // 5) Map projections -> DTOs
+        List<KanbanLeadDTO> dtos = projections.stream().map(p -> {
+            KanbanLeadDTO dto = new KanbanLeadDTO();
+            dto.setLeadId(p.getLeadId());
+            dto.setCompanyId(p.getCompanyId());
+            dto.setName(p.getName());
+            dto.setEmail(p.getEmail());
+            dto.setContactNumber(p.getContactNumber());
+            dto.setSalesRep(p.getSalesRep());
+            dto.setDesigner(p.getDesigner());
+            dto.setPriority(p.getPriority());
+            dto.setDateOfCreation(p.getDateOfCreation());
+            dto.setBudget(p.getBudget());
+            dto.setAddress(p.getAddress());
+            dto.setPaymentDate(p.getPaymentDate());
+            dto.setDateOfLost(p.getDateOfLost());
+            dto.setDateOfJunk(p.getDateOfJunk());
+            if (p.getFinalQuotation() == null) {
+                dto.setIsFreeze(null);
+            } else if (p.getFinalQuotation() > 0 && p.getFreezingAmount() == null) {
+                dto.setIsFreeze(false);
+            } else if (p.getFreezingAmount() != null && p.getFreezingAmount() > 0 && p.getFinalQuotation() > 0) {
+                dto.setIsFreeze(true);
+            } else {
+                dto.setIsFreeze(false);
+            }
+            return dto;
+        }).toList();
+
+        // 6) Filter by requested form types (if any)
+        Set<FormType> filterSet = (requestedFormTypes == null || requestedFormTypes.isEmpty())
+                ? null
+                : EnumSet.copyOf(requestedFormTypes);
+
+        // 7) Apply date-range filter for CONVERTED/LOST/JUNK (inclusive)
+        List<KanbanLeadDTO> filteredDtos = dtos.stream()
+                .filter(dto -> {
+                    // FormType filter (optional)
+                    if (filterSet == null) return true;
+                    String stageId = leadToStage.get(dto.getLeadId());
+                    if (stageId == null) return false;
+                    FormType ft = stageToFormType.get(stageId);
+                    return ft != null && filterSet.contains(ft);
+                })
+                .filter(dto -> {
+                    if (!hasDateFilter) return true;
+                    String stageId = leadToStage.get(dto.getLeadId());
+                    if (stageId == null) return false; // cannot evaluate
+                    FormType ft = stageToFormType.get(stageId);
+                    if (ft == null) return false;
+
+                    // Apply date filter only for these three; keep others unfiltered by date
+                    if (ft == FormType.CONVERTED) {
+                        LocalDate d = parseToLocalDate(dto.getPaymentDate());
+                        return inRange(d, startDate, endDate);
+                    } else if (ft == FormType.LOST) {
+                        LocalDate d = parseToLocalDate(dto.getDateOfLost());
+                        return inRange(d, startDate, endDate);
+                    } else if (ft == FormType.JUNK) {
+                        LocalDate d = parseToLocalDate(dto.getDateOfJunk());
+                        return inRange(d, startDate, endDate);
+                    } else {
+                        return true; // unchanged for other form types
+                    }
+                })
+                .toList();
+
+        // 8) Group by stageId
+        Map<String, List<KanbanLeadDTO>> grouped = new LinkedHashMap<>();
+        for (KanbanLeadDTO dto : filteredDtos) {
+            String stageId = leadToStage.get(dto.getLeadId());
+            if (stageId == null) stageId = "UNKNOWN_STAGE";
+            grouped.computeIfAbsent(stageId, k -> new ArrayList<>()).add(dto);
+        }
+
+        // 9) Build response
+        return grouped.entrySet().stream()
+                .map(e -> new KanbanStageGroupDTO(
+                        e.getKey(),
+                        stageToFormType.getOrDefault(e.getKey(), FormType.CUSTOM),
+                        stageToOrderIndex.getOrDefault(e.getKey(), -1),
+                        e.getValue()
+                ))
+                .sorted(Comparator.comparingInt(KanbanStageGroupDTO::getOrderIndex))
+                .toList();
     }
 
-    // 7) Final response
-    return grouped.entrySet().stream()
-            .map(e -> new KanbanStageGroupDTO(
-                    e.getKey(),
-                    stageToFormType.getOrDefault(e.getKey(),FormType.CUSTOM ),
-                    stageToOrderIndex.getOrDefault(e.getKey(), -1),
-                    e.getValue()
-            ))
-            .toList();
-}
+    private boolean inRange(LocalDate date, LocalDate start, LocalDate end) {
+        if (date == null) return false;
+        if (start != null && date.isBefore(start)) return false;
+        if (end != null && date.isAfter(end)) return false;
+        return true; // inclusive
+    }
 
-
-
-
-
-    public List<LeadProjectCustomerResponseDTO> getAllProjectCustomerInfo() {
-        List<LeadModel> leads = leadRepository.findAll();
+    // Tries multiple formats since your DTO stores dates as String
+    private LocalDate parseToLocalDate(String s) {
+        if (s == null || s.isBlank()) return null;
+        try {
+            return LocalDate.parse(s); // e.g., 2024-07-05
+        } catch (DateTimeParseException e1) {
+            try {
+                return OffsetDateTime.parse(s).toLocalDate(); // e.g., 2024-07-05T00:00:00Z
+            } catch (DateTimeParseException e2) {
+                try {
+                    return LocalDateTime.parse(s).toLocalDate(); // e.g., 2024-07-05T10:12:33
+                } catch (DateTimeParseException e3) {
+                    return null;
+                }
+            }
+        }
+    }
+    public List<LeadProjectCustomerResponseDTO> getAllProjectCustomerInfo(String companyId) {
+        List<LeadModel> leads = leadRepository.findAllByCompanyId(companyId);
 
         return leads.stream()
                 .filter(lead -> lead.getCustomerId() != null) // skip bad data
@@ -1436,6 +1551,10 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
                 ))
                 .collect(Collectors.toList());
     }
+
+
+
+
 
 
 }

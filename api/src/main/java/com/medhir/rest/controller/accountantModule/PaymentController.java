@@ -70,9 +70,24 @@ public class PaymentController {
     }
 
     @GetMapping
-    public ResponseEntity<List<PaymentDTO>> getAllPayments(){
-        List<PaymentDTO> paymentList =  paymentService.getAllPaymentDTOs();
-        return ResponseEntity.ok(paymentList);
+    public ResponseEntity<PaymentDTO> getAllPayments(
+            @RequestParam(value = "companyId", required = false) String companyId,
+            @RequestParam(value = "vendorId", required = false) String vendorId) {
+        
+        // If both companyId and vendorId are provided, filter by both
+        if (companyId != null && vendorId != null) {
+            PaymentDTO payment = paymentService.getPaymentDTOByCompanyIdAndVendorId(companyId, vendorId);
+            return ResponseEntity.ok(payment);
+        }
+        
+        // If only companyId is provided, filter by company
+        if (companyId != null) {
+            PaymentDTO payment = paymentService.getPaymentDTOByCompanyId(companyId);
+            return ResponseEntity.ok(payment);
+        }
+        
+        // If no parameters provided, return all payments
+        return ResponseEntity.ok(paymentService.getAllPaymentDTO());
     }
     @GetMapping("/company/{companyId}")
     public ResponseEntity<List<PaymentModel>> getVendorsByCompanyId(@PathVariable String companyId) {
@@ -82,12 +97,14 @@ public class PaymentController {
     /**
      * Get payments by company ID and vendor ID
      * Example: GET /payments?companyId=123&vendorId=456
+     * @deprecated Use GET /payments?companyId=123&vendorId=456 instead
      */
     @GetMapping("/filter")
-    public ResponseEntity<List<PaymentDTO>> getPaymentsByCompanyIdAndVendorId(
+    @Deprecated
+    public ResponseEntity<PaymentDTO> getPaymentsByCompanyIdAndVendorId(
             @RequestParam String companyId,
             @RequestParam String vendorId) {
-        List<PaymentDTO> payments = paymentService.getPaymentDTOsByCompanyIdAndVendorId(companyId, vendorId);
-        return ResponseEntity.ok(payments);
+        PaymentDTO payment = paymentService.getPaymentDTOByCompanyIdAndVendorId(companyId, vendorId);
+        return ResponseEntity.ok(payment);
     }
 } 

@@ -13,7 +13,7 @@ import java.time.format.DateTimeFormatter;
 @RestController
 @RequestMapping("/attendance/daily")
 @Slf4j
-public class DailyAttendanceController {
+public class ProcessAttendanceController {
 
     @Autowired
     private DailyAttendanceProcessingService dailyAttendanceProcessingService;
@@ -151,4 +151,4 @@ public class DailyAttendanceController {
                 .body("Error processing holiday attendance: " + e.getMessage());
         }
     }
-} 
+}

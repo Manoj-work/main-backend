@@ -19,12 +19,8 @@ public class CustomFormFieldMapper {
         entity.setFieldLabel(dto.getFieldLabel());
         entity.setRequired(dto.isRequired());
         entity.setDefaultValue(dto.getDefaultValue());
-        entity.setValidationRules(dto.getValidationRules());
         entity.setFieldOrder(dto.getFieldOrder());
         entity.setActive(dto.isActive());
-        entity.setOptions(dto.getOptions());
-        entity.setAllowedFileTypes(dto.getAllowedFileTypes());
-        entity.setMaxFileSize(dto.getMaxFileSize());
         
         return entity;
     }
@@ -41,12 +37,8 @@ public class CustomFormFieldMapper {
         dto.setFieldLabel(entity.getFieldLabel());
         dto.setRequired(entity.isRequired());
         dto.setDefaultValue(entity.getDefaultValue());
-        dto.setValidationRules(entity.getValidationRules());
         dto.setFieldOrder(entity.getFieldOrder());
         dto.setActive(entity.isActive());
-        dto.setOptions(entity.getOptions());
-        dto.setAllowedFileTypes(entity.getAllowedFileTypes());
-        dto.setMaxFileSize(entity.getMaxFileSize());
         
         return dto;
     }
@@ -61,11 +53,7 @@ public class CustomFormFieldMapper {
         entity.setFieldLabel(dto.getFieldLabel());
         entity.setRequired(dto.isRequired());
         entity.setDefaultValue(dto.getDefaultValue());
-        entity.setValidationRules(dto.getValidationRules());
         entity.setFieldOrder(dto.getFieldOrder());
         entity.setActive(dto.isActive());
-        entity.setOptions(dto.getOptions());
-        entity.setAllowedFileTypes(dto.getAllowedFileTypes());
-        entity.setMaxFileSize(dto.getMaxFileSize());
     }
 } 

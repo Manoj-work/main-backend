@@ -505,8 +505,8 @@ public class LeadService {
         // Change stageId to CONVERTED
         lead.setStageId(convertedStageId);
         logStageChange(lead, oldStageId, convertedStageId, lead.getSubmittedBy() != null ? lead.getSubmittedBy() : "System");
-        handleCustomerIdGeneration(lead);
-        // Note: Conversion note creation removed as per user request
+//      handleCustomerIdGeneration(lead);
+
 
         return leadRepository.save(lead);
     }
@@ -1588,6 +1588,7 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
             KanbanLeadDTO dto = new KanbanLeadDTO();
             dto.setLeadId(p.getLeadId());
             dto.setCompanyId(p.getCompanyId());
+            dto.setProjectId(p.getProjectId());
             dto.setName(p.getName());
             dto.setEmail(p.getEmail());
             dto.setContactNumber(p.getContactNumber());

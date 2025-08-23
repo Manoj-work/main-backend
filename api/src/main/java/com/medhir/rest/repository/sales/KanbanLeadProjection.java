@@ -6,6 +6,7 @@ import com.medhir.rest.model.sales.FormType;
 public interface KanbanLeadProjection {
     String getLeadId();
     String getCompanyId();
+    String getProjectId();
     String getName();
     String getContactNumber();
     String getEmail();

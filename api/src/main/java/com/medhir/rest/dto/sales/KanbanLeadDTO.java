@@ -13,6 +13,7 @@ import java.util.List;
 public class KanbanLeadDTO {
     private String leadId;
     private String companyId;
+    private String ProjectId;
     private String name;
     private String salesRep;
     private String designer;

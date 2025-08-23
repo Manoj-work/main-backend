@@ -40,8 +40,6 @@ public class VendorProfileTagController {
     }
 
 
-
-
     @DeleteMapping("/{companyId}/{tagId}")
     public ResponseEntity<Void> deleteVendorTag(
             @PathVariable String companyId,

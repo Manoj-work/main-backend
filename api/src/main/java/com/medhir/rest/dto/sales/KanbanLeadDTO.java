@@ -16,6 +16,8 @@ public class KanbanLeadDTO {
     private String name;
     private String salesRep;
     private String designer;
+    private String salesRepName;
+    private String designerName;
     private String priority;
     private String dateOfCreation;
     private String budget;

@@ -5,6 +5,7 @@ import com.medhir.rest.dto.sales.KanbanStageGroupDTO;
 import com.medhir.rest.dto.sales.PendingActivityDTO;
 import com.medhir.rest.dto.sales.lead.*;
 import com.medhir.rest.model.accountantModule.Customer;
+import com.medhir.rest.model.employee.EmployeeModel;
 import com.medhir.rest.model.sales.*;
 import com.medhir.rest.repository.accountantModule.CustomerRepository;
 import com.medhir.rest.repository.employee.EmployeeRepository;
@@ -1489,6 +1490,35 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
                         : leadRepository.findByCompanyId(companyId, KanbanLeadProjection.class);
         if (projections == null) projections = Collections.emptyList();
         log.debug("Projections found: {}", projections.size());
+        // Collect all employee IDs for batch fetching
+        Set<String> employeeIds = new HashSet<>();
+        for (KanbanLeadProjection projection : projections) {
+            if (projection.getSalesRep() != null && !projection.getSalesRep().isBlank()) {
+                employeeIds.add(projection.getSalesRep());
+            }
+            if (projection.getDesigner() != null && !projection.getDesigner().isBlank()) {
+                employeeIds.add(projection.getDesigner());
+            }
+        }
+
+// Batch fetch all employee names in a single query
+        Map<String, String> employeeIdToName = new HashMap<>();
+        if (!employeeIds.isEmpty()) {
+            try {
+                List<EmployeeModel> employees = employeeRepository.findAllByEmployeeIdIn(employeeIds);
+                log.debug("Fetched {} employees for name mapping", employees.size());
+
+                for (EmployeeModel employee : employees) {
+                    String employeeName = employee.getName();
+                    employeeIdToName.put(
+                            employee.getEmployeeId(),
+                            employeeName // Or construct name from firstName + lastName
+                    );
+                }
+            } catch (Exception e) {
+                log.error("Error fetching employee names", e);
+            }
+        }
 
         // Collect all lead IDs for batch fetching
         List<String> leadIds = projections.stream()
@@ -1563,6 +1593,8 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
             dto.setContactNumber(p.getContactNumber());
             dto.setSalesRep(p.getSalesRep());
             dto.setDesigner(p.getDesigner());
+            dto.setSalesRepName(employeeIdToName.getOrDefault(p.getSalesRep(), ""));
+            dto.setDesignerName(employeeIdToName.getOrDefault(p.getDesigner(), ""));
             dto.setPriority(p.getPriority());
             dto.setDateOfCreation(p.getDateOfCreation());
             dto.setBudget(p.getBudget());

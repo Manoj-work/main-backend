@@ -27,7 +27,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.HashMap;
-import com.medhir.rest.model.assets.AssetSubCategory;
+import com.medhir.rest.model.assets.Category.AssetSubCategory;
 
 @Service
 public class CustomFormService {
@@ -109,6 +109,8 @@ public class CustomFormService {
             categoryRepository.findByCategoryIdAndCompanyId(subCategory.getCategoryId(), formDTO.getCompanyId())
                 .orElseThrow(() -> new BadRequestException("Sub-category does not belong to this company"));
         }
+        
+
         
         CustomForm form = customFormMapper.toEntity(formDTO);
         
@@ -198,6 +200,8 @@ public class CustomFormService {
         field.setId(String.valueOf(snowflakeIdGenerator.nextId()));
         field.setActive(true);
         field.setDefaultValue(fieldDTO.getDefaultValue());
+        field.setPlaceholder(fieldDTO.getPlaceholder()); // Set placeholder field
+        field.setDropdownOptions(fieldDTO.getDropdownOptions()); // Set dropdown options
         
         if (form.getFields() == null) {
             form.setFields(new ArrayList<>());
@@ -223,6 +227,8 @@ public class CustomFormService {
         field.setRequired(fieldDTO.isRequired());
         field.setFieldOrder(fieldDTO.getFieldOrder());
         field.setDefaultValue(fieldDTO.getDefaultValue());
+        field.setPlaceholder(fieldDTO.getPlaceholder()); // Update placeholder field
+        field.setDropdownOptions(fieldDTO.getDropdownOptions()); // Set dropdown options
         customFormRepository.save(form);
         return mapFieldToDTO(field);
     }
@@ -267,6 +273,8 @@ public class CustomFormService {
             field.setId(String.valueOf(snowflakeIdGenerator.nextId()));
             field.setActive(true);
             field.setDefaultValue(fieldDTO.getDefaultValue());
+            field.setPlaceholder(fieldDTO.getPlaceholder()); // Set placeholder field
+            field.setDropdownOptions(fieldDTO.getDropdownOptions()); // Set dropdown options
             
             form.getFields().add(field);
             addedFields.add(mapFieldToDTO(field));
@@ -293,6 +301,8 @@ public class CustomFormService {
             field.setRequired(fieldDTO.isRequired());
             field.setFieldOrder(fieldDTO.getFieldOrder());
             field.setDefaultValue(fieldDTO.getDefaultValue());
+            field.setPlaceholder(fieldDTO.getPlaceholder()); // Update placeholder field
+            field.setDropdownOptions(fieldDTO.getDropdownOptions()); // Set dropdown options
         }
         customFormRepository.save(form);
     }
@@ -528,8 +538,10 @@ public class CustomFormService {
         dto.setFieldLabel(field.getFieldLabel());
         dto.setRequired(field.isRequired());
         dto.setDefaultValue(field.getDefaultValue());
+        dto.setPlaceholder(field.getPlaceholder()); // Map placeholder field
         dto.setFieldOrder(field.getFieldOrder());
         dto.setActive(field.isActive());
+        dto.setDropdownOptions(field.getDropdownOptions()); // Set dropdown options
         return dto;
     }
     
@@ -544,6 +556,8 @@ public class CustomFormService {
         duplicatedField.setId(String.valueOf(snowflakeIdGenerator.nextId()));
         duplicatedField.setActive(true);
         duplicatedField.setDefaultValue(originalField.getDefaultValue());
+        duplicatedField.setPlaceholder(originalField.getPlaceholder()); // Map placeholder field
+        duplicatedField.setDropdownOptions(originalField.getDropdownOptions()); // Set dropdown options
         return duplicatedField;
     }
 
@@ -635,8 +649,10 @@ public class CustomFormService {
         field.setFieldLabel(fieldDTO.getFieldLabel());
         field.setRequired(fieldDTO.isRequired());
         field.setDefaultValue(fieldDTO.getDefaultValue());
+        field.setPlaceholder(fieldDTO.getPlaceholder()); // Map placeholder field
         field.setFieldOrder(fieldDTO.getFieldOrder());
         field.setActive(fieldDTO.isActive());
+        field.setDropdownOptions(fieldDTO.getDropdownOptions()); // Set dropdown options
         return field;
     }
 

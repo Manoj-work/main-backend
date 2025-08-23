@@ -1600,6 +1600,7 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
             dto.setBudget(p.getBudget());
             dto.setAddress(p.getAddress());
             dto.setPaymentDate(p.getPaymentDate());
+            dto.setPropertyType(p.getPropertyType());
             dto.setDateOfLost(p.getDateOfLost());
             dto.setDateOfJunk(p.getDateOfJunk());
             dto.setSignupAmount(p.getSignupAmount());

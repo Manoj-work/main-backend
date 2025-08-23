@@ -19,6 +19,7 @@ public class KanbanLeadDTO {
     private String salesRepName;
     private String designerName;
     private String priority;
+    private String propertyType;
     private String dateOfCreation;
     private String budget;
     private Boolean isFreeze;

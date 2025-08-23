@@ -12,6 +12,7 @@ public interface KanbanLeadProjection {
     String getSalesRep();
     String getDesigner();
     String getPriority();
+    String getPropertyType();
     String getDateOfCreation();
     String getStageId();
     String getBudget();

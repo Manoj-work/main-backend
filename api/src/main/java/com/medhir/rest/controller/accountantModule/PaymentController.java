@@ -70,13 +70,41 @@ public class PaymentController {
     }
 
     @GetMapping
-    public ResponseEntity<List<PaymentDTO>> getAllPayments(){
-        List<PaymentDTO> paymentList =  paymentService.getAllPaymentDTOs();
-        return ResponseEntity.ok(paymentList);
+    public ResponseEntity<List<PaymentDTO>> getAllPayments(
+            @RequestParam(value = "companyId", required = false) String companyId,
+            @RequestParam(value = "vendorId", required = false) String vendorId) {
+        
+        // If both companyId and vendorId are provided, filter by both
+        if (companyId != null && vendorId != null) {
+            List<PaymentDTO> payments = paymentService.getPaymentDTOsByCompanyIdAndVendorId(companyId, vendorId);
+            return ResponseEntity.ok(payments);
+        }
+        
+        // If only companyId is provided, filter by company
+        if (companyId != null) {
+            List<PaymentDTO> payments = paymentService.getPaymentDTOsByCompanyId(companyId);
+            return ResponseEntity.ok(payments);
+        }
+        
+        // If no parameters provided, return all payments
+        return ResponseEntity.ok(paymentService.getAllPaymentDTOs());
     }
     @GetMapping("/company/{companyId}")
     public ResponseEntity<List<PaymentModel>> getVendorsByCompanyId(@PathVariable String companyId) {
         return ResponseEntity.ok(paymentService.getPaymentByCompanyId(companyId));
     }
 
+    /**
+     * Get payments by company ID and vendor ID
+     * Example: GET /payments?companyId=123&vendorId=456
+     * @deprecated Use GET /payments?companyId=123&vendorId=456 instead
+     */
+    @GetMapping("/filter")
+    @Deprecated
+    public ResponseEntity<List<PaymentDTO>> getPaymentsByCompanyIdAndVendorId(
+            @RequestParam String companyId,
+            @RequestParam String vendorId) {
+        List<PaymentDTO> payments = paymentService.getPaymentDTOsByCompanyIdAndVendorId(companyId, vendorId);
+        return ResponseEntity.ok(payments);
+    }
 } 

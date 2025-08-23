@@ -115,11 +115,17 @@ public class CustomForm {
         @Field("defaultValue")
         private String defaultValue;
         
+        @Field("placeholder")
+        private String placeholder; // Added placeholder field for frontend compatibility
+        
         @Field("fieldOrder")
         private int fieldOrder;
         
         @Field("isActive")
         private boolean isActive;
+        
+        @Field("dropdownOptions")
+        private List<String> dropdownOptions; // Store dropdown options
         
         public CustomFormField(String fieldName, String fieldType, String fieldLabel, boolean isRequired, int fieldOrder) {
             this.fieldName = fieldName;
@@ -128,7 +134,13 @@ public class CustomForm {
             this.isRequired = isRequired;
             this.fieldOrder = fieldOrder;
             this.isActive = true;
+            this.dropdownOptions = null; // Initialize dropdown options as null
+            this.placeholder = ""; // Initialize placeholder as empty string
         }
+        
+        // Getters and setters for dropdownOptions
+        public List<String> getDropdownOptions() { return dropdownOptions; }
+        public void setDropdownOptions(List<String> dropdownOptions) { this.dropdownOptions = dropdownOptions; }
     }
     
     // Inner class for Custom Form Data

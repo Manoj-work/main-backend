@@ -28,7 +28,7 @@ public class PaymentDTO {
     private boolean tdsApplied;
     private String notes;
     private String paymentProofUrl;
-    private List<BillPaymentDTO> billPayments;
+    private BillPaymentDTO billPayment;
 
     @Data
     @Builder

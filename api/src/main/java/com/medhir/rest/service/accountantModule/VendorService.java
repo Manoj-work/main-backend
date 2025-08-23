@@ -1,6 +1,7 @@
 package com.medhir.rest.service.accountantModule;
 import com.medhir.rest.dto.accountantModule.VendorCreditUpdateRequest;
 import com.medhir.rest.exception.ResourceNotFoundException;
+import com.medhir.rest.exception.BadRequestException;
 import com.medhir.rest.model.accountantModule.VendorModel;
 import com.medhir.rest.model.settings.DocumentNumberingSettingsModel;
 import com.medhir.rest.repository.accountantModule.VendorRepository;
@@ -125,6 +126,23 @@ public VendorModel createVendor(VendorModel vendor, MultipartFile gstDocument, M
 
 
     public List<VendorModel> getAllVendors() {
+        return vendorRepository.findAll();
+    }
+
+    public List<VendorModel> getAllVendorsByCompany(String companyId) {
+        if (companyId == null || companyId.trim().isEmpty()) {
+            throw new BadRequestException("Company ID is required");
+        }
+        
+        // Check if company exists
+        companyService.getCompanyById(companyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + companyId));
+        
+        // Return vendors filtered by company ID
+        return vendorRepository.findByCompanyId(companyId);
+    }
+
+    public List<VendorModel> getAllVendorsWithoutCompanyFilter() {
         return vendorRepository.findAll();
     }
 

@@ -70,24 +70,24 @@ public class PaymentController {
     }
 
     @GetMapping
-    public ResponseEntity<PaymentDTO> getAllPayments(
+    public ResponseEntity<List<PaymentDTO>> getAllPayments(
             @RequestParam(value = "companyId", required = false) String companyId,
             @RequestParam(value = "vendorId", required = false) String vendorId) {
         
         // If both companyId and vendorId are provided, filter by both
         if (companyId != null && vendorId != null) {
-            PaymentDTO payment = paymentService.getPaymentDTOByCompanyIdAndVendorId(companyId, vendorId);
-            return ResponseEntity.ok(payment);
+            List<PaymentDTO> payments = paymentService.getPaymentDTOsByCompanyIdAndVendorId(companyId, vendorId);
+            return ResponseEntity.ok(payments);
         }
         
         // If only companyId is provided, filter by company
         if (companyId != null) {
-            PaymentDTO payment = paymentService.getPaymentDTOByCompanyId(companyId);
-            return ResponseEntity.ok(payment);
+            List<PaymentDTO> payments = paymentService.getPaymentDTOsByCompanyId(companyId);
+            return ResponseEntity.ok(payments);
         }
         
         // If no parameters provided, return all payments
-        return ResponseEntity.ok(paymentService.getAllPaymentDTO());
+        return ResponseEntity.ok(paymentService.getAllPaymentDTOs());
     }
     @GetMapping("/company/{companyId}")
     public ResponseEntity<List<PaymentModel>> getVendorsByCompanyId(@PathVariable String companyId) {
@@ -101,10 +101,10 @@ public class PaymentController {
      */
     @GetMapping("/filter")
     @Deprecated
-    public ResponseEntity<PaymentDTO> getPaymentsByCompanyIdAndVendorId(
+    public ResponseEntity<List<PaymentDTO>> getPaymentsByCompanyIdAndVendorId(
             @RequestParam String companyId,
             @RequestParam String vendorId) {
-        PaymentDTO payment = paymentService.getPaymentDTOByCompanyIdAndVendorId(companyId, vendorId);
-        return ResponseEntity.ok(payment);
+        List<PaymentDTO> payments = paymentService.getPaymentDTOsByCompanyIdAndVendorId(companyId, vendorId);
+        return ResponseEntity.ok(payments);
     }
 } 

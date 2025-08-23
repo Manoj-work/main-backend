@@ -39,7 +39,8 @@ public class LeadModel {
     private String firstMeetingDate;
     private String firstCallDate;
     private String freezingAmountProof;
-    private Float freezingAmount;
+    private String freezingForm;
+    private float freezingAmount;
     private String freezingPaymentDate;
     private String freezingPaymentMode;
     private Boolean isFreeze;
@@ -53,8 +54,8 @@ public class LeadModel {
     private String propertyType;
 
     private String address;
-    private Float area;
-    private Float budget;
+    private float area;
+    private String budget;
     private String designStyle;
     private String leadSource;
     private String notes;
@@ -66,21 +67,21 @@ public class LeadModel {
     @Indexed
     private String designer;
 
-    private Float finalQuotation;
-    private Float signupAmount;
+    private float finalQuotation;
+    private float signupAmount;
 
 
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private String paymentDate;
     private String paymentMode;
     private String panNumber;
-    private Float discount;
+    private float discount;
     private String reasonForLost;
     private String reasonForJunk;
     private String submittedBy;
     private String paymentDetailsFileName;
     private String bookingFormFileName;
-    private Float initialQuote;
+    private float initialQuote;
     private String completionTimeline;
     private String requirements;
 

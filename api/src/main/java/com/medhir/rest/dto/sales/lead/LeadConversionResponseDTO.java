@@ -14,11 +14,11 @@ public class LeadConversionResponseDTO {
     private String oldStatus;
     private String newStatus;
 
-    private Float signupAmount;
+    private float signupAmount;
     private String paymentDate;
     private String paymentMode;
     private String panNumber;
-    private Float discount;
+    private float discount;
 
 
     private String conversionNoteId;

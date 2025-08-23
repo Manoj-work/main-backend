@@ -14,11 +14,11 @@ public interface KanbanLeadProjection {
     String getPriority();
     String getDateOfCreation();
     String getStageId();
-    Float getBudget();
+    String getBudget();
     Boolean getIsFreeze();
-    Float getFinalQuotation();
-    Float getSignupAmount();
-    Float getFreezingAmount();
+    float getFinalQuotation();
+    float getSignupAmount();
+    float getFreezingAmount();
     String getAddress();
     String getPaymentDate();
     String getLeadSource();

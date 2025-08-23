@@ -20,7 +20,7 @@ public class LeadMapper {
         response.setEmail(lead.getEmail());
         response.setPropertyType(lead.getPropertyType());
         response.setRequirements(lead.getRequirements());
-
+        response.setPropertyName(lead.getPropertyName());
         response.setAddress(lead.getAddress());
         response.setArea(lead.getArea());
         response.setBudget(lead.getBudget());

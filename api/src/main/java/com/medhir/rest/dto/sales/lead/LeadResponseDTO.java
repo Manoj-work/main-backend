@@ -23,21 +23,22 @@ public class LeadResponseDTO {
     private String propertyType;
 
     private String address;
-    private Float area;
+    private float area;
     private String alternateContactNumber;
     private String referralName;
     private String firstMeetingDate;
     private String firstCallDate;
     private String freezingAmountProof;
-    private Float freezingAmount;
+    private float freezingAmount;
     private String freezingPaymentDate;
     private String freezingPaymentMode;
+    private String freezingForm;
     private Boolean isFreeze;
     private String designTimeline;
     private String floorPlan;
     private String propertyName;
 
-    private Float budget;
+    private String budget;
     private String designStyle;
     private String leadSource;
     private String notes;
@@ -52,17 +53,17 @@ public class LeadResponseDTO {
     private String submittedBy;
     private String submittedByName;
 
-    private Float finalQuotation;
-    private Float signupAmount;
+    private float finalQuotation;
+    private float signupAmount;
     private String paymentDate;
     private String paymentMode;
     private String panNumber;
-    private Float discount;
+    private float discount;
     private String reasonForLost;
     private String reasonForJunk;
     private String paymentDetailsFileName;
     private String bookingFormFileName;
-    private Float initialQuote;
+    private float initialQuote;
     private String completionTimeline;
     private String requirements;
     private String assignedSalesRep;

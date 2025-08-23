@@ -91,7 +91,7 @@ public class LeadService {
         if (dto.getPropertyType() != null) lead.setPropertyType(dto.getPropertyType());
 
         if (dto.getAddress() != null) lead.setAddress(dto.getAddress());
-        if (dto.getArea() != null) lead.setArea(dto.getArea());
+        if (dto.getArea() != 0.0f) lead.setArea(dto.getArea());
         if (dto.getBudget() != null) lead.setBudget(dto.getBudget());
         if (dto.getDesignStyle() != null) lead.setDesignStyle(dto.getDesignStyle());
         if (dto.getLeadSource() != null) lead.setLeadSource(dto.getLeadSource());
@@ -111,18 +111,18 @@ public class LeadService {
             lead.setDesigner(dto.getDesigner());
         }
 
-        if (dto.getFinalQuotation() != null) lead.setFinalQuotation(dto.getFinalQuotation());
-        if (dto.getSignupAmount() != null) lead.setSignupAmount(dto.getSignupAmount());
+        if (dto.getFinalQuotation() != 0.0f) lead.setFinalQuotation(dto.getFinalQuotation());
+        if (dto.getSignupAmount() != 0.0f) lead.setSignupAmount(dto.getSignupAmount());
         if (dto.getPaymentDate() != null) lead.setPaymentDate(dto.getPaymentDate());
         if (dto.getPaymentMode() != null) lead.setPaymentMode(dto.getPaymentMode());
         if (dto.getPanNumber() != null) lead.setPanNumber(dto.getPanNumber());
-        if (dto.getDiscount() != null) lead.setDiscount(dto.getDiscount());
+        if (dto.getDiscount() != 0.0f) lead.setDiscount(dto.getDiscount());
         if (dto.getReasonForLost() != null) lead.setReasonForLost(dto.getReasonForLost());
         if (dto.getReasonForJunk() != null) lead.setReasonForJunk(dto.getReasonForJunk());
         if (dto.getSubmittedBy() != null) lead.setSubmittedBy(dto.getSubmittedBy());
         if (dto.getPaymentDetailsFileName() != null) lead.setPaymentDetailsFileName(dto.getPaymentDetailsFileName());
         if (dto.getBookingFormFileName() != null) lead.setBookingFormFileName(dto.getBookingFormFileName());
-        if (dto.getInitialQuote() != null) lead.setInitialQuote(dto.getInitialQuote());
+        if (dto.getInitialQuote() != 0.0f) lead.setInitialQuote(dto.getInitialQuote());
         if (dto.getCompletionTimeline() != null) lead.setCompletionTimeline(dto.getCompletionTimeline());
         if (dto.getAssignedSalesRep() != null) lead.setAssignedSalesRep(dto.getAssignedSalesRep());
         if (dto.getAssignedDesigner() != null) lead.setAssignedDesigner(dto.getAssignedDesigner());
@@ -132,7 +132,7 @@ public class LeadService {
         if (dto.getReferralName() != null) lead.setReferralName(dto.getReferralName());
         if (dto.getAlternateContactNumber() != null) lead.setAlternateContactNumber(dto.getAlternateContactNumber());
         if (dto.getFirstMeetingDate() != null) lead.setFirstMeetingDate(dto.getFirstMeetingDate());
-        if (dto.getFreezingAmount() != null) lead.setFreezingAmount(dto.getFreezingAmount());
+        if (dto.getFreezingAmount() != 0.0f) lead.setFreezingAmount(dto.getFreezingAmount());
         if (dto.getFirstCallDate() != null) lead.setFirstCallDate(dto.getFirstCallDate());
         if (dto.getFreezingAmountProof() != null) lead.setFreezingAmountProof(dto.getFreezingAmountProof());
         if (dto.getFreezingPaymentDate() != null) lead.setFreezingPaymentDate(dto.getFreezingPaymentDate());
@@ -194,20 +194,22 @@ public class LeadService {
             
             // Update customer information if lead has newer data
             boolean customerUpdated = false;
-            if (lead.getName() != null && !lead.getName().trim().isEmpty() && 
-                (customer.getCustomerName() == null || customer.getCustomerName().trim().isEmpty())) {
+            if (lead.getName() != null && !lead.getName().trim().isEmpty() &&
+                    !lead.getName().equals(customer.getCustomerName())) {
                 customer.setCustomerName(lead.getName());
                 customerUpdated = true;
             }
-            if (lead.getEmail() != null && !lead.getEmail().trim().isEmpty() && 
-                (customer.getEmail() == null || customer.getEmail().trim().isEmpty())) {
+            if (lead.getEmail() != null && !lead.getEmail().trim().isEmpty() &&
+                    !lead.getEmail().equals(customer.getEmail())) {
                 customer.setEmail(lead.getEmail());
                 customerUpdated = true;
             }
-            // Sync GST from Customer to Lead (if needed)
-            if ((lead.getGst() == null || lead.getGst().trim().isEmpty()) && customer.getGst() != null) {
-                lead.setGst(customer.getGst());
+            if (lead.getGst() != null && !lead.getGst().trim().isEmpty() &&
+                    !lead.getGst().equals(customer.getGst())) {
+                customer.setGst(lead.getGst());
+                customerUpdated = true;
             }
+
             
             // Save updated customer if any changes were made
             if (customerUpdated) {
@@ -235,11 +237,9 @@ public class LeadService {
         if (lead.getLeadId() == null || lead.getLeadId().isBlank()) {
             lead.setLeadId("LEAD-" + snowflakeIdGenerator.nextId());
         }
-        
-        // Handle customer ID generation based on phone number
-        handleCustomerIdGeneration(lead);
 
-        lead.setProjectId(generatedId.generateProjectId("GW-", LeadModel.class, "projectId"));
+
+
 
         setDefaultStageIdIfMissing(lead);
         validateStageId(lead.getStageId());
@@ -298,7 +298,7 @@ public class LeadService {
             existingLead.setFreezingAmountProof(freezingAmountProofFileUrl);
         }
         // Set isFreeze based on freezingAmount
-        if (existingLead.getFreezingAmount() != null && existingLead.getFreezingAmount() > 0) {
+        if (existingLead.getFreezingAmount() != 0.0f && existingLead.getFreezingAmount() > 0) {
             existingLead.setIsFreeze(true);
         } else {
             existingLead.setIsFreeze(false);
@@ -441,9 +441,10 @@ public class LeadService {
     // Lead Conversion Method
     public LeadModel convertLead(String leadId, ConvertLeadRequestDTO conversionData, String user) {
         LeadModel lead = getLeadByLeadId(leadId);
-        
+        String oldStageId = lead.getStageId();
+
         // Get the "Converted" stage ID
-        var convertedStage = pipelineStageService.getStageByName("Converted");
+        var convertedStage = pipelineStageService.findByFormType(FormType.CONVERTED);
         if (convertedStage.isEmpty()) {
 
             throw new RuntimeException(" 'Converted' stage not found in pipeline");
@@ -458,7 +459,7 @@ public class LeadService {
 
         }
         
-        var lostStage = pipelineStageService.getStageByName("Lost");
+        var lostStage = pipelineStageService.findByFormType(FormType.LOST);
         if (lostStage.isPresent() && lostStage.get().getStageId().equals(lead.getStageId())) {
 
             throw new RuntimeException(" Cannot convert a lost lead");
@@ -474,13 +475,13 @@ public class LeadService {
         if (lead.getContactNumber() == null || lead.getContactNumber().trim().isEmpty()) {
             throw new RuntimeException(" Contact number is required for conversion");
         }
-        
+
         // Email is optional for conversion - removed validation
         
 
 
-        
-        if (conversionData.getSignupAmount() == null || conversionData.getSignupAmount() <=0 ) {
+
+        if ( conversionData.getSignupAmount() <=0 ) {
             throw new RuntimeException("Sign-up amount is required for conversion");
         }
         
@@ -494,12 +495,15 @@ public class LeadService {
         lead.setGst(conversionData.getGst());
 
 
-        
+        lead.setProjectId(generatedId.generateProjectId("GW-", LeadModel.class, "projectId"));
+
+
         // Change stageId to CONVERTED
         lead.setStageId(convertedStageId);
-        
+        logStageChange(lead, oldStageId, convertedStageId, lead.getSubmittedBy() != null ? lead.getSubmittedBy() : "System");
+        handleCustomerIdGeneration(lead);
         // Note: Conversion note creation removed as per user request
-        
+
         return leadRepository.save(lead);
     }
 
@@ -1201,7 +1205,7 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         private String designer;
         private String priority;
         private String dateOfCreation;
-        private Float budget;
+        private String budget;
         private Boolean isFreeze;
         private String address;
         private String contactNumber;
@@ -1209,8 +1213,8 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         private String paymentDate;
         private String dateOfLost;
         private String dateOfJunk;
-        private Float finalQuotation;
-        private Float signupAmount;
+        private float finalQuotation;
+        private float signupAmount;
         // getters and setters
         public String getLeadId() { return leadId; }
         public void setLeadId(String leadId) { this.leadId = leadId; }
@@ -1230,8 +1234,8 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         public void setPriority(String priority) { this.priority = priority; }
         public String getDateOfCreation() { return dateOfCreation; }
         public void setDateOfCreation(String dateOfCreation) { this.dateOfCreation = dateOfCreation; }
-        public Float getBudget() { return budget; }
-        public void setBudget(Float budget) { this.budget = budget; }
+        public String getBudget() { return budget; }
+        public void setBudget(String budget) { this.budget = budget; }
         public Boolean getIsFreeze() { return isFreeze; }
         public void setIsFreeze(Boolean isFreeze) { this.isFreeze = isFreeze; }
         public String getAddress() { return address; }
@@ -1242,10 +1246,10 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
         public void setDateOfLost(String dateOfLost) { this.dateOfLost = dateOfLost; }
         public String getDateOfJunk() { return dateOfJunk; }
         public void setDateOfJunk(String dateOfJunk) { this.dateOfJunk = dateOfJunk; }
-        public Float getFinalQuotation() { return finalQuotation; }
-        public void setFinalQuotation(Float  finalQuotation) { this.finalQuotation = finalQuotation; }
-        public Float getSignupAmount() { return signupAmount; }
-        public void setSignupAmount(Float  signupAmount) { this.signupAmount = signupAmount; }
+        public float getFinalQuotation() { return finalQuotation; }
+        public void setFinalQuotation(float  finalQuotation) { this.finalQuotation = finalQuotation; }
+        public float getSignupAmount() { return signupAmount; }
+        public void setSignupAmount(float  signupAmount) { this.signupAmount = signupAmount; }
     }
 
     public static class KanbanStageGroupDTO {
@@ -1373,9 +1377,9 @@ public LeadModel updateActivityWithFile(String leadId, String activityId, Activi
 //
 //
 //
-public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String assignedSalesRep) {
+    public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String assignedSalesRep) {
     return getKanbanLeadsForBoard(companyId, assignedSalesRep, null, null, null);
-}
+    }
 
     public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(
             String companyId,
@@ -1448,11 +1452,11 @@ public List<KanbanStageGroupDTO> getKanbanLeadsForBoard(String companyId, String
             dto.setDateOfJunk(p.getDateOfJunk());
             dto.setSignupAmount(p.getSignupAmount());
             dto.setFinalQuotation(p.getFinalQuotation());
-            if (p.getFinalQuotation() == null) {
+            if (p.getFinalQuotation() == 0.0f) {
                 dto.setIsFreeze(null);
-            } else if (p.getFinalQuotation() > 0 && p.getFreezingAmount() == null) {
+            } else if (p.getFinalQuotation() > 0 && p.getFreezingAmount() ==  0.0f) {
                 dto.setIsFreeze(false);
-            } else if (p.getFreezingAmount() != null && p.getFreezingAmount() > 0 && p.getFinalQuotation() > 0) {
+            } else if (p.getFreezingAmount() != 0.0f && p.getFreezingAmount() > 0 && p.getFinalQuotation() > 0) {
                 dto.setIsFreeze(true);
             } else {
                 dto.setIsFreeze(false);

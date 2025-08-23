@@ -28,23 +28,48 @@ public class ReceiptController {
     /**
      * Create Receipt - companyId will come from query param
      */
+//    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+//    public ResponseEntity<?> createReceipt(
+//            @RequestPart("receipt") String receiptJson,  // Expects JSON string for ReceiptCreateDTO
+//            @RequestPart(value = "file", required = false) MultipartFile file,
+//
+//            throws JsonProcessingException {
+//
+//        ObjectMapper mapper = new ObjectMapper();
+//        ReceiptCreateDTO request = mapper.readValue(receiptJson, ReceiptCreateDTO.class);
+//
+//        // Ensure companyId from query param is set in DTO
+//        request.setCompanyId(companyId);
+//
+//        Receipt savedReceipt = receiptService.createReceipt(request, file);
+//
+//        return ResponseEntity.ok(Map.of("message", "Receipt created successfully!"));
+//    }
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> createReceipt(
-            @RequestPart("receipt") String receiptJson,  // Expects JSON string for ReceiptCreateDTO
-            @RequestPart(value = "file", required = false) MultipartFile file,
-            @RequestParam String companyId) // Company ID from query parameter
-            throws JsonProcessingException {
+            @RequestPart("receipt") String receiptJson,  // JSON string for ReceiptCreateDTO
+            @RequestPart(value = "file", required = false) MultipartFile file
+    ) throws JsonProcessingException {
 
+        // Convert JSON string into DTO
         ObjectMapper mapper = new ObjectMapper();
         ReceiptCreateDTO request = mapper.readValue(receiptJson, ReceiptCreateDTO.class);
 
-        // Ensure companyId from query param is set in DTO
-        request.setCompanyId(companyId);
+        // Optional: validate required fields (similar to Invoice controller)
+        if (request.getCompanyId() == null || request.getCompanyId().trim().isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "error", "Company ID is required. Please provide companyId in the request."
+            ));
+        }
 
+        // Call service
         Receipt savedReceipt = receiptService.createReceipt(request, file);
 
-        return ResponseEntity.ok(Map.of("message", "Receipt created successfully!"));
+        return ResponseEntity.ok(Map.of(
+                "message", "Receipt created successfully!"
+        ));
     }
+
 
     /**
      * Get receipt by receipt number - filtered by companyId

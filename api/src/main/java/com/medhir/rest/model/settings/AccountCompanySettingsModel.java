@@ -58,5 +58,7 @@ public class AccountCompanySettingsModel {
         @NotBlank(message = "IFSC code cannot be blank")
         @Pattern(regexp = "^[A-Z]{4}[A-Z0-9]{7}$", message = "Invalid IFSC code format")
         private String ifscCode;
+
+        private String upiId;
     }
 }

@@ -91,12 +91,7 @@ public class DocumentNumberingSettingsController {
         return ResponseEntity.ok(documentNumberingSettingsService.createDefaultDocumentNumberingSettings(companyId, customDefaults));
     }
 
-    // Vendor Tag Management Endpoints
-    @GetMapping("/vendor-tags/company/{companyId}")
-    public ResponseEntity<List<String>> getVendorTags(@PathVariable String companyId) {
-        List<String> vendorTags = documentNumberingSettingsService.getVendorTagsByCompanyId(companyId);
-        return ResponseEntity.ok(vendorTags);
-    }
+
 
     @PostMapping("/vendor-tags/company/{companyId}/add")
     public ResponseEntity<Map<String, Object>> addVendorTags(
@@ -140,15 +135,5 @@ public class DocumentNumberingSettingsController {
         return ResponseEntity.ok(Map.of("message", "All vendor tags deleted successfully"));
     }
 
-    @GetMapping("/vendor-tags/company/{companyId}/check/{tag}")
-    public ResponseEntity<Map<String, Object>> checkVendorTagExists(
-            @PathVariable String companyId,
-            @PathVariable String tag) {
-        boolean exists = documentNumberingSettingsService.vendorTagExists(companyId, tag);
-        return ResponseEntity.ok(Map.of(
-                "tag", tag,
-                "exists", exists,
-                "companyId", companyId
-        ));
-    }
+
 } 

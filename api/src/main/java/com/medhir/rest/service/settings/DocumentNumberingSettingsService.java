@@ -52,10 +52,7 @@ public class DocumentNumberingSettingsService {
         if (settings.getReceiptCurrentNumber() == null) {
             settings.setReceiptCurrentNumber(settings.getReceiptStartingNumber());
         }
-        // Initialize vendors list if not set
-        if (settings.getVendorTag() == null) {
-            settings.setVendorTag(new ArrayList<>());
-        }
+
 
         // Set timestamps
         settings.setCreatedAt(LocalDateTime.now().toString());
@@ -115,8 +112,7 @@ public class DocumentNumberingSettingsService {
             existingSettings.setReceiptCurrentNumber(settings.getReceiptCurrentNumber());
         }
 
-        existingSettings.setVendorTag(settings.getVendorTag());
-        existingSettings.setUpdatedAt(LocalDateTime.now().toString());
+
 
         return repository.save(existingSettings);
     }
@@ -327,11 +323,6 @@ public class DocumentNumberingSettingsService {
         }
     }
 
-    public List<String> getVendorTagsByCompanyId(String companyId) {
-        return repository.findFirstByCompanyIdOrderByCreatedAtDesc(companyId)
-                .map(DocumentNumberingSettingsModel::getVendorTag)
-                .orElse(new ArrayList<>()); // return empty list if not found
-    }
 
     /**
      * Add new vendor tags to existing settings
@@ -413,9 +404,6 @@ public class DocumentNumberingSettingsService {
     /**
      * Check if a specific vendor tag exists for a company
      */
-    public boolean vendorTagExists(String companyId, String vendorTag) {
-        List<String> existingTags = getVendorTagsByCompanyId(companyId);
-        return existingTags.contains(vendorTag);
-    }
+
 
 } 

@@ -7,6 +7,7 @@ import com.medhir.rest.exception.DuplicateResourceException;
 import com.medhir.rest.exception.ResourceNotFoundException;
 import com.medhir.rest.model.accountantModule.Customer;
 import com.medhir.rest.repository.accountantModule.CustomerRepository;
+import com.medhir.rest.service.company.CompanyService;
 import com.medhir.rest.utils.SnowflakeIdGenerator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,13 +27,21 @@ public class CustomerService {
     @Autowired
     private SnowflakeIdGenerator snowflakeIdGenerator;
 
-    public Customer createCustomerFromDTO(CustomerCreateDTO customerDTO, String companyId) {
-        // Check if email exists for this company
+    @Autowired
+    private CompanyService companyService;
+
+    public Customer createCustomerFromDTO(CustomerCreateDTO customerDTO) {
+
+        String companyId = customerDTO.getCompanyId();
+
+        companyService.getCompanyById(companyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + companyId));
+
         Optional<Customer> existingByEmail = customerRepository.findByEmail(customerDTO.getEmail());
         if (existingByEmail.isPresent() && companyId.equals(existingByEmail.get().getCompanyId())) {
             throw new DuplicateResourceException("Customer with email " + customerDTO.getEmail() + " already exists in company " + companyId);
         }
-        // Check if phone number exists for this company
+
         Optional<Customer> existingByContact = customerRepository.findByContactNumber(customerDTO.getContactNumber());
         if (existingByContact.isPresent() && companyId.equals(existingByContact.get().getCompanyId())) {
             throw new DuplicateResourceException("Customer with phone number " + customerDTO.getContactNumber() + " already exists in company " + companyId);
@@ -59,6 +68,7 @@ public class CustomerService {
 
         return customerRepository.save(customer);
     }
+
 
     public Customer updateCustomer(String customerId, CustomerUpdateDTO customerUpdateDTO, String companyId) {
         Customer existingCustomer = getCustomerById(customerId, companyId);

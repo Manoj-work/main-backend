@@ -187,15 +187,64 @@ public class EmployeeService {
         }
 
         try {
-            HumanUserRequest zitadelRequest = ZitadelUserMapper.toZitadelRequest(employeeDTO);
+            // Username = employeeId (already generated and saved)
+            String username = savedEmployee.getEmployeeId();
+            if (username == null || username.isEmpty()) {
+                throw new IllegalArgumentException("Employee ID cannot be empty for Zitadel username");
+            }
+            if (username.length() > 200) {
+                username = username.substring(0, 200); // truncate if too long
+            }
+            username = username.replaceAll("[^a-zA-Z0-9_.-]", ""); // safe characters
+
+            // Full name
+            String firstName = savedEmployee.getFirstName();
+            String lastName = ((savedEmployee.getMiddleName() != null ? savedEmployee.getMiddleName() + " " : "")
+                    + (savedEmployee.getLastName() != null ? savedEmployee.getLastName() : "")).trim();
+
+            // Gender
+            String gender = savedEmployee.getGender();
+
+            // Email
+            String email = savedEmployee.getEmailPersonal();
+
+            // Phone
+            String phone = "+91" + savedEmployee.getPhone();
+
+            // Initial password = first 3 chars of firstName + "@" + last 4 digits of phone
+            String prefix = firstName.length() >= 3 ? firstName.substring(0, 3) : firstName;
+            prefix = prefix.substring(0, 1).toUpperCase() + prefix.substring(1).toLowerCase();
+            String last4 = savedEmployee.getPhone().substring(savedEmployee.getPhone().length() - 4);
+            String initialPassword = prefix + "@" + last4;
+
+            // Create the Zitadel request directly (same approach as company head)
+            HumanUserRequest zitadelRequest = HumanUserRequest.builder()
+                    .profile(HumanUserRequest.Profile.builder()
+                            .firstName(firstName)
+                            .lastName(lastName)
+                            .gender(gender)
+                            .build())
+                    .email(HumanUserRequest.Email.builder()
+                            .email(email)
+                            .emailVerified(true)
+                            .build())
+                    .phone(HumanUserRequest.Phone.builder()
+                            .phone(phone)
+                            .phoneVerified(true)
+                            .build())
+                    .initialPassword(initialPassword)
+                    .userName(username)
+                    .build();
+
+            // Create the user in ZITADEL
             String userId = zitadelUserService.createHumanUser(
                     zitadelRequest.getProfile().getFirstName(),
                     zitadelRequest.getProfile().getLastName(),
                     zitadelRequest.getProfile().getGender(),
                     zitadelRequest.getEmail().getEmail(),
-                    zitadelRequest.getEmail().isEmailVerified(),
+                    true, // emailVerified - hardcode to true for employees
                     zitadelRequest.getPhone().getPhone(),
-                    zitadelRequest.getPhone().isVerified(),
+                    true, // phoneVerified - hardcode to true for employees
                     zitadelRequest.getInitialPassword(),
                     zitadelRequest.getUserName()
             );
@@ -203,17 +252,17 @@ public class EmployeeService {
             savedEmployee.setUserId(userId);
             savedEmployee = employeeRepository.save(savedEmployee); // overwrite with userId
 
+            // Assign roles
             zitadelUserService.assignUserRoles(savedEmployee.getUserId(), "333030405429003079", "EMPLOYEE");
 
-                Map<String, String> metadata = Map.of(
-                        "companyId", "COMP123",
-                        "companyName", "Medhir Softwares",
-                        "modules", "Payroll,Attendance,HRMS",
-                        "companyColorCode", "#FF5733"
-                );
-
-                zitadelUserService.updateUserMetadata(userId, metadata);
-
+            // Add company metadata
+            Map<String, String> metadata = new HashMap<>();
+            metadata.put("companyId", savedEmployee.getCompanyId() != null ? savedEmployee.getCompanyId() : "COMP123");
+            metadata.put("companyName", getCompanyName(savedEmployee.getCompanyId()));
+            metadata.put("modules", "Payroll,Attendance,HRMS"); // Default modules
+            metadata.put("companyColorCode", getCompanyColorCode(savedEmployee.getCompanyId()));
+//            metadata.put("role", "EMPLOYEE");
+            zitadelUserService.updateUserMetadata(userId, metadata);
 
             log.info("Zitadel user created: {}", userId);
 
@@ -351,11 +400,11 @@ public class EmployeeService {
                             .build())
                     .email(HumanUserRequest.Email.builder()
                             .email(email)
-                            .isEmailVerified(true)
+                            .emailVerified(true)
                             .build())
                     .phone(HumanUserRequest.Phone.builder()
                             .phone(phone)
-                            .isVerified(true)
+                            .phoneVerified(true)
                             .build())
                     .initialPassword(initialPassword)
                     .userName(username)
@@ -367,9 +416,9 @@ public class EmployeeService {
                     zitadelRequest.getProfile().getLastName(),
                     zitadelRequest.getProfile().getGender(),
                     zitadelRequest.getEmail().getEmail(),
-                    zitadelRequest.getEmail().isEmailVerified(),
+                    true, // emailVerified - hardcode to true for company head
                     zitadelRequest.getPhone().getPhone(),
-                    zitadelRequest.getPhone().isVerified(),
+                    true, // phoneVerified - hardcode to true for company head
                     zitadelRequest.getInitialPassword(),
                     zitadelRequest.getUserName()
             );
@@ -382,13 +431,12 @@ public class EmployeeService {
             zitadelUserService.assignUserRoles(saved.getUserId(), "333030405429003079", "COMPANY_HEAD", "EMPLOYEE");
 
             // Add company metadata
-            Map<String, String> metadata = Map.of(
-                    "companyId", companyId,
-                    "companyName", "Medhir Softwares",
-                    "modules", "Payroll,Attendance,HRMS",
-                    "companyColorCode", "#FF5733",
-                    "role", "COMPANY_HEAD"
-            );
+            Map<String, String> metadata = new HashMap<>();
+            metadata.put("companyId", companyId);
+            metadata.put("companyName", getCompanyName(companyId));
+            metadata.put("modules", "Payroll,Attendance,HRMS"); // Default modules
+            metadata.put("companyColorCode", getCompanyColorCode(companyId));
+//            metadata.put("role", "COMPANY_HEAD");
             zitadelUserService.updateUserMetadata(userId, metadata);
 
             log.info("ZITADEL user created for company head: {} with userId: {}", saved.getEmployeeId(), userId);
@@ -1413,5 +1461,32 @@ public class EmployeeService {
         if (phone != null) result.put("phone", employeeRepository.existsByPhone(phone));
         if(emailPersonal != null) result.put("emailPersonal",employeeRepository.existsByEmailPersonal(emailPersonal));
         return result;
+    }
+
+    // Helper methods to fetch company details
+    private String getCompanyName(String companyId) {
+        if (companyId == null || companyId.isEmpty()) {
+            return "Unknown Company";
+        }
+        try {
+            Optional<CompanyModel> company = companyService.getCompanyById(companyId);
+            return company.map(CompanyModel::getName).orElse("Unknown Company");
+        } catch (Exception e) {
+            log.warn("Failed to fetch company name for companyId: {}", companyId, e);
+            return "Unknown Company";
+        }
+    }
+
+    private String getCompanyColorCode(String companyId) {
+        if (companyId == null || companyId.isEmpty()) {
+            return "#FFFFFF"; // Default color
+        }
+        try {
+            Optional<CompanyModel> company = companyService.getCompanyById(companyId);
+            return company.map(CompanyModel::getColorCode).orElse("#FF5733");
+        } catch (Exception e) {
+            log.warn("Failed to fetch company color code for companyId: {}", companyId, e);
+            return "#FFFFFF"; // Default color
+        }
     }
 }

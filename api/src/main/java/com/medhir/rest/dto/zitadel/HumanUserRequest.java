@@ -1,5 +1,6 @@
 package com.medhir.rest.dto.zitadel;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -33,7 +34,9 @@ public class HumanUserRequest {
     @AllArgsConstructor
     public static class Email {
         private String email;
-        private boolean isEmailVerified;
+        
+        @JsonProperty("isEmailVerified")
+        private boolean emailVerified;
     }
 
     @Data
@@ -42,6 +45,8 @@ public class HumanUserRequest {
     @AllArgsConstructor
     public static class Phone {
         private String phone;
-        private boolean isVerified;
+        
+        @JsonProperty("isPhoneVerified")
+        private boolean phoneVerified;
     }
 }

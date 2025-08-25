@@ -1,6 +1,7 @@
 package com.medhir.rest.config;
 
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -8,6 +9,8 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -61,6 +64,14 @@ public class SecurityConfig {
 //        source.registerCorsConfiguration("/**", config);
 //        return source;
 //    }
+    @Bean
+    public JwtDecoder jwtDecoder(@Value("${zitadel.base-url}") String zitadelBaseUrl) {
+        // For Zitadel, you typically need to configure the JWT decoder with the public key
+        // This is a basic configuration - you might need to adjust based on Zitadel's specific requirements
+        String jwksUrl = zitadelBaseUrl + "/oauth/v2/keys";
+        return NimbusJwtDecoder.withJwkSetUri(jwksUrl).build();
+    }
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder(12); // Using strength 12 for better security

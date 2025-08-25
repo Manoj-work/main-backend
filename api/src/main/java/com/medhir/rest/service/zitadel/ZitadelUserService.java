@@ -11,6 +11,8 @@ import org.springframework.web.client.RestTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -51,11 +53,11 @@ public class ZitadelUserService {
                         .build())
                 .email(HumanUserRequest.Email.builder()
                         .email(email)
-                        .isEmailVerified(emailVerified)
+                        .emailVerified(emailVerified)
                         .build())
                 .phone(HumanUserRequest.Phone.builder()
                         .phone(phone)
-                        .isVerified(phoneVerified)
+                        .phoneVerified(phoneVerified)
                         .build())
                 .initialPassword(initialPassword)
                 .userName(userName)
@@ -65,6 +67,8 @@ public class ZitadelUserService {
         HttpEntity<HumanUserRequest> entity = new HttpEntity<>(request, headers);
 
         String url = zitadelBaseUrl + "/management/v1/users/human";
+
+
 
         ResponseEntity<String> response =
                 restTemplate.exchange(url, HttpMethod.POST, entity, String.class);
@@ -107,31 +111,32 @@ public class ZitadelUserService {
     public void updateUserMetadata(String userId, Map<String, String> metadata) {
         String url = zitadelBaseUrl + "/management/v1/users/" + userId + "/metadata/_bulk";
 
-        // Encode all values to Base64
-        Map<String, String> encodedMetadata = metadata.entrySet().stream()
-                .collect(Collectors.toMap(
-                        Map.Entry::getKey,
-                        e -> Base64.getEncoder().encodeToString(e.getValue().getBytes(StandardCharsets.UTF_8))
-                ));
+        // Create the metadata list with proper format
+        List<Map<String, String>> metadataList = metadata.entrySet().stream()
+                .map(entry -> {
+                    Map<String, String> item = new HashMap<>();
+                    item.put("key", entry.getKey());
+                    // Encode value to Base64
+                    String encodedValue = Base64.getEncoder().encodeToString(
+                            entry.getValue().getBytes(StandardCharsets.UTF_8)
+                    );
+                    item.put("value", encodedValue);
+                    return item;
+                })
+                .collect(Collectors.toList());
 
-        // Build payload
-        StringBuilder requestJson = new StringBuilder("{ \"keyValues\": [");
-        encodedMetadata.forEach((k, v) -> requestJson.append("{\"key\":\"")
-                .append(k)
-                .append("\",\"value\":\"")
-                .append(v)
-                .append("\"},"));
-        if (requestJson.charAt(requestJson.length() - 1) == ',') {
-            requestJson.deleteCharAt(requestJson.length() - 1); // remove last comma
-        }
-        requestJson.append("] }");
+        // Build the proper request payload
+        Map<String, Object> requestPayload = new HashMap<>();
+        requestPayload.put("metadata", metadataList);
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth(zitadelAuthService.fetchAccessToken());
-//        headers.set("x-zitadel-orgid", orgId);
+        headers.add("x-zitadel-orgid", orgId);
 
-        HttpEntity<String> requestEntity = new HttpEntity<>(requestJson.toString(), headers);
+        HttpEntity<Map<String, Object>> requestEntity = new HttpEntity<>(requestPayload, headers);
+
+
 
         ResponseEntity<String> response = restTemplate.exchange(
                 url,

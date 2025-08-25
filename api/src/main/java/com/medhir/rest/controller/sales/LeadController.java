@@ -81,9 +81,31 @@ public class LeadController {
 
 
 //    @PutMapping("/{leadId}")
-//    public LeadResponseDTO updateLeadJson(@PathVariable String leadId, @Valid @RequestBody LeadRequestDTO dto) {
+//public LeadResponseDTO updateLeadJson(@PathVariable String leadId, @Valid @RequestBody LeadRequestDTO dto) {
 //        return LeadMapper.mapToResponseDTO(leadService.updateLead(leadId, dto,null), pipelineStageService, employeeService);
 //    }
+@PutMapping(path = "/{leadId}", consumes = {"multipart/form-data"})
+public LeadResponseDTO updateLead(
+        @PathVariable String leadId,
+        @RequestParam("leadData") String leadDataJson,
+        @RequestParam(value = "floorPlanFile", required = false) MultipartFile floorPlanFile,
+        @RequestParam(value = "freezingAmountProofFile", required = false) MultipartFile freezingAmountProofFile,
+        @RequestParam(value = "bookingFormFile", required = false) MultipartFile bookingFormFile,
+        @RequestParam(value = "paymentDetailsFile", required = false) MultipartFile paymentDetailsFile
+) throws Exception {
+    ObjectMapper objectMapper = new ObjectMapper();
+    LeadRequestDTO dto = objectMapper.readValue(leadDataJson, LeadRequestDTO.class);
+
+    LeadModel updatedLead = leadService.updateLead(
+            leadId,
+            dto,
+            floorPlanFile,
+            freezingAmountProofFile,
+            bookingFormFile,
+            paymentDetailsFile);
+
+    return LeadMapper.mapToResponseDTO(updatedLead, pipelineStageService, employeeService);
+}
 @PutMapping(path = "/semi/{leadId}", consumes = {"multipart/form-data"})
 public LeadResponseDTO updateLead(
         @PathVariable String leadId,
@@ -94,12 +116,12 @@ public LeadResponseDTO updateLead(
     LeadRequestDTO leadData = objectMapper.readValue(leadDataJson, LeadRequestDTO.class);
     
     return LeadMapper.mapToResponseDTO(
-            leadService.updateLead(leadId, leadData, floorPlanFile),
+            leadService.updateLead(leadId, leadData, floorPlanFile,null,null,null),
             pipelineStageService, employeeService
     );
 }
     @PutMapping(path = "/freeze/{leadId}", consumes = {"multipart/form-data"})
-    public LeadResponseDTO updateLeadagain(
+    public LeadResponseDTO updateLeadaAain(
             @PathVariable String leadId,
             @RequestParam("leadData") String leadDataJson,
             @RequestParam(value = "freezingAmountProofFile", required = false) MultipartFile freezingAmountProofFile
@@ -478,83 +500,6 @@ public LeadResponseDTO updateLead(
             @RequestParam String companyId) {
         return ResponseEntity.ok(leadService.getAllProjectCustomerInfo(companyId));
     }
-    @PutMapping(path = "/{leadId}", consumes = {"multipart/form-data"})
-    public ResponseEntity<?> processLead(
-            @PathVariable String leadId,
-            @RequestParam("operation") String operation,
-            @RequestParam(value = "leadData", required = false) String leadDataJson,
-            @RequestParam(value = "conversionData", required = false) String conversionDataJson,
-            @RequestParam(value = "floorPlanFile", required = false) MultipartFile floorPlanFile,
-            @RequestParam(value = "freezingAmountProofFile", required = false) MultipartFile freezingAmountProofFile,
-            @RequestParam(value = "paymentDetailsFile", required = false) MultipartFile paymentDetailsFile,
-            @RequestParam(value = "bookingFormFile", required = false) MultipartFile bookingFormFile,
-            // Individual conversion fields (optional)
-            @RequestParam(value = "signupAmount", required = false, defaultValue = "0") float signupAmount,
-            @RequestParam(value = "paymentDate", required = false) String paymentDate,
-            @RequestParam(value = "paymentMode", required = false) String paymentMode,
-            @RequestParam(value = "panNumber", required = false) String panNumber,
-            @RequestParam(value = "discount", required = false, defaultValue = "0") float discount,
-            @RequestParam(value = "gst", required = false) String gst
-    ) throws Exception {
-        ObjectMapper objectMapper = new ObjectMapper();
 
-        switch (operation.toLowerCase()) {
-            case "update":
-                LeadRequestDTO updateData = objectMapper.readValue(leadDataJson, LeadRequestDTO.class);
-                return ResponseEntity.ok(
-                        LeadMapper.mapToResponseDTO(
-                                leadService.updateLead(leadId, updateData, null),
-                                pipelineStageService, employeeService
-                        )
-                );
-
-            case "semi":
-                LeadRequestDTO semiData = objectMapper.readValue(leadDataJson, LeadRequestDTO.class);
-                return ResponseEntity.ok(
-                        LeadMapper.mapToResponseDTO(
-                                leadService.updateLead(leadId, semiData, floorPlanFile),
-                                pipelineStageService, employeeService
-                        )
-                );
-
-            case "freeze":
-                LeadRequestDTO freezeData = objectMapper.readValue(leadDataJson, LeadRequestDTO.class);
-                return ResponseEntity.ok(
-                        LeadMapper.mapToResponseDTO(
-                                leadService.updateLeadAgain(leadId, freezeData, freezingAmountProofFile),
-                                pipelineStageService, employeeService
-                        )
-                );
-
-            case "convert":
-                ConvertLeadRequestDTO conversionData;
-
-                if (conversionDataJson != null && !conversionDataJson.trim().isEmpty()) {
-                    conversionData = objectMapper.readValue(conversionDataJson, ConvertLeadRequestDTO.class);
-                } else {
-                    // Handle individual form fields
-                    conversionData = new ConvertLeadRequestDTO();
-                    conversionData.setSignupAmount(signupAmount);
-                    conversionData.setPaymentDate(paymentDate);
-                    conversionData.setPaymentMode(paymentMode);
-                    conversionData.setPanNumber(panNumber);
-                    conversionData.setDiscount(discount);
-                    conversionData.setGst(gst);
-
-                    if (signupAmount == 0.0f) {
-                        throw new RuntimeException("signupAmount is required for conversion");
-                    }
-                }
-
-                return ResponseEntity.ok(
-                        leadService.convertLeadWithDocs(
-                                leadId, conversionData, paymentDetailsFile, bookingFormFile, "Public User"
-                        )
-                );
-
-            default:
-                return ResponseEntity.badRequest().body("Unknown operation: " + operation);
-        }
-    }
 
     }

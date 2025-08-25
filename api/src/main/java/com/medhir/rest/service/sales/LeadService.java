@@ -282,12 +282,24 @@ public class LeadService {
     }
 
     // Overload: Update lead from DTO
-    public LeadModel updateLead(String leadId, LeadRequestDTO dto,MultipartFile floorPlanFile) {
+    public LeadModel updateLead(String leadId, LeadRequestDTO dto,MultipartFile floorPlanFile,MultipartFile freezingAmountProofFile,MultipartFile bookingFormFile,MultipartFile paymentDetailsFile) {
         LeadModel existingLead = getLeadByLeadId(leadId);
         assignLeadFields(existingLead, dto);
         if (floorPlanFile != null && !floorPlanFile.isEmpty()) {
             String floorPlanFileUrl = minioService.uploadDocumentsImg(floorPlanFile, leadId);
             existingLead.setFloorPlan(floorPlanFileUrl);
+        }
+        if (freezingAmountProofFile != null && !freezingAmountProofFile.isEmpty()) {
+            String freezingAmountProofFileUrl = minioService.uploadDocumentsImg(freezingAmountProofFile, leadId);
+            existingLead.setFreezingAmountProof(freezingAmountProofFileUrl);
+        }
+        if (bookingFormFile != null && !bookingFormFile.isEmpty()) {
+            String bookingFileUrl = minioService.uploadDocumentsImg(bookingFormFile, leadId);
+            existingLead.setBookingFormFileName(bookingFileUrl);
+        }
+        if (paymentDetailsFile != null && !paymentDetailsFile.isEmpty()) {
+            String paymentFileUrl = minioService.uploadDocumentsImg(paymentDetailsFile, leadId);
+            existingLead.setPaymentDetailsFileName(paymentFileUrl);
         }
         if (existingLead.getStageId() != null && !existingLead.getStageId().trim().isEmpty()) {
             validateStageId(existingLead.getStageId());

@@ -404,9 +404,6 @@ public class DocumentNumberingSettingsService {
     /**
      * Check if a specific vendor tag exists for a company
      */
-    public boolean vendorTagExists(String companyId, String vendorTag) {
-        List<String> existingTags = getVendorTagsByCompanyId(companyId);
-        return existingTags.contains(vendorTag);
-    }
+
 
 } 

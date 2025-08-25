@@ -51,6 +51,9 @@ dependencies {
     implementation(libs.jwt.api)
     implementation(libs.jwt.impl)
     implementation(libs.jwt.jackson)
+    
+    // BouncyCastle for RSA key parsing
+    implementation("org.bouncycastle:bcprov-jdk18on:1.77")
 
     // Lombok
     compileOnly(libs.lombok)

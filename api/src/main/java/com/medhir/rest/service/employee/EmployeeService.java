@@ -1,8 +1,10 @@
 package com.medhir.rest.service.employee;
 
 import com.medhir.rest.dto.*;
+import com.medhir.rest.dto.zitadel.HumanUserRequest;
 import com.medhir.rest.exception.BadRequestException;
 import com.medhir.rest.exception.PermissionDeniedException;
+import com.medhir.rest.mapper.zitadel.ZitadelUserMapper;
 import com.medhir.rest.service.auth.EmployeeAuthService;
 import com.medhir.rest.model.employee.EmployeeModel;
 import com.medhir.rest.exception.DuplicateResourceException;
@@ -21,6 +23,7 @@ import com.medhir.rest.model.settings.LeaveTypeModel;
 import com.medhir.rest.service.settings.LeaveTypeService;
 import com.medhir.rest.model.settings.LeavePolicyModel;
 import com.medhir.rest.service.settings.LeavePolicyService;
+import com.medhir.rest.service.zitadel.ZitadelUserService;
 import com.medhir.rest.utils.GeneratedId;
 import com.medhir.rest.utils.MinioService;
 import lombok.extern.slf4j.Slf4j;
@@ -32,6 +35,7 @@ import java.nio.file.AccessDeniedException;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.Map;
 import com.medhir.rest.dto.EmployeeDTO;
 import com.medhir.rest.mapper.employee.EmployeeMapper;
 import com.medhir.rest.repository.settings.DesignationRepository;
@@ -71,6 +75,8 @@ public class EmployeeService {
     private LeaveTypeService leaveTypeService;
     @Autowired
     private JwtService jwtService;
+    @Autowired
+    private ZitadelUserService zitadelUserService;
 
     // Create Employee
     public EmployeeWithLeaveDetailsDTO createEmployee(EmployeeDTO employeeDTO,
@@ -180,6 +186,41 @@ public class EmployeeService {
             updateManagerAssignTo(savedEmployee.getReportingManager());
         }
 
+        try {
+            HumanUserRequest zitadelRequest = ZitadelUserMapper.toZitadelRequest(employeeDTO);
+            String userId = zitadelUserService.createHumanUser(
+                    zitadelRequest.getProfile().getFirstName(),
+                    zitadelRequest.getProfile().getLastName(),
+                    zitadelRequest.getProfile().getGender(),
+                    zitadelRequest.getEmail().getEmail(),
+                    zitadelRequest.getEmail().isEmailVerified(),
+                    zitadelRequest.getPhone().getPhone(),
+                    zitadelRequest.getPhone().isVerified(),
+                    zitadelRequest.getInitialPassword(),
+                    zitadelRequest.getUserName()
+            );
+
+            savedEmployee.setUserId(userId);
+            savedEmployee = employeeRepository.save(savedEmployee); // overwrite with userId
+
+            zitadelUserService.assignUserRoles(savedEmployee.getUserId(), "333030405429003079", "EMPLOYEE");
+
+                Map<String, String> metadata = Map.of(
+                        "companyId", "COMP123",
+                        "companyName", "Medhir Softwares",
+                        "modules", "Payroll,Attendance,HRMS",
+                        "companyColorCode", "#FF5733"
+                );
+
+                zitadelUserService.updateUserMetadata(userId, metadata);
+
+
+            log.info("Zitadel user created: {}", userId);
+
+        } catch (Exception e) {
+            log.error("Failed to create Zitadel user for employeeId={}", savedEmployee.getEmployeeId(), e);
+        }
+
         // Create response DTO with leave details
         EmployeeWithLeaveDetailsDTO response = EmployeeMapper.toEmployeeWithLeaveDetailsDTO(savedEmployee);
 
@@ -268,6 +309,95 @@ public class EmployeeService {
 
         // Save
         EmployeeModel saved = employeeRepository.save(employee);
+
+        // Register user in ZITADEL with COMPANY_HEAD and EMPLOYEE roles
+        try {
+            // Username = employeeId
+            String username = saved.getEmployeeId();
+            if (username == null || username.isEmpty()) {
+                throw new IllegalArgumentException("Employee ID cannot be empty for Zitadel username");
+            }
+            if (username.length() > 200) {
+                username = username.substring(0, 200); // truncate if too long
+            }
+            username = username.replaceAll("[^a-zA-Z0-9_.-]", ""); // safe characters
+
+            // Full name
+             firstName = saved.getFirstName();
+             lastName = ((saved.getMiddleName() != null ? saved.getMiddleName() + " " : "")
+                    + (saved.getLastName() != null ? saved.getLastName() : "")).trim();
+
+            // Gender
+            String gender = saved.getGender();
+
+            // Email
+             email = saved.getEmailPersonal();
+
+            // Phone
+             phone = "+91" + saved.getPhone();
+
+            // Initial password = first 3 chars of firstName + "@" + last 4 digits of phone
+            String prefix = firstName.length() >= 3 ? firstName.substring(0, 3) : firstName;
+            prefix = prefix.substring(0, 1).toUpperCase() + prefix.substring(1).toLowerCase();
+            String last4 = saved.getPhone().substring(saved.getPhone().length() - 4);
+            String initialPassword = prefix + "@" + last4;
+
+            // Create the Zitadel request directly
+            HumanUserRequest zitadelRequest = HumanUserRequest.builder()
+                    .profile(HumanUserRequest.Profile.builder()
+                            .firstName(firstName)
+                            .lastName(lastName)
+                            .gender(gender)
+                            .build())
+                    .email(HumanUserRequest.Email.builder()
+                            .email(email)
+                            .isEmailVerified(true)
+                            .build())
+                    .phone(HumanUserRequest.Phone.builder()
+                            .phone(phone)
+                            .isVerified(true)
+                            .build())
+                    .initialPassword(initialPassword)
+                    .userName(username)
+                    .build();
+
+            // Create the user in ZITADEL
+            String userId = zitadelUserService.createHumanUser(
+                    zitadelRequest.getProfile().getFirstName(),
+                    zitadelRequest.getProfile().getLastName(),
+                    zitadelRequest.getProfile().getGender(),
+                    zitadelRequest.getEmail().getEmail(),
+                    zitadelRequest.getEmail().isEmailVerified(),
+                    zitadelRequest.getPhone().getPhone(),
+                    zitadelRequest.getPhone().isVerified(),
+                    zitadelRequest.getInitialPassword(),
+                    zitadelRequest.getUserName()
+            );
+
+            // Update saved employee with ZITADEL userId
+            saved.setUserId(userId);
+            saved = employeeRepository.save(saved);
+
+            // Assign roles
+            zitadelUserService.assignUserRoles(saved.getUserId(), "333030405429003079", "COMPANY_HEAD", "EMPLOYEE");
+
+            // Add company metadata
+            Map<String, String> metadata = Map.of(
+                    "companyId", companyId,
+                    "companyName", "Medhir Softwares",
+                    "modules", "Payroll,Attendance,HRMS",
+                    "companyColorCode", "#FF5733",
+                    "role", "COMPANY_HEAD"
+            );
+            zitadelUserService.updateUserMetadata(userId, metadata);
+
+            log.info("ZITADEL user created for company head: {} with userId: {}", saved.getEmployeeId(), userId);
+
+        } catch (Exception e) {
+            log.error("Failed to create ZITADEL user for company head employeeId={}", saved.getEmployeeId(), e);
+        }
+
+
         return saved;
     }
 

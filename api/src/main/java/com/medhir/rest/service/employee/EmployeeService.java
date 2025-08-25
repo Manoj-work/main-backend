@@ -105,7 +105,7 @@ public class EmployeeService {
             throw new DuplicateResourceException("Employee with this Phone number already exists : " + employee.getPhone());
         }
 
-        // Set role as EMPLOYEE
+        // Set roles based on designation (will be updated after designation is set)
         employee.setRoles(Set.of("EMPLOYEE"));
 
         if ((employee.getDepartment() == null || employee.getDepartment().isEmpty()) &&
@@ -181,6 +181,13 @@ public class EmployeeService {
 
         EmployeeModel savedEmployee = employeeRepository.save(employee);
 
+        // Update roles based on designation
+        if (savedEmployee.getDesignation() != null && !savedEmployee.getDesignation().isEmpty()) {
+            Set<String> designationRoles = new HashSet<>(getDesignationBasedRoles(savedEmployee.getDesignation()));
+            savedEmployee.setRoles(designationRoles);
+            savedEmployee = employeeRepository.save(savedEmployee); // Save updated roles
+        }
+
         // Update reporting manager's assignTo list if a reporting manager is set
         if (savedEmployee.getReportingManager() != null && !savedEmployee.getReportingManager().isEmpty()) {
             updateManagerAssignTo(savedEmployee.getReportingManager());
@@ -252,8 +259,17 @@ public class EmployeeService {
             savedEmployee.setUserId(userId);
             savedEmployee = employeeRepository.save(savedEmployee); // overwrite with userId
 
-            // Assign roles
-            zitadelUserService.assignUserRoles(savedEmployee.getUserId(), "333030405429003079", "EMPLOYEE");
+            // Assign roles based on designation
+            List<String> rolesToAssign = getDesignationBasedRoles(savedEmployee.getDesignation());
+            log.info("Normal Employee - Roles to assign: {} for employeeId: {}", rolesToAssign, savedEmployee.getEmployeeId());
+            log.info("Normal Employee - Zitadel userId: {}, orgId: {}", savedEmployee.getUserId(), "333030405429003079");
+            
+            try {
+                zitadelUserService.assignUserRoles(savedEmployee.getUserId(), "333030405429003079", rolesToAssign.toArray(new String[0]));
+                log.info("Normal Employee - Successfully assigned roles in Zitadel for userId: {}", savedEmployee.getUserId());
+            } catch (Exception e) {
+                log.error("Normal Employee - Failed to assign roles in Zitadel for userId: {}", savedEmployee.getUserId(), e);
+            }
 
             // Add company metadata
             Map<String, String> metadata = new HashMap<>();
@@ -262,7 +278,17 @@ public class EmployeeService {
             metadata.put("modules", "Payroll,Attendance,HRMS"); // Default modules
             metadata.put("companyColorCode", getCompanyColorCode(savedEmployee.getCompanyId()));
 //            metadata.put("role", "EMPLOYEE");
-            zitadelUserService.updateUserMetadata(userId, metadata);
+            
+            log.info("Normal Employee - Metadata to set: {} for userId: {}", metadata, userId);
+            log.info("Normal Employee - Company ID: {}, Company Name: {}, Color Code: {}", 
+                    savedEmployee.getCompanyId(), getCompanyName(savedEmployee.getCompanyId()), getCompanyColorCode(savedEmployee.getCompanyId()));
+            
+            try {
+                zitadelUserService.updateUserMetadata(userId, metadata);
+                log.info("Normal Employee - Successfully set metadata in Zitadel for userId: {}", userId);
+            } catch (Exception e) {
+                log.error("Normal Employee - Failed to set metadata in Zitadel for userId: {}", userId, e);
+            }
 
             log.info("Zitadel user created: {}", userId);
 
@@ -353,8 +379,17 @@ public class EmployeeService {
         }
         employee.setName(String.join(" ", nameParts));
 
-        // Mark role as COMPANY_HEAD or ADMIN or your standard role
-        employee.setRoles(Set.of("COMPANY_HEAD","EMPLOYEE"));
+        // Mark role as COMPANY_HEAD and designation-based roles
+        Set<String> roles = new HashSet<>();
+        roles.add("COMPANY_HEAD");
+        roles.add("EMPLOYEE");
+        
+        // Add designation-based roles if designation is set
+        if (designationId != null && !designationId.isEmpty()) {
+            roles.addAll(getDesignationBasedRoles(designationId));
+        }
+        
+        employee.setRoles(roles);
 
         // Save
         EmployeeModel saved = employeeRepository.save(employee);
@@ -427,8 +462,18 @@ public class EmployeeService {
             saved.setUserId(userId);
             saved = employeeRepository.save(saved);
 
-            // Assign roles
-            zitadelUserService.assignUserRoles(saved.getUserId(), "333030405429003079", "COMPANY_HEAD", "EMPLOYEE");
+            // Assign roles based on designation (including COMPANY_HEAD)
+            List<String> rolesToAssign = getDesignationBasedRoles(saved.getDesignation());
+            rolesToAssign.add("COMPANY_HEAD"); // Always add COMPANY_HEAD role
+            log.info("Company Head - Roles to assign: {} for employeeId: {}", rolesToAssign, saved.getEmployeeId());
+            log.info("Company Head - Zitadel userId: {}, orgId: {}", saved.getUserId(), "333030405429003079");
+            
+            try {
+                zitadelUserService.assignUserRoles(saved.getUserId(), "333030405429003079", rolesToAssign.toArray(new String[0]));
+                log.info("Company Head - Successfully assigned roles in Zitadel for userId: {}", saved.getUserId());
+            } catch (Exception e) {
+                log.error("Company Head - Failed to assign roles in Zitadel for userId: {}", saved.getUserId(), e);
+            }
 
             // Add company metadata
             Map<String, String> metadata = new HashMap<>();
@@ -437,7 +482,17 @@ public class EmployeeService {
             metadata.put("modules", "Payroll,Attendance,HRMS"); // Default modules
             metadata.put("companyColorCode", getCompanyColorCode(companyId));
 //            metadata.put("role", "COMPANY_HEAD");
-            zitadelUserService.updateUserMetadata(userId, metadata);
+            
+            log.info("Company Head - Metadata to set: {} for userId: {}", metadata, userId);
+            log.info("Company Head - Company ID: {}, Company Name: {}, Color Code: {}", 
+                    companyId, getCompanyName(companyId), getCompanyColorCode(companyId));
+            
+            try {
+                zitadelUserService.updateUserMetadata(userId, metadata);
+                log.info("Company Head - Successfully set metadata in Zitadel for userId: {}", userId);
+            } catch (Exception e) {
+                log.error("Company Head - Failed to set metadata in Zitadel for userId: {}", userId, e);
+            }
 
             log.info("ZITADEL user created for company head: {} with userId: {}", saved.getEmployeeId(), userId);
 
@@ -1488,5 +1543,50 @@ public class EmployeeService {
             log.warn("Failed to fetch company color code for companyId: {}", companyId, e);
             return "#FFFFFF"; // Default color
         }
+    }
+
+    /**
+     * Get roles based on designation properties (isAdmin, isManager)
+     * @param designationId The designation ID to check
+     * @return List of roles to assign
+     */
+    private List<String> getDesignationBasedRoles(String designationId) {
+        List<String> roles = new ArrayList<>();
+        roles.add("EMPLOYEE"); // Base role for all employees
+        
+        log.info("Getting designation-based roles for designationId: {}", designationId);
+        
+        if (designationId == null || designationId.isEmpty()) {
+            log.info("No designation provided, returning base EMPLOYEE role only");
+            return roles; // Return only EMPLOYEE role if no designation
+        }
+        
+        try {
+            DesignationModel designation = designationService.getDesignationById(designationId);
+            if (designation != null) {
+                log.info("Found designation: {}, isAdmin: {}, isManager: {}", 
+                        designation.getDesignationId(), designation.isAdmin(), designation.isManager());
+                
+                // Check if designation has admin privileges
+                if (designation.isAdmin()) {
+                    roles.add("ADMIN");
+                    log.info("Added ADMIN role for designation: {}", designationId);
+                }
+                
+                // Check if designation has manager privileges
+                if (designation.isManager()) {
+                    roles.add("MANAGER");
+                    log.info("Added MANAGER role for designation: {}", designationId);
+                }
+            } else {
+                log.warn("Designation not found for designationId: {}", designationId);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to fetch designation details for designationId: {}", designationId, e);
+            // Return base EMPLOYEE role if there's an error
+        }
+        
+        log.info("Final roles determined: {} for designationId: {}", roles, designationId);
+        return roles;
     }
 }

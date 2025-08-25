@@ -275,13 +275,14 @@ public class EmployeeService {
             Map<String, String> metadata = new HashMap<>();
             metadata.put("companyId", savedEmployee.getCompanyId() != null ? savedEmployee.getCompanyId() : "COMP123");
             metadata.put("companyName", getCompanyName(savedEmployee.getCompanyId()));
-            metadata.put("modules", "Payroll,Attendance,HRMS"); // Default modules
+            metadata.put("modules", getDepartmentModules(savedEmployee.getDepartment())); // Dynamic modules from department
             metadata.put("companyColorCode", getCompanyColorCode(savedEmployee.getCompanyId()));
 //            metadata.put("role", "EMPLOYEE");
             
             log.info("Normal Employee - Metadata to set: {} for userId: {}", metadata, userId);
-            log.info("Normal Employee - Company ID: {}, Company Name: {}, Color Code: {}", 
-                    savedEmployee.getCompanyId(), getCompanyName(savedEmployee.getCompanyId()), getCompanyColorCode(savedEmployee.getCompanyId()));
+            log.info("Normal Employee - Company ID: {}, Company Name: {}, Color Code: {}, Department: {}", 
+                    savedEmployee.getCompanyId(), getCompanyName(savedEmployee.getCompanyId()), 
+                    getCompanyColorCode(savedEmployee.getCompanyId()), savedEmployee.getDepartment());
             
             try {
                 zitadelUserService.updateUserMetadata(userId, metadata);
@@ -479,13 +480,13 @@ public class EmployeeService {
             Map<String, String> metadata = new HashMap<>();
             metadata.put("companyId", companyId);
             metadata.put("companyName", getCompanyName(companyId));
-            metadata.put("modules", "Payroll,Attendance,HRMS"); // Default modules
+            metadata.put("modules", getDepartmentModules(departmentId)); // Dynamic modules from department
             metadata.put("companyColorCode", getCompanyColorCode(companyId));
 //            metadata.put("role", "COMPANY_HEAD");
             
             log.info("Company Head - Metadata to set: {} for userId: {}", metadata, userId);
-            log.info("Company Head - Company ID: {}, Company Name: {}, Color Code: {}", 
-                    companyId, getCompanyName(companyId), getCompanyColorCode(companyId));
+            log.info("Company Head - Company ID: {}, Company Name: {}, Color Code: {}, Department: {}", 
+                    companyId, getCompanyName(companyId), getCompanyColorCode(companyId), departmentId);
             
             try {
                 zitadelUserService.updateUserMetadata(userId, metadata);
@@ -1538,11 +1539,53 @@ public class EmployeeService {
         }
         try {
             Optional<CompanyModel> company = companyService.getCompanyById(companyId);
-            return company.map(CompanyModel::getColorCode).orElse("#FF5733");
+            return company.map(CompanyModel::getColorCode).orElse("#FFFFFF");
         } catch (Exception e) {
             log.warn("Failed to fetch company color code for companyId: {}", companyId, e);
             return "#FFFFFF"; // Default color
         }
+    }
+
+    /**
+     * Get department modules as a comma-separated string
+     * @param departmentId The department ID to check
+     * @return Comma-separated string of module names, or default modules if none found
+     */
+    private String getDepartmentModules(String departmentId) {
+        if (departmentId == null || departmentId.isEmpty()) {
+            log.info("No department provided, using default modules: Payroll,Attendance,HRMS");
+            return "Payroll,Attendance,HRMS"; // Default modules
+        }
+        
+        try {
+            DepartmentModel department = departmentService.getDepartmentById(departmentId);
+            if (department != null && department.getAssignedModules() != null && !department.getAssignedModules().isEmpty()) {
+                // Get module names and join them with commas
+                String modules = department.getAssignedModules().stream()
+                        .map(module -> module.getModuleId())
+                        .filter(name -> name != null && !name.trim().isEmpty())
+                        .collect(Collectors.joining(","));
+                
+                if (!modules.isEmpty()) {
+                    log.info("Found {} modules for department {}: {}", 
+                            department.getAssignedModules().size(), departmentId, modules);
+                    log.info("Department {} has modules: {}", departmentId, 
+                            department.getAssignedModules().stream()
+                                    .map(m -> m.getModuleId() + ":" + m.getModuleName())
+                                    .collect(Collectors.joining(", ")));
+                    return modules;
+                } else {
+                    log.info("Department {} has no valid module names, using default modules", departmentId);
+                }
+            } else {
+                log.info("Department {} has no assigned modules, using default modules", departmentId);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to fetch department modules for departmentId: {}", departmentId, e);
+        }
+        
+        log.info("Using default modules for department: {}", departmentId);
+        return "Payroll,Attendance,HRMS"; // Default modules
     }
 
     /**

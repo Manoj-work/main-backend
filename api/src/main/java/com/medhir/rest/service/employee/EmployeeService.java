@@ -283,6 +283,9 @@ public class EmployeeService {
             log.info("Normal Employee - Company ID: {}, Company Name: {}, Color Code: {}, Department: {}", 
                     savedEmployee.getCompanyId(), getCompanyName(savedEmployee.getCompanyId()), 
                     getCompanyColorCode(savedEmployee.getCompanyId()), savedEmployee.getDepartment());
+            log.info("Normal Employee - Modules format: {} (type: {})", 
+                    getDepartmentModules(savedEmployee.getDepartment()), 
+                    getDepartmentModules(savedEmployee.getDepartment()).getClass().getSimpleName());
             
             try {
                 zitadelUserService.updateUserMetadata(userId, metadata);
@@ -487,6 +490,9 @@ public class EmployeeService {
             log.info("Company Head - Metadata to set: {} for userId: {}", metadata, userId);
             log.info("Company Head - Company ID: {}, Company Name: {}, Color Code: {}, Department: {}", 
                     companyId, getCompanyName(companyId), getCompanyColorCode(companyId), departmentId);
+            log.info("Company Head - Modules format: {} (type: {})", 
+                    getDepartmentModules(departmentId), 
+                    getDepartmentModules(departmentId).getClass().getSimpleName());
             
             try {
                 zitadelUserService.updateUserMetadata(userId, metadata);
@@ -1553,39 +1559,40 @@ public class EmployeeService {
      */
     private String getDepartmentModules(String departmentId) {
         if (departmentId == null || departmentId.isEmpty()) {
-            log.info("No department provided, using default modules: Payroll,Attendance,HRMS");
-            return "Payroll,Attendance,HRMS"; // Default modules
+            log.info("No department provided, returning empty modules array: []");
+            return "[]"; // Empty array when no department
         }
         
         try {
             DepartmentModel department = departmentService.getDepartmentById(departmentId);
             if (department != null && department.getAssignedModules() != null && !department.getAssignedModules().isEmpty()) {
-                // Get module names and join them with commas
+                // Get module IDs and format as JSON array string
                 String modules = department.getAssignedModules().stream()
-                        .map(module -> module.getModuleId())
+                        .map(module -> "\"" + module.getModuleId() + "\"")
                         .filter(name -> name != null && !name.trim().isEmpty())
                         .collect(Collectors.joining(","));
                 
                 if (!modules.isEmpty()) {
+                    String jsonArrayString = "[" + modules + "]";
                     log.info("Found {} modules for department {}: {}", 
-                            department.getAssignedModules().size(), departmentId, modules);
+                            department.getAssignedModules().size(), departmentId, jsonArrayString);
                     log.info("Department {} has modules: {}", departmentId, 
                             department.getAssignedModules().stream()
                                     .map(m -> m.getModuleId() + ":" + m.getModuleName())
                                     .collect(Collectors.joining(", ")));
-                    return modules;
+                    return jsonArrayString;
                 } else {
-                    log.info("Department {} has no valid module names, using default modules", departmentId);
+                    log.info("Department {} has no valid module names, returning empty array", departmentId);
+                    return "[]";
                 }
             } else {
-                log.info("Department {} has no assigned modules, using default modules", departmentId);
+                log.info("Department {} has no assigned modules, returning empty array", departmentId);
+                return "[]";
             }
         } catch (Exception e) {
-            log.warn("Failed to fetch department modules for departmentId: {}", departmentId, e);
+            log.warn("Failed to fetch department modules for departmentId: {}, returning empty array", departmentId, e);
+            return "[]";
         }
-        
-        log.info("Using default modules for department: {}", departmentId);
-        return "Payroll,Attendance,HRMS"; // Default modules
     }
 
     /**

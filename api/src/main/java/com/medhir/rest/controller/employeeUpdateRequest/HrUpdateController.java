@@ -9,6 +9,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
@@ -28,11 +30,10 @@ public class HrUpdateController {
     @GetMapping("/company/{companyId}/update-requests")
     public ResponseEntity<List<Map<String, Object>>> getUpdateRequestsByCompanyId(
             @PathVariable @NotBlank(message = "Company ID is required") String companyId,
-            HttpServletRequest request
-    ) {
-        String token = request.getHeader("Authorization").substring(7);
-        String currentEmployeeId = jwtService.extractEmployeeId(token);
-        List<String> roles = jwtService.extractRoles(token);
+            @AuthenticationPrincipal Jwt jwt
+            ) {
+        String currentEmployeeId = jwtService.extractEmployeeId(jwt);
+        List<String> roles = jwtService.extractRoles(jwt);
 
         // Only exclude the current employee if they are NOT a company head
         boolean isCompanyHead = roles.contains("COMPANY_HEAD");
@@ -223,10 +224,9 @@ public class HrUpdateController {
     public ResponseEntity<Map<String, Object>> approveOrRejectUpdate(
             @PathVariable String employeeId,
             @RequestParam String status,
-            HttpServletRequest request) {
+            @AuthenticationPrincipal Jwt jwt) {
 
-        String token = request.getHeader("Authorization").substring(7);
-        String loggedInEmployeeId = jwtService.extractEmployeeId(token);
+        String loggedInEmployeeId = jwtService.extractEmployeeId(jwt);
 
         if (!status.equals("Approved") && !status.equals("Rejected")) {
             return ResponseEntity.badRequest().body(Map.of("error", "Invalid status"));

@@ -23,7 +23,10 @@ import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
@@ -126,17 +129,25 @@ public class EmployeeController {
         return ResponseEntity.ok(employeeService.getAllEmployeesMinimal());
     }
 
-    // Get All Employees by Company ID with additional details
     @GetMapping("/hradmin/companies/{companyId}/employees")
-    public ResponseEntity<List<CompanyEmployeeDTO>> getAllEmployeesByCompanyIdWithDetails(@PathVariable String companyId, HttpServletRequest request) {
-        String token = request.getHeader("Authorization");
-        if (token != null && token.startsWith("Bearer ")) {
-            token = token.substring(7);
+    public ResponseEntity<List<CompanyEmployeeDTO>> getAllEmployeesByCompanyIdWithDetails(
+            @PathVariable String companyId,
+            @AuthenticationPrincipal Jwt jwt) {
+
+        String employeeId = jwtService.extractEmployeeId(jwt);
+        String tokenCompanyId = jwtService.extractCompanyId(jwt);
+        List<String> roles = jwtService.extractRoles(jwt);
+
+        // Optional: validate path variable matches the token
+        if (!companyId.equals(tokenCompanyId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
-        String employeeId = jwtService.extractEmployeeId(token);
-        List<String> roles = jwtService.extractRoles(token);
-        return ResponseEntity.ok(employeeService.getAllEmployeesByCompanyIdWithDetails(companyId, employeeId, roles));
+
+        return ResponseEntity.ok(
+                employeeService.getAllEmployeesByCompanyIdWithDetails(companyId, employeeId, roles)
+        );
     }
+
 
     // Get Employee by Employee ID
     @GetMapping("/employee/id/{employeeId}")

@@ -14,7 +14,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/public-holidays")
-@CrossOrigin(origins = "*")
 public class PublicHolidaysController {
 
     private final PublicHolidayService publicHolidayService;

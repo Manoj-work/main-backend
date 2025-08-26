@@ -14,7 +14,6 @@ import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/pipeline-stages")
-@CrossOrigin
 public class PipelineStageController {
 
     @Autowired

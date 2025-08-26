@@ -30,7 +30,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/leads")
-@CrossOrigin
 public class LeadController {
 
     @Autowired

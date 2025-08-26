@@ -14,7 +14,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/leave-types")
-@CrossOrigin(origins = "*")
 public class LeaveTypeController {
 
     @Autowired

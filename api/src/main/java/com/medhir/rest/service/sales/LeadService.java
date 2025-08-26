@@ -281,30 +281,122 @@ public class LeadService {
         return leadRepository.save(updatedLead);
     }
 
-    // Overload: Update lead from DTO
-    public LeadModel updateLead(String leadId, LeadRequestDTO dto,MultipartFile floorPlanFile,MultipartFile freezingAmountProofFile,MultipartFile bookingFormFile,MultipartFile paymentDetailsFile) {
-        LeadModel existingLead = getLeadByLeadId(leadId);
-        assignLeadFields(existingLead, dto);
-        if (floorPlanFile != null && !floorPlanFile.isEmpty()) {
-            String floorPlanFileUrl = minioService.uploadDocumentsImg(floorPlanFile, leadId);
-            existingLead.setFloorPlan(floorPlanFileUrl);
+//    // Overload: Update lead from DTO
+//    public LeadModel updateLead(String leadId, LeadRequestDTO dto,MultipartFile floorPlanFile,MultipartFile freezingAmountProofFile,MultipartFile bookingFormFile,MultipartFile paymentDetailsFile) {
+//        LeadModel existingLead = getLeadByLeadId(leadId);
+//        assignLeadFields(existingLead, dto);
+//        if (floorPlanFile != null && !floorPlanFile.isEmpty()) {
+//            String floorPlanFileUrl = minioService.uploadDocumentsImg(floorPlanFile, leadId);
+//            existingLead.setFloorPlan(floorPlanFileUrl);
+//        }
+//        if (freezingAmountProofFile != null && !freezingAmountProofFile.isEmpty()) {
+//            String freezingAmountProofFileUrl = minioService.uploadDocumentsImg(freezingAmountProofFile, leadId);
+//            existingLead.setFreezingAmountProof(freezingAmountProofFileUrl);
+//        }
+//        if (bookingFormFile != null && !bookingFormFile.isEmpty()) {
+//            String bookingFileUrl = minioService.uploadDocumentsImg(bookingFormFile, leadId);
+//            existingLead.setBookingFormFileName(bookingFileUrl);
+//        }
+//        if (paymentDetailsFile != null && !paymentDetailsFile.isEmpty()) {
+//            String paymentFileUrl = minioService.uploadDocumentsImg(paymentDetailsFile, leadId);
+//            existingLead.setPaymentDetailsFileName(paymentFileUrl);
+//        }
+//        if (existingLead.getStageId() != null && !existingLead.getStageId().trim().isEmpty()) {
+//            validateStageId(existingLead.getStageId());
+//        }
+//        return leadRepository.save(existingLead);
+//    }
+public LeadModel updateLead(String leadId, LeadRequestDTO dto, MultipartFile floorPlanFile,
+                            MultipartFile freezingAmountProofFile, MultipartFile bookingFormFile,
+                            MultipartFile paymentDetailsFile) {
+    LeadModel existingLead = getLeadByLeadId(leadId);
+    String oldStageId = existingLead.getStageId();
+
+    // Update lead fields with DTO data
+    assignLeadFields(existingLead, dto);
+
+    // Handle file uploads
+    if (floorPlanFile != null && !floorPlanFile.isEmpty()) {
+        String floorPlanFileUrl = minioService.uploadDocumentsImg(floorPlanFile, leadId);
+        existingLead.setFloorPlan(floorPlanFileUrl);
+    }
+    if (freezingAmountProofFile != null && !freezingAmountProofFile.isEmpty()) {
+        String freezingAmountProofFileUrl = minioService.uploadDocumentsImg(freezingAmountProofFile, leadId);
+        existingLead.setFreezingAmountProof(freezingAmountProofFileUrl);
+    }
+    if (bookingFormFile != null && !bookingFormFile.isEmpty()) {
+        String bookingFileUrl = minioService.uploadDocumentsImg(bookingFormFile, leadId);
+        existingLead.setBookingFormFileName(bookingFileUrl);
+    }
+    if (paymentDetailsFile != null && !paymentDetailsFile.isEmpty()) {
+        String paymentFileUrl = minioService.uploadDocumentsImg(paymentDetailsFile, leadId);
+        existingLead.setPaymentDetailsFileName(paymentFileUrl);
+    }
+
+    // Determine appropriate FormType based on filled fields
+    FormType detectedFormType = detectFormTypeFromFields(existingLead);
+
+    // If we detected a form type, update the stage accordingly
+    if (detectedFormType != null) {
+        Optional<PipelineStage> matchingStage = pipelineStageService.findByFormType(detectedFormType);
+        if (matchingStage.isPresent()) {
+            existingLead.setStageId(matchingStage.get().getStageId());
+
+            // Log the stage change
+            logStageChange(existingLead, oldStageId, matchingStage.get().getStageId(),
+                    existingLead.getSubmittedBy() != null ? existingLead.getSubmittedBy() : "System");
         }
-        if (freezingAmountProofFile != null && !freezingAmountProofFile.isEmpty()) {
-            String freezingAmountProofFileUrl = minioService.uploadDocumentsImg(freezingAmountProofFile, leadId);
-            existingLead.setFreezingAmountProof(freezingAmountProofFileUrl);
+    }
+
+    // Validate stage ID if present
+    if (existingLead.getStageId() != null && !existingLead.getStageId().trim().isEmpty()) {
+        validateStageId(existingLead.getStageId());
+    }
+
+    return leadRepository.save(existingLead);
+}
+
+    // New helper method to detect form type based on filled fields
+    private FormType detectFormTypeFromFields(LeadModel lead) {
+        // CONVERTED form type detection
+        if (lead.getFinalQuotation() > 0 && lead.getSignupAmount() > 0 &&
+                lead.getPaymentDate() != null && lead.getPaymentMode() != null && lead.getPaymentDetailsFileName() != null && lead.getBookingFormFileName() != null  ) {
+            return FormType.CONVERTED;
         }
-        if (bookingFormFile != null && !bookingFormFile.isEmpty()) {
-            String bookingFileUrl = minioService.uploadDocumentsImg(bookingFormFile, leadId);
-            existingLead.setBookingFormFileName(bookingFileUrl);
+
+        // LOST form type detection
+        if (lead.getReasonForLost() != null && !lead.getReasonForLost().isEmpty() &&
+                lead.getDateOfLost() != null && !lead.getDateOfLost().isEmpty()) {
+            return FormType.LOST;
         }
-        if (paymentDetailsFile != null && !paymentDetailsFile.isEmpty()) {
-            String paymentFileUrl = minioService.uploadDocumentsImg(paymentDetailsFile, leadId);
-            existingLead.setPaymentDetailsFileName(paymentFileUrl);
+
+        // JUNK form type detection
+        if (lead.getReasonForJunk() != null && !lead.getReasonForJunk().isEmpty() &&
+                lead.getDateOfJunk() != null && !lead.getDateOfJunk().isEmpty()) {
+            return FormType.JUNK;
         }
-        if (existingLead.getStageId() != null && !existingLead.getStageId().trim().isEmpty()) {
-            validateStageId(existingLead.getStageId());
+
+        // HIGH POTENTIAL detection
+        if (lead.getFreezingAmount() > 0 && lead.getFreezingPaymentDate() != null && lead.getFreezingAmountProof() != null &&
+                lead.getFreezingPaymentMode() != null ) {
+            return FormType.SEMICONVERTED;
         }
-        return leadRepository.save(existingLead);
+        // POTENTIAL detection (adjust these conditions based on your business logic)
+        if (lead.getInitialQuote() > 0 && lead.getFirstMeetingDate() != null && lead.getDesignStyle() != null &&
+                lead.getRequirements() != null && !lead.getRequirements().isEmpty()) {
+            return FormType.POTENTIAL;
+        }
+        // POTENTIAL detection (adjust these conditions based on your business logic)
+        if (lead.getFinalQuotation() > 0 && lead.getDiscount() > 0  && lead.getDesignTimeline() != null &&
+                lead.getCompletionTimeline() != null ) {
+            return FormType.HIGHPOTENTIAL;
+        }
+        if (lead.getFirstCallDate()!= null && lead.getBudget() != null && lead.getFloorPlan() != null ) {
+            return FormType.SEMI;
+        }
+
+
+        return FormType.NEW; // Return null if no form type matches
     }
     public LeadModel updateLeadAgain(String leadId, LeadRequestDTO dto,MultipartFile freezingAmountProofFile) {
         LeadModel existingLead = getLeadByLeadId(leadId);

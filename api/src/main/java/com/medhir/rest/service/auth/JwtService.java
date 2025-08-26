@@ -11,6 +11,7 @@ import io.jsonwebtoken.security.Keys;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 
 import java.security.Key;
@@ -122,14 +123,61 @@ public class JwtService {
                 .signWith(getSigningKey(), SignatureAlgorithm.HS256)
                 .compact();
     }
-    public String extractEmployeeId(String token) {
-        Claims claims = extractAllClaims(token);
-        return claims.get("employeeId", String.class);
-    }
-    public List<String> extractRoles(String token) {
-        Claims claims = extractAllClaims(token);
-        return claims.get("roles", List.class);
-    }
+//    public String extractEmployeeId(String token) {
+//        Claims claims = extractAllClaims(token);
+//        return claims.get("employeeId", String.class);
+//    }
+//    public List<String> extractRoles(String token) {
+//        Claims claims = extractAllClaims(token);
+//        return claims.get("roles", List.class);
+//    }
+
+
+
+
+
+
+
+        /**
+         * Extract employeeId from Zitadel JWT metadata
+         */
+        public String extractEmployeeId(Jwt jwt) {
+            Map<String, Object> metadata = (Map<String, Object>) jwt.getClaim("urn:zitadel:iam:user:metadata");
+            if (metadata != null && metadata.containsKey("employeeId")) {
+                return new String(Base64.getDecoder().decode(metadata.get("employeeId").toString()));
+            }
+            return null;
+        }
+
+        /**
+         * Extract companyId from Zitadel JWT metadata
+         */
+        public String extractCompanyId(Jwt jwt) {
+            Map<String, Object> metadata = (Map<String, Object>) jwt.getClaim("urn:zitadel:iam:user:metadata");
+            if (metadata != null && metadata.containsKey("companyId")) {
+                return new String(Base64.getDecoder().decode(metadata.get("companyId").toString()));
+            }
+            return null;
+        }
+
+        /**
+         * Extract roles from Zitadel JWT as List<String>
+         */
+        public List<String> extractRoles(Jwt jwt) {
+            List<String> roles = new ArrayList<>();
+
+            jwt.getClaims().forEach((key, value) -> {
+                if (key.startsWith("urn:zitadel:iam:org:project") && key.endsWith(":roles")) {
+                    Map<String, Object> roleMap = (Map<String, Object>) value;
+                    roles.addAll(roleMap.keySet());
+                }
+            });
+
+            return roles;
+        }
+
+
+
 
 
 } 

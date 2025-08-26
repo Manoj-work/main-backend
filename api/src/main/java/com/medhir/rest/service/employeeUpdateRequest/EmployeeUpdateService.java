@@ -9,6 +9,7 @@ import com.medhir.rest.exception.ResourceNotFoundException;
 import com.medhir.rest.service.auth.JwtService;
 import com.medhir.rest.utils.MinioService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -113,7 +114,7 @@ public class EmployeeUpdateService {
                 .collect(Collectors.toList());
     }
 
-    public boolean processUpdateRequest(String loggedInEmployeeId,String employeeId, String status,String token) {
+    public boolean processUpdateRequest(String loggedInEmployeeId, String employeeId, String status, Jwt jwt) {
         Optional<EmployeeModel> requestOpt = employeeRepository.findByEmployeeId(employeeId);
 
 
@@ -125,7 +126,7 @@ public class EmployeeUpdateService {
 
         // Allow COMPANY_HEAD to approve their own request
         boolean isSelfUpdate = employeeId.equals(loggedInEmployeeId);
-        List<String> roles = jwtService.extractRoles(token);
+        List<String> roles = jwtService.extractRoles(jwt);
 
         if (isSelfUpdate && !roles.contains("COMPANY_HEAD")) {
             throw new PermissionDeniedException("You are not allowed to update your own details");

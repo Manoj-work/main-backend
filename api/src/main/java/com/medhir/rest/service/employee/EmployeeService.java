@@ -776,7 +776,7 @@ public class EmployeeService {
                                                       MultipartFile drivingLicenseImage,
                                                       MultipartFile voterIdImage,
                                                       MultipartFile passbookImage,
-                                                      String token) {
+                                                      List<String> role) {
         return employeeRepository.findByEmployeeId(employeeId).map(existingEmployee -> {
 
             Optional<EmployeeModel> employeeIDExists = employeeRepository
@@ -787,7 +787,7 @@ public class EmployeeService {
 
             // Allow COMPANY_HEAD to approve their own request
             boolean isSelfUpdate = employeeId.equals(loggedInEmployeeId);
-            List<String> roles = jwtService.extractRoles(token);
+            List<String> roles = role;
 
             if (isSelfUpdate && !roles.contains("COMPANY_HEAD")) {
                 throw new PermissionDeniedException("You are not allowed to update your own details");

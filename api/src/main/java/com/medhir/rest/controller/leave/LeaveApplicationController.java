@@ -8,6 +8,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -47,11 +49,10 @@ public class LeaveApplicationController {
     public ResponseEntity<?> getLeavesByStatus(
             @PathVariable String companyId,
             @PathVariable String status,
-            HttpServletRequest request
+            @AuthenticationPrincipal Jwt jwt
     ) {
-        String token = request.getHeader("Authorization").substring(7); // remove "Bearer "
-        String employeeId = jwtService.extractEmployeeId(token);
-        List<String> roles = jwtService.extractRoles(token);
+        String employeeId = jwtService.extractEmployeeId(jwt);
+        List<String> roles = jwtService.extractRoles(jwt);
 
         List<LeaveWithEmployeeDetails> leaves = leaveApplicationService.getLeavesByStatus(companyId, status, employeeId, roles);
 

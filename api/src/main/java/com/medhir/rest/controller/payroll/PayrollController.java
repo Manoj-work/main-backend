@@ -13,6 +13,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -36,15 +38,11 @@ public class PayrollController {
         @RequestParam String companyId,
         @RequestParam int year,
         @RequestParam int month,
-        HttpServletRequest request) {
 
-        // Extract user information from JWT token
-        String token = request.getHeader("Authorization");
-        if (token != null && token.startsWith("Bearer ")) {
-            token = token.substring(7);
-        }
-        String employeeId = jwtService.extractEmployeeId(token);
-        List<String> roles = jwtService.extractRoles(token);
+        @AuthenticationPrincipal Jwt jwt
+    ) {
+        String employeeId = jwtService.extractEmployeeId(jwt);
+        List<String> roles = jwtService.extractRoles(jwt);
 
         return ResponseEntity.ok(
             payrollService.getPayrolls(companyId, year, month, employeeId, roles)

@@ -11,6 +11,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
@@ -55,11 +57,10 @@ public class ManagerUpdateController {
             @PathVariable @NotBlank(message = "Manager ID is required") String managerId,
             @PathVariable @NotBlank(message = "Employee ID is required") String employeeId,
             @RequestParam String status,
-            HttpServletRequest request) {
+            @AuthenticationPrincipal Jwt jwt) {
 
         // Extract logged-in employee ID from JWT
-        String token = request.getHeader("Authorization").substring(7);
-        String loggedInEmployeeId = jwtService.extractEmployeeId(token);
+        String loggedInEmployeeId = jwtService.extractEmployeeId(jwt);
 
         // Verify that the employee is under this manager
         EmployeeModel employee = employeeRepository.findByEmployeeId(employeeId)
@@ -74,7 +75,7 @@ public class ManagerUpdateController {
             return ResponseEntity.badRequest().body(Map.of("error", "Invalid status"));
         }
 
-        boolean result = employeeUpdateService.processUpdateRequest(loggedInEmployeeId,employeeId, status,token);
+        boolean result = employeeUpdateService.processUpdateRequest(loggedInEmployeeId,employeeId, status,jwt);
 
         if (!result) {
             return ResponseEntity.badRequest().body(Map.of("error", "Request not found or already processed"));

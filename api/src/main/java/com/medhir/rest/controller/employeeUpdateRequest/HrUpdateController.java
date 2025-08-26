@@ -232,7 +232,7 @@ public class HrUpdateController {
             return ResponseEntity.badRequest().body(Map.of("error", "Invalid status"));
         }
 
-        boolean result = employeeUpdateService.processUpdateRequest(loggedInEmployeeId, employeeId, status, token);
+        boolean result = employeeUpdateService.processUpdateRequest(loggedInEmployeeId, employeeId, status, jwt);
 
         if (!result) {
             return ResponseEntity.badRequest().body(Map.of("error", "Request not found or already processed"));

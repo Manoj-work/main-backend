@@ -166,13 +166,13 @@ public class EmployeeController {
             @RequestParam(value = "drivingLicenseImage", required = false) MultipartFile drivingLicenseImage,
             @RequestParam(value = "voterIdImage", required = false) MultipartFile voterIdImage,
             @RequestParam(value = "passbookImage", required = false) MultipartFile passbookImage,
-            HttpServletRequest request
+            @AuthenticationPrincipal Jwt jwt
     ) throws Exception {
 
         // Extract logged-in employee ID from JWT
-        String token = request.getHeader("Authorization").substring(7);
-        String loggedInEmployeeId = jwtService.extractEmployeeId(token);
 
+        String loggedInEmployeeId = jwtService.extractEmployeeId(jwt);
+        List<String> roles = jwtService.extractRoles(jwt) ;
         // Convert JSON string to EmployeeDTO object
         ObjectMapper objectMapper = new ObjectMapper();
         objectMapper.registerModule(new JavaTimeModule()); // Required for LocalDate
@@ -198,7 +198,7 @@ public class EmployeeController {
 
         // Pass the DTO directly to the service layer
         EmployeeWithLeaveDetailsDTO updatedEmployee = employeeService.updateEmployee(loggedInEmployeeId,
-                employeeId, employeeDTO, profileImage, aadharImage, panImage, passportImage, drivingLicenseImage, voterIdImage, passbookImage,token);
+                employeeId, employeeDTO, profileImage, aadharImage, panImage, passportImage, drivingLicenseImage, voterIdImage, passbookImage,roles);
 
         Map<String, Object> response = new HashMap<>();
         response.put("message", "Employee updated successfully");

@@ -1,24 +1,18 @@
 
 package com.medhir.rest.service.zitadel;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
-import java.io.InputStream;
-import java.nio.file.Files;
 import java.security.KeyFactory;
 import java.security.PrivateKey;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.time.Instant;
 import java.util.Base64;
-import java.util.HashMap;
-import java.util.Map;
 
 @Service
 public class ZitadelAuthService {
@@ -28,25 +22,14 @@ public class ZitadelAuthService {
     @Value("${zitadel.custom-domain}")
     private String zitadelDomain;
 
-    @Value("${zitadel.service-account-json}")
-    private String serviceAccountJsonPath;
+    @Value("${zitadel.service-account.user-id}")
+    private String serviceAccountUserId;
 
-    private Map<String, Object> serviceAccount;
+    @Value("${zitadel.service-account.key-id}")
+    private String serviceAccountKeyId;
 
-    private void loadServiceAccount() {
-        if (serviceAccount == null) {
-            try {
-                ClassPathResource resource = new ClassPathResource(serviceAccountJsonPath);
-                try (InputStream inputStream = resource.getInputStream()) {
-                    String content = new String(inputStream.readAllBytes());
-                    ObjectMapper mapper = new ObjectMapper();
-                    serviceAccount = mapper.readValue(content, Map.class);
-                }
-            } catch (Exception e) {
-                throw new RuntimeException("Failed to load Zitadel service account JSON", e);
-            }
-        }
-    }
+    @Value("${zitadel.service-account.private-key}")
+    private String serviceAccountPrivateKey;
 
     private PrivateKey parsePrivateKey(String pem) throws Exception {
         // Remove PEM headers/footers
@@ -87,21 +70,16 @@ public class ZitadelAuthService {
 
 
     public String generateJwt() {
-        loadServiceAccount();
-        String userId = (String) serviceAccount.get("userId");
-        String keyId = (String) serviceAccount.get("keyId");
-        String pemKey = (String) serviceAccount.get("key");
-
         Instant now = Instant.now();
         Instant exp = now.plusSeconds(300); // 5 minutes
 
         try {
-            PrivateKey privateKey = parsePrivateKey(pemKey);
+            PrivateKey privateKey = parsePrivateKey(serviceAccountPrivateKey);
 
             return Jwts.builder()
-                    .setHeaderParam("kid", keyId)
-                    .setIssuer(userId)
-                    .setSubject(userId)
+                    .setHeaderParam("kid", serviceAccountKeyId)
+                    .setIssuer(serviceAccountUserId)
+                    .setSubject(serviceAccountUserId)
                     .setAudience("https://" + zitadelDomain)
                     .setIssuedAt(java.util.Date.from(now))
                     .setExpiration(java.util.Date.from(exp))
@@ -124,11 +102,11 @@ public class ZitadelAuthService {
 
         HttpEntity<String> request = new HttpEntity<>(body, headers);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<java.util.Map> response = restTemplate.exchange(
                 "https://" + zitadelDomain + "/oauth/v2/token",
                 HttpMethod.POST,
                 request,
-                Map.class
+                java.util.Map.class
         );
 
         if (!response.getStatusCode().is2xxSuccessful()) {

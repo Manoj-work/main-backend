@@ -39,7 +39,7 @@ public class SecurityConfig {
 //                .cors(c -> c.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/**").permitAll()
-                        .requestMatchers("/**").hasRole("SUPERADMIN")
+                        .requestMatchers("/**").hasAnyAuthority("SUPERADMIN","EMPLOYEE")
                         .anyRequest().authenticated()
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2

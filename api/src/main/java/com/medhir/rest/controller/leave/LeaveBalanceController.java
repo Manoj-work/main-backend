@@ -10,7 +10,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/leave-balance")
-@CrossOrigin(origins = "*", allowedHeaders = "*")
 public class LeaveBalanceController {
 
     @Autowired

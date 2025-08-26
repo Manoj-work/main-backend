@@ -1,8 +1,10 @@
 package com.medhir.rest.service.employee;
 
 import com.medhir.rest.dto.*;
+import com.medhir.rest.dto.zitadel.HumanUserRequest;
 import com.medhir.rest.exception.BadRequestException;
 import com.medhir.rest.exception.PermissionDeniedException;
+import com.medhir.rest.mapper.zitadel.ZitadelUserMapper;
 import com.medhir.rest.service.auth.EmployeeAuthService;
 import com.medhir.rest.model.employee.EmployeeModel;
 import com.medhir.rest.exception.DuplicateResourceException;
@@ -21,6 +23,7 @@ import com.medhir.rest.model.settings.LeaveTypeModel;
 import com.medhir.rest.service.settings.LeaveTypeService;
 import com.medhir.rest.model.settings.LeavePolicyModel;
 import com.medhir.rest.service.settings.LeavePolicyService;
+import com.medhir.rest.service.zitadel.ZitadelUserService;
 import com.medhir.rest.utils.GeneratedId;
 import com.medhir.rest.utils.MinioService;
 import lombok.extern.slf4j.Slf4j;
@@ -32,6 +35,7 @@ import java.nio.file.AccessDeniedException;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.Map;
 import com.medhir.rest.dto.EmployeeDTO;
 import com.medhir.rest.mapper.employee.EmployeeMapper;
 import com.medhir.rest.repository.settings.DesignationRepository;
@@ -71,6 +75,8 @@ public class EmployeeService {
     private LeaveTypeService leaveTypeService;
     @Autowired
     private JwtService jwtService;
+    @Autowired
+    private ZitadelUserService zitadelUserService;
 
     // Create Employee
     public EmployeeWithLeaveDetailsDTO createEmployee(EmployeeDTO employeeDTO,
@@ -99,7 +105,7 @@ public class EmployeeService {
             throw new DuplicateResourceException("Employee with this Phone number already exists : " + employee.getPhone());
         }
 
-        // Set role as EMPLOYEE
+        // Set roles based on designation (will be updated after designation is set)
         employee.setRoles(Set.of("EMPLOYEE"));
 
         if ((employee.getDepartment() == null || employee.getDepartment().isEmpty()) &&
@@ -175,9 +181,123 @@ public class EmployeeService {
 
         EmployeeModel savedEmployee = employeeRepository.save(employee);
 
+        // Update roles based on designation
+        if (savedEmployee.getDesignation() != null && !savedEmployee.getDesignation().isEmpty()) {
+            Set<String> designationRoles = new HashSet<>(getDesignationBasedRoles(savedEmployee.getDesignation()));
+            savedEmployee.setRoles(designationRoles);
+            savedEmployee = employeeRepository.save(savedEmployee); // Save updated roles
+        }
+
         // Update reporting manager's assignTo list if a reporting manager is set
         if (savedEmployee.getReportingManager() != null && !savedEmployee.getReportingManager().isEmpty()) {
             updateManagerAssignTo(savedEmployee.getReportingManager());
+        }
+
+        try {
+            // Username = employeeId (already generated and saved)
+            String username = savedEmployee.getEmployeeId();
+            if (username == null || username.isEmpty()) {
+                throw new IllegalArgumentException("Employee ID cannot be empty for Zitadel username");
+            }
+            if (username.length() > 200) {
+                username = username.substring(0, 200); // truncate if too long
+            }
+            username = username.replaceAll("[^a-zA-Z0-9_.-]", ""); // safe characters
+
+            // Full name
+            String firstName = savedEmployee.getFirstName();
+            String lastName = ((savedEmployee.getMiddleName() != null ? savedEmployee.getMiddleName() + " " : "")
+                    + (savedEmployee.getLastName() != null ? savedEmployee.getLastName() : "")).trim();
+
+            // Gender
+            String gender = savedEmployee.getGender();
+
+            // Email
+            String email = savedEmployee.getEmailPersonal();
+
+            // Phone
+            String phone = "+91" + savedEmployee.getPhone();
+
+            // Initial password = first 3 chars of firstName + "@" + last 4 digits of phone
+            String prefix = firstName.length() >= 3 ? firstName.substring(0, 3) : firstName;
+            prefix = prefix.substring(0, 1).toUpperCase() + prefix.substring(1).toLowerCase();
+            String last4 = savedEmployee.getPhone().substring(savedEmployee.getPhone().length() - 4);
+            String initialPassword = prefix + "@" + last4;
+
+            // Create the Zitadel request directly (same approach as company head)
+            HumanUserRequest zitadelRequest = HumanUserRequest.builder()
+                    .profile(HumanUserRequest.Profile.builder()
+                            .firstName(firstName)
+                            .lastName(lastName)
+                            .gender(gender)
+                            .build())
+                    .email(HumanUserRequest.Email.builder()
+                            .email(email)
+                            .emailVerified(true)
+                            .build())
+                    .phone(HumanUserRequest.Phone.builder()
+                            .phone(phone)
+                            .phoneVerified(true)
+                            .build())
+                    .initialPassword(initialPassword)
+                    .userName(username)
+                    .build();
+
+            // Create the user in ZITADEL
+            String userId = zitadelUserService.createHumanUser(
+                    zitadelRequest.getProfile().getFirstName(),
+                    zitadelRequest.getProfile().getLastName(),
+                    zitadelRequest.getProfile().getGender(),
+                    zitadelRequest.getEmail().getEmail(),
+                    true, // emailVerified - hardcode to true for employees
+                    zitadelRequest.getPhone().getPhone(),
+                    true, // phoneVerified - hardcode to true for employees
+                    zitadelRequest.getInitialPassword(),
+                    zitadelRequest.getUserName()
+            );
+
+            savedEmployee.setUserId(userId);
+            savedEmployee = employeeRepository.save(savedEmployee); // overwrite with userId
+
+            // Assign roles based on designation
+            List<String> rolesToAssign = getDesignationBasedRoles(savedEmployee.getDesignation());
+            log.info("Normal Employee - Roles to assign: {} for employeeId: {}", rolesToAssign, savedEmployee.getEmployeeId());
+            log.info("Normal Employee - Zitadel userId: {}, orgId: {}", savedEmployee.getUserId(), "333030405429003079");
+            
+            try {
+                zitadelUserService.assignUserRoles(savedEmployee.getUserId(), "333030405429003079", rolesToAssign.toArray(new String[0]));
+                log.info("Normal Employee - Successfully assigned roles in Zitadel for userId: {}", savedEmployee.getUserId());
+            } catch (Exception e) {
+                log.error("Normal Employee - Failed to assign roles in Zitadel for userId: {}", savedEmployee.getUserId(), e);
+            }
+
+            // Add company metadata
+            Map<String, String> metadata = new HashMap<>();
+            metadata.put("companyId", savedEmployee.getCompanyId() != null ? savedEmployee.getCompanyId() : "COMP123");
+            metadata.put("companyName", getCompanyName(savedEmployee.getCompanyId()));
+            metadata.put("modules", getDepartmentModules(savedEmployee.getDepartment())); // Dynamic modules from department
+            metadata.put("companyColorCode", getCompanyColorCode(savedEmployee.getCompanyId()));
+//            metadata.put("role", "EMPLOYEE");
+            
+            log.info("Normal Employee - Metadata to set: {} for userId: {}", metadata, userId);
+            log.info("Normal Employee - Company ID: {}, Company Name: {}, Color Code: {}, Department: {}", 
+                    savedEmployee.getCompanyId(), getCompanyName(savedEmployee.getCompanyId()), 
+                    getCompanyColorCode(savedEmployee.getCompanyId()), savedEmployee.getDepartment());
+            log.info("Normal Employee - Modules format: {} (type: {})", 
+                    getDepartmentModules(savedEmployee.getDepartment()), 
+                    getDepartmentModules(savedEmployee.getDepartment()).getClass().getSimpleName());
+            
+            try {
+                zitadelUserService.updateUserMetadata(userId, metadata);
+                log.info("Normal Employee - Successfully set metadata in Zitadel for userId: {}", userId);
+            } catch (Exception e) {
+                log.error("Normal Employee - Failed to set metadata in Zitadel for userId: {}", userId, e);
+            }
+
+            log.info("Zitadel user created: {}", userId);
+
+        } catch (Exception e) {
+            log.error("Failed to create Zitadel user for employeeId={}", savedEmployee.getEmployeeId(), e);
         }
 
         // Create response DTO with leave details
@@ -263,11 +383,131 @@ public class EmployeeService {
         }
         employee.setName(String.join(" ", nameParts));
 
-        // Mark role as COMPANY_HEAD or ADMIN or your standard role
-        employee.setRoles(Set.of("COMPANY_HEAD","EMPLOYEE"));
+        // Mark role as COMPANY_HEAD and designation-based roles
+        Set<String> roles = new HashSet<>();
+        roles.add("COMPANY_HEAD");
+        roles.add("EMPLOYEE");
+        
+        // Add designation-based roles if designation is set
+        if (designationId != null && !designationId.isEmpty()) {
+            roles.addAll(getDesignationBasedRoles(designationId));
+        }
+        
+        employee.setRoles(roles);
 
         // Save
         EmployeeModel saved = employeeRepository.save(employee);
+
+        // Register user in ZITADEL with COMPANY_HEAD and EMPLOYEE roles
+        try {
+            // Username = employeeId
+            String username = saved.getEmployeeId();
+            if (username == null || username.isEmpty()) {
+                throw new IllegalArgumentException("Employee ID cannot be empty for Zitadel username");
+            }
+            if (username.length() > 200) {
+                username = username.substring(0, 200); // truncate if too long
+            }
+            username = username.replaceAll("[^a-zA-Z0-9_.-]", ""); // safe characters
+
+            // Full name
+             firstName = saved.getFirstName();
+             lastName = ((saved.getMiddleName() != null ? saved.getMiddleName() + " " : "")
+                    + (saved.getLastName() != null ? saved.getLastName() : "")).trim();
+
+            // Gender
+            String gender = saved.getGender();
+
+            // Email
+             email = saved.getEmailPersonal();
+
+            // Phone
+             phone = "+91" + saved.getPhone();
+
+            // Initial password = first 3 chars of firstName + "@" + last 4 digits of phone
+            String prefix = firstName.length() >= 3 ? firstName.substring(0, 3) : firstName;
+            prefix = prefix.substring(0, 1).toUpperCase() + prefix.substring(1).toLowerCase();
+            String last4 = saved.getPhone().substring(saved.getPhone().length() - 4);
+            String initialPassword = prefix + "@" + last4;
+
+            // Create the Zitadel request directly
+            HumanUserRequest zitadelRequest = HumanUserRequest.builder()
+                    .profile(HumanUserRequest.Profile.builder()
+                            .firstName(firstName)
+                            .lastName(lastName)
+                            .gender(gender)
+                            .build())
+                    .email(HumanUserRequest.Email.builder()
+                            .email(email)
+                            .emailVerified(true)
+                            .build())
+                    .phone(HumanUserRequest.Phone.builder()
+                            .phone(phone)
+                            .phoneVerified(true)
+                            .build())
+                    .initialPassword(initialPassword)
+                    .userName(username)
+                    .build();
+
+            // Create the user in ZITADEL
+            String userId = zitadelUserService.createHumanUser(
+                    zitadelRequest.getProfile().getFirstName(),
+                    zitadelRequest.getProfile().getLastName(),
+                    zitadelRequest.getProfile().getGender(),
+                    zitadelRequest.getEmail().getEmail(),
+                    true, // emailVerified - hardcode to true for company head
+                    zitadelRequest.getPhone().getPhone(),
+                    true, // phoneVerified - hardcode to true for company head
+                    zitadelRequest.getInitialPassword(),
+                    zitadelRequest.getUserName()
+            );
+
+            // Update saved employee with ZITADEL userId
+            saved.setUserId(userId);
+            saved = employeeRepository.save(saved);
+
+            // Assign roles based on designation (including COMPANY_HEAD)
+            List<String> rolesToAssign = getDesignationBasedRoles(saved.getDesignation());
+            rolesToAssign.add("COMPANY_HEAD"); // Always add COMPANY_HEAD role
+            log.info("Company Head - Roles to assign: {} for employeeId: {}", rolesToAssign, saved.getEmployeeId());
+            log.info("Company Head - Zitadel userId: {}, orgId: {}", saved.getUserId(), "333030405429003079");
+            
+            try {
+                zitadelUserService.assignUserRoles(saved.getUserId(), "333030405429003079", rolesToAssign.toArray(new String[0]));
+                log.info("Company Head - Successfully assigned roles in Zitadel for userId: {}", saved.getUserId());
+            } catch (Exception e) {
+                log.error("Company Head - Failed to assign roles in Zitadel for userId: {}", saved.getUserId(), e);
+            }
+
+            // Add company metadata
+            Map<String, String> metadata = new HashMap<>();
+            metadata.put("companyId", companyId);
+            metadata.put("companyName", getCompanyName(companyId));
+            metadata.put("modules", getDepartmentModules(departmentId)); // Dynamic modules from department
+            metadata.put("companyColorCode", getCompanyColorCode(companyId));
+//            metadata.put("role", "COMPANY_HEAD");
+            
+            log.info("Company Head - Metadata to set: {} for userId: {}", metadata, userId);
+            log.info("Company Head - Company ID: {}, Company Name: {}, Color Code: {}, Department: {}", 
+                    companyId, getCompanyName(companyId), getCompanyColorCode(companyId), departmentId);
+            log.info("Company Head - Modules format: {} (type: {})", 
+                    getDepartmentModules(departmentId), 
+                    getDepartmentModules(departmentId).getClass().getSimpleName());
+            
+            try {
+                zitadelUserService.updateUserMetadata(userId, metadata);
+                log.info("Company Head - Successfully set metadata in Zitadel for userId: {}", userId);
+            } catch (Exception e) {
+                log.error("Company Head - Failed to set metadata in Zitadel for userId: {}", userId, e);
+            }
+
+            log.info("ZITADEL user created for company head: {} with userId: {}", saved.getEmployeeId(), userId);
+
+        } catch (Exception e) {
+            log.error("Failed to create ZITADEL user for company head employeeId={}", saved.getEmployeeId(), e);
+        }
+
+
         return saved;
     }
 
@@ -1283,5 +1523,120 @@ public class EmployeeService {
         if (phone != null) result.put("phone", employeeRepository.existsByPhone(phone));
         if(emailPersonal != null) result.put("emailPersonal",employeeRepository.existsByEmailPersonal(emailPersonal));
         return result;
+    }
+
+    // Helper methods to fetch company details
+    private String getCompanyName(String companyId) {
+        if (companyId == null || companyId.isEmpty()) {
+            return "Unknown Company";
+        }
+        try {
+            Optional<CompanyModel> company = companyService.getCompanyById(companyId);
+            return company.map(CompanyModel::getName).orElse("Unknown Company");
+        } catch (Exception e) {
+            log.warn("Failed to fetch company name for companyId: {}", companyId, e);
+            return "Unknown Company";
+        }
+    }
+
+    private String getCompanyColorCode(String companyId) {
+        if (companyId == null || companyId.isEmpty()) {
+            return "#FFFFFF"; // Default color
+        }
+        try {
+            Optional<CompanyModel> company = companyService.getCompanyById(companyId);
+            return company.map(CompanyModel::getColorCode).orElse("#FFFFFF");
+        } catch (Exception e) {
+            log.warn("Failed to fetch company color code for companyId: {}", companyId, e);
+            return "#FFFFFF"; // Default color
+        }
+    }
+
+    /**
+     * Get department modules as a comma-separated string
+     * @param departmentId The department ID to check
+     * @return Comma-separated string of module names, or default modules if none found
+     */
+    private String getDepartmentModules(String departmentId) {
+        if (departmentId == null || departmentId.isEmpty()) {
+            log.info("No department provided, returning empty modules array: []");
+            return "[]"; // Empty array when no department
+        }
+        
+        try {
+            DepartmentModel department = departmentService.getDepartmentById(departmentId);
+            if (department != null && department.getAssignedModules() != null && !department.getAssignedModules().isEmpty()) {
+                // Get module IDs and format as JSON array string
+                String modules = department.getAssignedModules().stream()
+                        .map(module -> "\"" + module.getModuleId() + "\"")
+                        .filter(name -> name != null && !name.trim().isEmpty())
+                        .collect(Collectors.joining(","));
+                
+                if (!modules.isEmpty()) {
+                    String jsonArrayString = "[" + modules + "]";
+                    log.info("Found {} modules for department {}: {}", 
+                            department.getAssignedModules().size(), departmentId, jsonArrayString);
+                    log.info("Department {} has modules: {}", departmentId, 
+                            department.getAssignedModules().stream()
+                                    .map(m -> m.getModuleId() + ":" + m.getModuleName())
+                                    .collect(Collectors.joining(", ")));
+                    return jsonArrayString;
+                } else {
+                    log.info("Department {} has no valid module names, returning empty array", departmentId);
+                    return "[]";
+                }
+            } else {
+                log.info("Department {} has no assigned modules, returning empty array", departmentId);
+                return "[]";
+            }
+        } catch (Exception e) {
+            log.warn("Failed to fetch department modules for departmentId: {}, returning empty array", departmentId, e);
+            return "[]";
+        }
+    }
+
+    /**
+     * Get roles based on designation properties (isAdmin, isManager)
+     * @param designationId The designation ID to check
+     * @return List of roles to assign
+     */
+    private List<String> getDesignationBasedRoles(String designationId) {
+        List<String> roles = new ArrayList<>();
+        roles.add("EMPLOYEE"); // Base role for all employees
+        
+        log.info("Getting designation-based roles for designationId: {}", designationId);
+        
+        if (designationId == null || designationId.isEmpty()) {
+            log.info("No designation provided, returning base EMPLOYEE role only");
+            return roles; // Return only EMPLOYEE role if no designation
+        }
+        
+        try {
+            DesignationModel designation = designationService.getDesignationById(designationId);
+            if (designation != null) {
+                log.info("Found designation: {}, isAdmin: {}, isManager: {}", 
+                        designation.getDesignationId(), designation.isAdmin(), designation.isManager());
+                
+                // Check if designation has admin privileges
+                if (designation.isAdmin()) {
+                    roles.add("ADMIN");
+                    log.info("Added ADMIN role for designation: {}", designationId);
+                }
+                
+                // Check if designation has manager privileges
+                if (designation.isManager()) {
+                    roles.add("MANAGER");
+                    log.info("Added MANAGER role for designation: {}", designationId);
+                }
+            } else {
+                log.warn("Designation not found for designationId: {}", designationId);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to fetch designation details for designationId: {}", designationId, e);
+            // Return base EMPLOYEE role if there's an error
+        }
+        
+        log.info("Final roles determined: {} for designationId: {}", roles, designationId);
+        return roles;
     }
 }

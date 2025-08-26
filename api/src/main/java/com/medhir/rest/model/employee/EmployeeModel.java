@@ -35,6 +35,8 @@ public class EmployeeModel {
     @Indexed(unique = true)
     private String employeeId = "";
 
+    private String userId;
+
     @NotBlank(message = "Company Id cannot be empty")
     private String companyId = "";
 

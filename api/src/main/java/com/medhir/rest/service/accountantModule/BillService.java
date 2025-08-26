@@ -243,6 +243,21 @@ public class BillService {
     }
 
     /**
+     * Get bills by company ID and vendor ID
+     */
+    public List<BillDTO> getBillDTOsByCompanyIdAndVendorId(String companyId, String vendorId) {
+        // Check if company exists
+        companyService.getCompanyById(companyId)
+            .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + companyId));
+        
+        // Check if vendor exists
+        vendorService.getVendorById(vendorId);
+        
+        List<BillModel> bills = billRepository.findByCompanyIdAndVendorId(companyId, vendorId);
+        return bills.stream().map(this::mapToDTO).toList();
+    }
+
+    /**
      * Gets the payment history for a specific bill
      * @param billId The bill's unique ID
      * @return List of payment details for the bill

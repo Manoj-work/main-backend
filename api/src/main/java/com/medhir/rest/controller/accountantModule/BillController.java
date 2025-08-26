@@ -53,7 +53,23 @@ public class BillController {
     }
 
     @GetMapping
-    public ResponseEntity<List<BillDTO>> getAllBills() {
+    public ResponseEntity<List<BillDTO>> getAllBills(
+            @RequestParam(value = "companyId", required = false) String companyId,
+            @RequestParam(value = "vendorId", required = false) String vendorId) {
+        
+        // If both companyId and vendorId are provided, filter by both
+        if (companyId != null && vendorId != null) {
+            List<BillDTO> bills = billService.getBillDTOsByCompanyIdAndVendorId(companyId, vendorId);
+            return ResponseEntity.ok(bills);
+        }
+        
+        // If only companyId is provided, filter by company
+        if (companyId != null) {
+            List<BillDTO> bills = billService.getBillDTOsByCompanyId(companyId);
+            return ResponseEntity.ok(bills);
+        }
+        
+        // If no parameters provided, return all bills
         return ResponseEntity.ok(billService.getAllBillDTOs());
     }
 
@@ -70,6 +86,20 @@ public class BillController {
     @GetMapping("/vendor/{vendorId}")
     public ResponseEntity<List<BillDTO>> getBillsByVendorId(@PathVariable String vendorId) {
         return ResponseEntity.ok(billService.getBillDTOsByVendorId(vendorId));
+    }
+
+    /**
+     * Get bills by company ID and vendor ID
+     * Example: GET /bills?companyId=123&vendorId=456
+     * @deprecated Use GET /bills?companyId=123&vendorId=456 instead
+     */
+    @GetMapping("/filter")
+    @Deprecated
+    public ResponseEntity<List<BillDTO>> getBillsByCompanyIdAndVendorId(
+            @RequestParam String companyId,
+            @RequestParam String vendorId) {
+        List<BillDTO> bills = billService.getBillDTOsByCompanyIdAndVendorId(companyId, vendorId);
+        return ResponseEntity.ok(bills);
     }
 
     @GetMapping("/{billId}/payment-history")

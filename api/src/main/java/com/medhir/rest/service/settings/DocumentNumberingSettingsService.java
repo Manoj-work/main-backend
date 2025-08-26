@@ -13,6 +13,7 @@ import java.util.Objects;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 public class DocumentNumberingSettingsService {
@@ -51,10 +52,7 @@ public class DocumentNumberingSettingsService {
         if (settings.getReceiptCurrentNumber() == null) {
             settings.setReceiptCurrentNumber(settings.getReceiptStartingNumber());
         }
-        // Initialize vendors list if not set
-        if (settings.getVendorTag() == null) {
-            settings.setVendorTag(new ArrayList<>());
-        }
+
 
         // Set timestamps
         settings.setCreatedAt(LocalDateTime.now().toString());
@@ -114,8 +112,7 @@ public class DocumentNumberingSettingsService {
             existingSettings.setReceiptCurrentNumber(settings.getReceiptCurrentNumber());
         }
 
-        existingSettings.setVendorTag(settings.getVendorTag());
-        existingSettings.setUpdatedAt(LocalDateTime.now().toString());
+
 
         return repository.save(existingSettings);
     }
@@ -326,11 +323,87 @@ public class DocumentNumberingSettingsService {
         }
     }
 
-    public List<String> getVendorTagsByCompanyId(String companyId) {
-        return repository.findFirstByCompanyIdOrderByCreatedAtDesc(companyId)
-                .map(DocumentNumberingSettingsModel::getVendorTag)
-                .orElse(new ArrayList<>()); // return empty list if not found
+
+    /**
+     * Add new vendor tags to existing settings
+     */
+    public List<String> addVendorTags(String companyId, List<String> newVendorTags) {
+        DocumentNumberingSettingsModel settings = getDocumentNumberingSettingsByCompany(companyId);
+        List<String> existingTags = settings.getVendorTag();
+        
+        if (existingTags == null) {
+            existingTags = new ArrayList<>();
+        }
+        
+        // Add only unique tags
+        for (String tag : newVendorTags) {
+            if (tag != null && !tag.trim().isEmpty() && !existingTags.contains(tag.trim())) {
+                existingTags.add(tag.trim());
+            }
+        }
+        
+        settings.setVendorTag(existingTags);
+        settings.setUpdatedAt(LocalDateTime.now().toString());
+        
+        repository.save(settings);
+        return existingTags;
     }
+
+    /**
+     * Update vendor tags (replace existing with new ones)
+     */
+    public List<String> updateVendorTags(String companyId, List<String> newVendorTags) {
+        DocumentNumberingSettingsModel settings = getDocumentNumberingSettingsByCompany(companyId);
+        
+        // Filter out null or empty tags
+        List<String> filteredTags = newVendorTags.stream()
+                .filter(tag -> tag != null && !tag.trim().isEmpty())
+                .map(String::trim)
+                .distinct()
+                .collect(Collectors.toList());
+        
+        settings.setVendorTag(filteredTags);
+        settings.setUpdatedAt(LocalDateTime.now().toString());
+        
+        repository.save(settings);
+        return filteredTags;
+    }
+
+    /**
+     * Remove specific vendor tags
+     */
+    public List<String> removeVendorTags(String companyId, List<String> tagsToRemove) {
+        DocumentNumberingSettingsModel settings = getDocumentNumberingSettingsByCompany(companyId);
+        List<String> existingTags = settings.getVendorTag();
+        
+        if (existingTags == null || existingTags.isEmpty()) {
+            return new ArrayList<>();
+        }
+        
+        // Remove specified tags
+        existingTags.removeIf(tag -> tagsToRemove.contains(tag));
+        
+        settings.setVendorTag(existingTags);
+        settings.setUpdatedAt(LocalDateTime.now().toString());
+        
+        repository.save(settings);
+        return existingTags;
+    }
+
+    /**
+     * Delete all vendor tags for a company
+     */
+    public void deleteAllVendorTags(String companyId) {
+        DocumentNumberingSettingsModel settings = getDocumentNumberingSettingsByCompany(companyId);
+        settings.setVendorTag(new ArrayList<>());
+        settings.setUpdatedAt(LocalDateTime.now().toString());
+        
+        repository.save(settings);
+    }
+
+    /**
+     * Check if a specific vendor tag exists for a company
+     */
 
 
 } 

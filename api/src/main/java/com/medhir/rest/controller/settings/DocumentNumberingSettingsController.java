@@ -7,7 +7,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
+import com.medhir.rest.dto.settings.VendorTagRequestDTO;
 
 @RestController
 @RequestMapping("/api/settings/account")
@@ -88,4 +90,50 @@ public class DocumentNumberingSettingsController {
         
         return ResponseEntity.ok(documentNumberingSettingsService.createDefaultDocumentNumberingSettings(companyId, customDefaults));
     }
+
+
+
+    @PostMapping("/vendor-tags/company/{companyId}/add")
+    public ResponseEntity<Map<String, Object>> addVendorTags(
+            @PathVariable String companyId,
+            @Valid @RequestBody VendorTagRequestDTO request) {
+        List<String> updatedTags = documentNumberingSettingsService.addVendorTags(companyId, request.getVendorTags());
+        return ResponseEntity.ok(Map.of(
+                "message", "Vendor tags added successfully",
+                "vendorTags", updatedTags,
+                "addedCount", request.getVendorTags().size()
+        ));
+    }
+
+    @PutMapping("/vendor-tags/company/{companyId}/update")
+    public ResponseEntity<Map<String, Object>> updateVendorTags(
+            @PathVariable String companyId,
+            @Valid @RequestBody VendorTagRequestDTO request) {
+        List<String> updatedTags = documentNumberingSettingsService.updateVendorTags(companyId, request.getVendorTags());
+        return ResponseEntity.ok(Map.of(
+                "message", "Vendor tags updated successfully",
+                "vendorTags", updatedTags,
+                "totalCount", updatedTags.size()
+        ));
+    }
+
+    @DeleteMapping("/vendor-tags/company/{companyId}/remove")
+    public ResponseEntity<Map<String, Object>> removeVendorTags(
+            @PathVariable String companyId,
+            @Valid @RequestBody VendorTagRequestDTO request) {
+        List<String> remainingTags = documentNumberingSettingsService.removeVendorTags(companyId, request.getVendorTags());
+        return ResponseEntity.ok(Map.of(
+                "message", "Vendor tags removed successfully",
+                "remainingVendorTags", remainingTags,
+                "removedCount", request.getVendorTags().size()
+        ));
+    }
+
+    @DeleteMapping("/vendor-tags/company/{companyId}/delete-all")
+    public ResponseEntity<Map<String, String>> deleteAllVendorTags(@PathVariable String companyId) {
+        documentNumberingSettingsService.deleteAllVendorTags(companyId);
+        return ResponseEntity.ok(Map.of("message", "All vendor tags deleted successfully"));
+    }
+
+
 } 

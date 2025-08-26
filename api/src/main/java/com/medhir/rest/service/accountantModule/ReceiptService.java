@@ -49,9 +49,119 @@ public class ReceiptService {
     private CompanyService companyService;
 
     @Transactional
-    public Receipt createReceipt(ReceiptCreateDTO dto,MultipartFile attachment) {
+//    public Receipt createReceipt(ReceiptCreateDTO dto,MultipartFile attachment) {
+//        companyService.getCompanyById(dto.getCompanyId())
+//                .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + dto.getCompanyId()));
+//
+//
+//        // Generate receipt number if not provided
+//        String receiptNumber = dto.getReceiptNumber();
+//        if (receiptNumber == null || receiptNumber.trim().isEmpty()) {
+//            try {
+//                receiptNumber = documentNumberingSettingsService.generateNextReceiptNumber(dto.getCompanyId());
+//            } catch (ResourceNotFoundException e) {
+//                throw new ResourceNotFoundException("Document numbering settings not found for company: " + dto.getCompanyId() + ". Please configure document numbering settings first.");
+//            }
+//        }
+////
+////        if (receiptRepository.existsByReceiptNumberAndCompanyId(receiptNumber, dto.getCompanyId())) {
+////            throw new DuplicateResourceException("Receipt number already exists for the company: " + receiptNumber);
+////        }
+//
+//
+//
+//        LeadModel project = leadRepository.findByLeadId(dto.getProjectId())
+//                .orElseThrow(() -> new ResourceNotFoundException("Project not found with  ID: " + dto.getProjectId()));
+//
+//
+//        Receipt receipt = receiptMapper.toReceipt(dto);
+////        receipt.setCompanyId(dto.getCompanyId());
+//        // Set the generated receipt number
+//        receipt.setReceiptNumber(receiptNumber);
+//
+//
+//        if (attachment != null && !attachment.isEmpty()) {
+//            String url = minioService.uploadReceiptAttachment(attachment, receiptNumber);
+////            dto.setReceiptFileUrl(Collections.singletonList(url));
+//            receipt.setReceiptFileUrl(url);
+//            dto.setReceiptFileUrl(url);
+//        } else {
+////            dto.setAttachmentUrls(null);
+//            dto.setReceiptFileUrl(null);
+//        }
+//
+//        Float totalAllocated = 0F;
+//        List<Receipt.LinkedInvoice> linkedInvoices = new ArrayList<>();
+//
+//        if (dto.getLinkedInvoices() != null && !dto.getLinkedInvoices().isEmpty()) {
+//            for (ReceiptCreateDTO.LinkedInvoiceDTO linked : dto.getLinkedInvoices()) {
+//
+//                // Find the invoice by number
+//                Invoice invoice = invoiceRepository.findByInvoiceNumber(linked.getInvoiceNumber())
+//                        .orElseThrow(() -> new ResourceNotFoundException(
+//                                "Invoice not found: " + linked.getInvoiceNumber()));
+//
+//                if (!invoice.getProjectId().equals(dto.getProjectId())) {
+//                    throw new IllegalArgumentException(
+//                            "Invoice " + invoice.getInvoiceNumber() +
+//                                    " does not belong to project " + dto.getProjectId());
+//                }
+//
+//                // Update invoice's amount received
+//                Float existingReceived = invoice.getAmountReceived() != null ? invoice.getAmountReceived() : 0f;
+//                Float updatedReceived = existingReceived + linked.getAmountAllocated();
+//                invoice.setAmountReceived(updatedReceived);
+//
+//                // Update invoice status
+//                Float amountRemaining = invoice.getTotalAmount() - updatedReceived;
+//                if (amountRemaining <= 0) {
+//                    invoice.setStatus(Invoice.Status.PAID);
+//                } else if (updatedReceived > 0) {
+//                    invoice.setStatus(Invoice.Status.PARTIALLYPAID);
+//                } else {
+//                    invoice.setStatus(Invoice.Status.PENDING);
+//                }
+//
+//                // Add linked receipt info in the invoice
+//                invoice.getLinkedReceipts().add(
+//                        Invoice.LinkedReceipt.builder()
+//                                .receiptNumber(receipt.getReceiptNumber())
+//                                .amountAllocated(linked.getAmountAllocated())
+//                                .build()
+//                );
+//
+//                invoiceRepository.save(invoice);
+//
+//                // Add linked invoice info to receipt
+//                linkedInvoices.add(
+//                        Receipt.LinkedInvoice.builder()
+//                                .invoiceNumber(invoice.getInvoiceNumber())
+//                                .amountAllocated(linked.getAmountAllocated())
+//                                .build()
+//                );
+//
+//                totalAllocated = totalAllocated + linked.getAmountAllocated();
+//            }
+//        }
+//
+////        if (totalAllocated.compareTo(dto.getAmountReceived()) > 0) {
+////            throw new RuntimeException("Allocated amount exceeds total received amount!");
+////        }
+//
+//        receipt.setLinkedInvoices(linkedInvoices);
+//        receipt.setAllocatedAmount(totalAllocated);
+//
+//        return receiptRepository.save(receipt);
+//    }
 
+    public Receipt createReceipt(ReceiptCreateDTO dto, MultipartFile attachment) {
 
+        if (dto.getCompanyId() == null || dto.getCompanyId().trim().isEmpty()) {
+            throw new IllegalArgumentException("Company ID is required for receipt creation.");
+        }
+
+        companyService.getCompanyById(dto.getCompanyId())
+                .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + dto.getCompanyId()));
 
         // Generate receipt number if not provided
         String receiptNumber = dto.getReceiptNumber();
@@ -59,34 +169,29 @@ public class ReceiptService {
             try {
                 receiptNumber = documentNumberingSettingsService.generateNextReceiptNumber(dto.getCompanyId());
             } catch (ResourceNotFoundException e) {
-                throw new ResourceNotFoundException("Document numbering settings not found for company: " + dto.getCompanyId() + ". Please configure document numbering settings first.");
+                throw new ResourceNotFoundException("Document numbering settings not found for company: "
+                        + dto.getCompanyId() + ". Please configure document numbering settings first.");
             }
         }
-//
-//        if (receiptRepository.existsByReceiptNumberAndCompanyId(receiptNumber, dto.getCompanyId())) {
-//            throw new DuplicateResourceException("Receipt number already exists for the company: " + receiptNumber);
-//        }
 
+        // Check duplicate receipt number *within company*
+        if (receiptRepository.existsByReceiptNumberAndCompanyId(receiptNumber, dto.getCompanyId())) {
+            throw new DuplicateResourceException("Receipt number already exists in this company: " + receiptNumber);
+        }
 
-
-        LeadModel project = leadRepository.findByLeadId(dto.getProjectId())
-                .orElseThrow(() -> new ResourceNotFoundException("Project not found with  ID: " + dto.getProjectId()));
-
-
+        // Map DTO to Receipt entity
         Receipt receipt = receiptMapper.toReceipt(dto);
-//        receipt.setCompanyId(dto.getCompanyId());
-        // Set the generated receipt number
+
+        // Set generated receipt number and companyId
         receipt.setReceiptNumber(receiptNumber);
+        receipt.setCompanyId(dto.getCompanyId());
 
-
+        // Handle file upload
         if (attachment != null && !attachment.isEmpty()) {
             String url = minioService.uploadReceiptAttachment(attachment, receiptNumber);
-//            dto.setReceiptFileUrl(Collections.singletonList(url));
             receipt.setReceiptFileUrl(url);
-            dto.setReceiptFileUrl(url);
         } else {
-//            dto.setAttachmentUrls(null);
-            dto.setReceiptFileUrl(null);
+            receipt.setReceiptFileUrl(null);
         }
 
         Float totalAllocated = 0F;
@@ -95,10 +200,11 @@ public class ReceiptService {
         if (dto.getLinkedInvoices() != null && !dto.getLinkedInvoices().isEmpty()) {
             for (ReceiptCreateDTO.LinkedInvoiceDTO linked : dto.getLinkedInvoices()) {
 
-                // Find the invoice by number
-                Invoice invoice = invoiceRepository.findByInvoiceNumber(linked.getInvoiceNumber())
+                // Fetch invoice - company wise
+                Invoice invoice = invoiceRepository.findByInvoiceNumberAndCompanyId(linked.getInvoiceNumber(), dto.getCompanyId())
                         .orElseThrow(() -> new ResourceNotFoundException(
-                                "Invoice not found: " + linked.getInvoiceNumber()));
+                                "Invoice not found in this company: " + linked.getInvoiceNumber()
+                        ));
 
                 if (!invoice.getProjectId().equals(dto.getProjectId())) {
                     throw new IllegalArgumentException(
@@ -106,7 +212,7 @@ public class ReceiptService {
                                     " does not belong to project " + dto.getProjectId());
                 }
 
-                // Update invoice's amount received
+                // Update invoice’s amount received
                 Float existingReceived = invoice.getAmountReceived() != null ? invoice.getAmountReceived() : 0f;
                 Float updatedReceived = existingReceived + linked.getAmountAllocated();
                 invoice.setAmountReceived(updatedReceived);
@@ -121,7 +227,7 @@ public class ReceiptService {
                     invoice.setStatus(Invoice.Status.PENDING);
                 }
 
-                // Add linked receipt info in the invoice
+                // Link receipt to invoice
                 invoice.getLinkedReceipts().add(
                         Invoice.LinkedReceipt.builder()
                                 .receiptNumber(receipt.getReceiptNumber())
@@ -131,7 +237,7 @@ public class ReceiptService {
 
                 invoiceRepository.save(invoice);
 
-                // Add linked invoice info to receipt
+                // Add linked invoice to receipt
                 linkedInvoices.add(
                         Receipt.LinkedInvoice.builder()
                                 .invoiceNumber(invoice.getInvoiceNumber())
@@ -139,19 +245,16 @@ public class ReceiptService {
                                 .build()
                 );
 
-                totalAllocated = totalAllocated + linked.getAmountAllocated();
+                totalAllocated += linked.getAmountAllocated();
             }
         }
-
-//        if (totalAllocated.compareTo(dto.getAmountReceived()) > 0) {
-//            throw new RuntimeException("Allocated amount exceeds total received amount!");
-//        }
 
         receipt.setLinkedInvoices(linkedInvoices);
         receipt.setAllocatedAmount(totalAllocated);
 
         return receiptRepository.save(receipt);
     }
+
 
 
     public ReceiptResponse getReceiptByNumber(String receiptNumber,String companyId) {

@@ -19,8 +19,10 @@ public class CustomFormFieldMapper {
         entity.setFieldLabel(dto.getFieldLabel());
         entity.setRequired(dto.isRequired());
         entity.setDefaultValue(dto.getDefaultValue());
+        entity.setPlaceholder(dto.getPlaceholder()); // Map placeholder field
         entity.setFieldOrder(dto.getFieldOrder());
         entity.setActive(dto.isActive());
+        entity.setDropdownOptions(dto.getDropdownOptions());
         
         return entity;
     }
@@ -37,8 +39,10 @@ public class CustomFormFieldMapper {
         dto.setFieldLabel(entity.getFieldLabel());
         dto.setRequired(entity.isRequired());
         dto.setDefaultValue(entity.getDefaultValue());
+        dto.setPlaceholder(entity.getPlaceholder()); // Map placeholder field
         dto.setFieldOrder(entity.getFieldOrder());
         dto.setActive(entity.isActive());
+        dto.setDropdownOptions(entity.getDropdownOptions());
         
         return dto;
     }
@@ -53,7 +57,9 @@ public class CustomFormFieldMapper {
         entity.setFieldLabel(dto.getFieldLabel());
         entity.setRequired(dto.isRequired());
         entity.setDefaultValue(dto.getDefaultValue());
+        entity.setPlaceholder(dto.getPlaceholder()); // Map placeholder field
         entity.setFieldOrder(dto.getFieldOrder());
         entity.setActive(dto.isActive());
+        entity.setDropdownOptions(dto.getDropdownOptions());
     }
 } 

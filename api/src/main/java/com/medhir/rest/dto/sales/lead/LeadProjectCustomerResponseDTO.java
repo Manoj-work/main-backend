@@ -12,17 +12,11 @@ import java.util.List;
 @NoArgsConstructor
 public class LeadProjectCustomerResponseDTO {
 
-    //    private String LeadId;
+    private String leadId;
     private String projectId;
-    private String projectName;
     private String customerId;
     private String customerName;
     private String address;
     private String gst;
     private String email;
-
-
 }
-
-
-

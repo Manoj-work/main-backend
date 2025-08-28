@@ -15,7 +15,7 @@ import java.util.List;
 public class LeadRequestDTO {
     private String companyId;
     private String name;
-    private String projectName;
+    private String propertyName;
     @Pattern(regexp = "^[0-9]{10}$", message = "Contact number must be 10 digits")
     private String contactNumber;
     
@@ -26,20 +26,21 @@ public class LeadRequestDTO {
     private String firstMeetingDate;
     private String firstCallDate;
     private String freezingAmountProof;
-    private Float freezingAmount;
+    private float freezingAmount;
     private String freezingPaymentDate;
     private String freezingPaymentMode;
+    private String freezingForm;
     private Boolean isFreeze;
     private String designTimeline;
     private String floorPlan;
 
 
 
-    private String projectType;
+    private String propertyType;
 
     private String address;
-    private Float area;
-    private Float budget;
+    private float area;
+    private String budget;
     private String designStyle;
     private String leadSource;
     private String notes;
@@ -56,21 +57,21 @@ public class LeadRequestDTO {
     )
     private String nextCall;
 
-    private Float finalQuotation;
-    private Float signupAmount;
+    private float finalQuotation;
+    private float signupAmount;
 
     @Pattern(regexp = "^\\d{4}-\\d{2}-\\d{2}$", message = "Payment date must be in yyyy-MM-dd format")
     private String paymentDate;
 
     private String paymentMode;
     private String panNumber;
-    private Float discount;
+    private float discount;
     private String reasonForLost;
     private String reasonForJunk;
     private String submittedBy;
     private String paymentDetailsFileName;
     private String bookingFormFileName;
-    private Float initialQuote;
+    private float initialQuote;
     private String completionTimeline;
     private String requirements;
     private String dateOfLost;

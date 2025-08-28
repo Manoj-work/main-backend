@@ -138,8 +138,8 @@ public class PipelineStageService {
         }
 
         // Updated default stages and their properties
-        String[] defaultStages = {"New", "Semi", "Potential","High Potential", "Converted", "Lost", "Junk"};
-        String[] colors = {"#3B82F6", "#F59E0B", "#8B5CF6", "#EF4444","#F87171", "#10B981", "#F59E0B"};
+        String[] defaultStages = {"New", "Contacted", "Potential","High Potential","Semi Converted", "Converted", "Lost", "Junk"};
+        String[] colors = {"#3B82F6", "#F59E0B", "#8B5CF6", "#EF4444","#F87171","#3B82F6", "#10B981", "#F59E0B"};
 
         for (int i = 0; i < defaultStages.length; i++) {
             String stageName = defaultStages[i];
@@ -154,7 +154,7 @@ public class PipelineStageService {
             } else if ("Junk".equals(stageName)) {
                 isForm = true;
                 formType = FormType.JUNK;
-            } else if ("Semi".equals(stageName)) {
+            } else if ("Contacted".equals(stageName)) {
                 isForm = true;
                 formType = FormType.SEMI;}
             else if ("Potential".equals(stageName)) {
@@ -166,6 +166,9 @@ public class PipelineStageService {
             }else if ("New".equals(stageName)) {
                 isForm = true;
                 formType = FormType.NEW;
+            }else if ("Semi Converted".equals(stageName)) {
+                isForm = true;
+                formType = FormType.SEMICONVERTED;
             }
             PipelineStage stage = new PipelineStage(
                 stageName,

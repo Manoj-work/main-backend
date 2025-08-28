@@ -4,6 +4,7 @@ import com.medhir.rest.model.employee.EmployeeModel;
 import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -45,7 +46,7 @@ public interface EmployeeRepository extends MongoRepository<EmployeeModel, Strin
     boolean existsByPhone(String phone);
     List<EmployeeModel> findByDesignationIn(List<String> designationIds);
     List<EmployeeModel> findByDesignationInAndCompanyId(List<String> designationIds, String companyId);
-
+    List<EmployeeModel> findAllByEmployeeIdIn(Collection<String> employeeIds);
 
 
 }

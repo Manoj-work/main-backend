@@ -376,19 +376,18 @@ public LeadModel updateLead(String leadId, LeadRequestDTO dto, MultipartFile flo
             return FormType.JUNK;
         }
 
-        // HIGH POTENTIAL detection
+        // SEMICONVERTED detection
         if (lead.getFreezingAmount() > 0 && lead.getFreezingPaymentDate() != null && lead.getFreezingAmountProof() != null &&
                 lead.getFreezingPaymentMode() != null ) {
             return FormType.SEMICONVERTED;
         }
         // POTENTIAL detection (adjust these conditions based on your business logic)
         if (lead.getInitialQuote() > 0 && lead.getFirstMeetingDate() != null && lead.getDesignStyle() != null &&
-                lead.getRequirements() != null && !lead.getRequirements().isEmpty()) {
+                lead.getRequirements() != null ) {
             return FormType.POTENTIAL;
         }
-        // POTENTIAL detection (adjust these conditions based on your business logic)
-        if (lead.getFinalQuotation() > 0 && lead.getDiscount() > 0  && lead.getDesignTimeline() != null &&
-                lead.getCompletionTimeline() != null ) {
+        // HIGHPOTENTIAL detection (adjust these conditions based on your business logic)
+        if (lead.getFinalQuotation() > 0 && lead.getDiscount() > 0  && lead.getDesignTimeline() != null && lead.getCompletionTimeline() != null ) {
             return FormType.HIGHPOTENTIAL;
         }
         if (lead.getFirstCallDate()!= null && lead.getBudget() != null && lead.getFloorPlan() != null ) {

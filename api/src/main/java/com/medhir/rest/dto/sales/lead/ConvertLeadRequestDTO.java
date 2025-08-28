@@ -15,7 +15,7 @@ public class ConvertLeadRequestDTO {
 
     
     @NotBlank(message = "Sign-up Amount is required")
-    private Float signupAmount;
+    private float signupAmount;
     
     @NotBlank(message = "Payment Date is required")
     @Pattern(regexp = "^\\d{4}-\\d{2}-\\d{2}$", message = "Payment Date must be in yyyy-MM-dd format")
@@ -28,7 +28,7 @@ public class ConvertLeadRequestDTO {
     @Pattern(regexp = "^[A-Z]{5}[0-9]{4}[A-Z]{1}$", message = "PAN Number must be in valid format (e.g., ABCDE1234F)")
     private String panNumber;
     
-    private Float discount;
+    private float discount;
     @Pattern(
             regexp = "^$|^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[0-9A-Z]{1}[Z]{1}[0-9A-Z]{1}$",
             message = "Invalid GST format. Must be a 15-character alphanumeric GSTIN or empty.")

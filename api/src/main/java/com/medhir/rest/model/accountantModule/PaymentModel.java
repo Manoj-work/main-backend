@@ -45,7 +45,7 @@ public class PaymentModel {
     private String notes;
     private String paymentProofUrl;
 
-    private List<BillPaymentDetail> billPayments;
+    private BillPaymentDetail billPayment;
 
     @Data
     @NoArgsConstructor

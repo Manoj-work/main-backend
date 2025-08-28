@@ -64,6 +64,4 @@ public class InvoiceController {
         String nextNumber = invoiceService.getNextInvoiceNumber(companyId);
         return ResponseEntity.ok(nextNumber);
     }
-
-
 }

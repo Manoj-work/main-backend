@@ -12,4 +12,6 @@ public interface BillRepository extends MongoRepository<BillModel, String> {
     List<BillModel> findByCompanyId(String companyId);
     List<BillModel> findByVendorId(String vendorId);
     Optional<BillModel> findByBillId(String billId);
+
+    List<BillModel> findByCompanyIdAndVendorId(String companyId, String vendorId);
 }

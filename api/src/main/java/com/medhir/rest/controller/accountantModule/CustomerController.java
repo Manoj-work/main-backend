@@ -23,9 +23,9 @@ public class CustomerController {
 
     @PostMapping
     public ResponseEntity<CustomerResponse> createCustomer(
-            @RequestParam String companyId,
+//            @RequestParam String companyId,
             @Valid @RequestBody CustomerCreateDTO customerDTO) {
-        Customer customer = service.createCustomerFromDTO(customerDTO,companyId);
+        Customer customer = service.createCustomerFromDTO(customerDTO);
         return ResponseEntity.ok(service.mapToResponse(customer));
     }
 

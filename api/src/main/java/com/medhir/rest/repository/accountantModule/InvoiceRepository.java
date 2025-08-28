@@ -20,6 +20,4 @@ public interface InvoiceRepository extends MongoRepository<Invoice,String> {
     List<Invoice> findAllByProjectIdAndCompanyId(String projectId, String companyId);
 
     boolean existsByInvoiceNumberAndCompanyId(String invoiceNumber, String companyId);
-
-
 }

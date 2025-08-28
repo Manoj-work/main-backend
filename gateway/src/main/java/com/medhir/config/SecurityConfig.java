@@ -21,8 +21,8 @@ public class SecurityConfig {
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource())) // ✅ enable CORS
                 .authorizeExchange(ex -> ex
-                        .pathMatchers("/public/**").permitAll()
-                        .pathMatchers("/api/**").authenticated()
+                        .pathMatchers("/public/**","actuator/**").permitAll()
+                        .pathMatchers("/api/**","/attendance/**").authenticated()
                         .anyExchange().authenticated()
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt())

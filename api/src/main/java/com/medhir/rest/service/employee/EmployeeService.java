@@ -28,6 +28,7 @@ import com.medhir.rest.utils.GeneratedId;
 import com.medhir.rest.utils.MinioService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -47,8 +48,8 @@ public class EmployeeService {
 
 //    @Value("${auth.service.url}")
 //    String authServiceUrl;
-//    @Value("${attendance.service.url}")
-//    String attendanceServiceUrl;
+    @Value("${zitadel.projectId}")
+    String projectId;
 
     @Autowired
     private EmployeeRepository employeeRepository;
@@ -262,10 +263,10 @@ public class EmployeeService {
             // Assign roles based on designation
             List<String> rolesToAssign = getDesignationBasedRoles(savedEmployee.getDesignation());
             log.info("Normal Employee - Roles to assign: {} for employeeId: {}", rolesToAssign, savedEmployee.getEmployeeId());
-            log.info("Normal Employee - Zitadel userId: {}, orgId: {}", savedEmployee.getUserId(), "333030405429003079");
+            log.info("Normal Employee - Zitadel userId: {}, orgId: {}", savedEmployee.getUserId(), projectId);
             
             try {
-                zitadelUserService.assignUserRoles(savedEmployee.getUserId(), "333030405429003079", rolesToAssign.toArray(new String[0]));
+                zitadelUserService.assignUserRoles(savedEmployee.getUserId(), projectId, rolesToAssign.toArray(new String[0]));
                 log.info("Normal Employee - Successfully assigned roles in Zitadel for userId: {}", savedEmployee.getUserId());
             } catch (Exception e) {
                 log.error("Normal Employee - Failed to assign roles in Zitadel for userId: {}", savedEmployee.getUserId(), e);
@@ -472,10 +473,10 @@ public class EmployeeService {
             List<String> rolesToAssign = getDesignationBasedRoles(saved.getDesignation());
             rolesToAssign.add("COMPANY_HEAD"); // Always add COMPANY_HEAD role
             log.info("Company Head - Roles to assign: {} for employeeId: {}", rolesToAssign, saved.getEmployeeId());
-            log.info("Company Head - Zitadel userId: {}, orgId: {}", saved.getUserId(), "333030405429003079");
+            log.info("Company Head - Zitadel userId: {}, orgId: {}", saved.getUserId(), projectId);
             
             try {
-                zitadelUserService.assignUserRoles(saved.getUserId(), "333030405429003079", rolesToAssign.toArray(new String[0]));
+                zitadelUserService.assignUserRoles(saved.getUserId(), projectId, rolesToAssign.toArray(new String[0]));
                 log.info("Company Head - Successfully assigned roles in Zitadel for userId: {}", saved.getUserId());
             } catch (Exception e) {
                 log.error("Company Head - Failed to assign roles in Zitadel for userId: {}", saved.getUserId(), e);

@@ -19,7 +19,7 @@ public class ZitadelAuthService {
 
     private final RestTemplate restTemplate = new RestTemplate();
 
-    @Value("${zitadel.custom-domain}")
+    @Value("${zitadel.base-url}")
     private String zitadelDomain;
 
     @Value("${zitadel.service-account.user-id}")
@@ -80,7 +80,7 @@ public class ZitadelAuthService {
                     .setHeaderParam("kid", serviceAccountKeyId)
                     .setIssuer(serviceAccountUserId)
                     .setSubject(serviceAccountUserId)
-                    .setAudience("https://" + zitadelDomain)
+                    .setAudience(zitadelDomain)
                     .setIssuedAt(java.util.Date.from(now))
                     .setExpiration(java.util.Date.from(exp))
                     .signWith(privateKey, SignatureAlgorithm.RS256)
@@ -103,7 +103,7 @@ public class ZitadelAuthService {
         HttpEntity<String> request = new HttpEntity<>(body, headers);
 
         ResponseEntity<java.util.Map> response = restTemplate.exchange(
-                "https://" + zitadelDomain + "/oauth/v2/token",
+                zitadelDomain + "/oauth/v2/token",
                 HttpMethod.POST,
                 request,
                 java.util.Map.class

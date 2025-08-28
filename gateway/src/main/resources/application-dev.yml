@@ -4,6 +4,7 @@ server:
 spring:
   application:
     name: gateway-service
+
   security:
     oauth2:
       resource-server:
@@ -12,13 +13,18 @@ spring:
           audiences: 333030405429003079
   cloud:
     gateway:
+      # Global filters applied to all routes
+      default-filters:
+        - TokenRelay
+
+      # Actual routes
       routes:
         - id: attendance-service
-          uri: lb://ATTENDANCE   # serviceId must match Eureka registration name
+          uri: lb://ATTENDANCE
           predicates:
             - Path=/attendance/**
-          # no StripPrefix, backend expects /attendance
-
+          filters:
+            - StripPrefix=1
         - id: minio-service
           uri: lb://MINIO-SERVICE
           predicates:
@@ -48,13 +54,13 @@ spring:
 eureka:
   client:
     service-url:
-      defaultZone: http://192.168.0.200:8480/eureka/
+      defaultZone: http://localhost:8480/eureka/
     register-with-eureka: true
     fetch-registry: true
 
   instance:
-    prefer-ip-address: true
-    ip-address: 192.168.0.200
+    prefer-ip-address: false
+    ip-address: localhost
 internal:
   gateway-header: X-GATEWAY-SECRET
   gateway-secret: my-super-secret-token
@@ -64,3 +70,4 @@ logging:
     org.springframework.cloud.gateway: INFO
     org.springframework.cloud.loadbalancer: DEBUG
     org.springframework.cache: DEBUG
+    org.springframework.security: DEBUG

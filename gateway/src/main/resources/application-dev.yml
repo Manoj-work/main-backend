@@ -54,13 +54,13 @@ spring:
 eureka:
   client:
     service-url:
-      defaultZone: http://localhost:8480/eureka/
+      defaultZone: http://192.168.0.200:8480/eureka/
     register-with-eureka: true
     fetch-registry: true
 
   instance:
     prefer-ip-address: false
-    ip-address: localhost
+    ip-address: 192.168.0.200
 internal:
   gateway-header: X-GATEWAY-SECRET
   gateway-secret: my-super-secret-token

@@ -150,6 +150,53 @@ public class ZitadelUserService {
         }
     }
 
+    public void updateHumanUser(
+            String userId,
+            String firstName,
+            String lastName,
+            String gender,
+            String email,
+            boolean emailVerified,
+            String phone,
+            boolean phoneVerified,
+            String userName
+    ) {
+        Map<String, Object> request = new HashMap<>();
+
+        Map<String, Object> profile = new HashMap<>();
+        if (firstName != null) profile.put("firstName", firstName);
+        if (lastName != null) profile.put("lastName", lastName);
+        if (gender != null) profile.put("gender", gender);
+        if (!profile.isEmpty()) request.put("profile", profile);
+
+        if (email != null) {
+            Map<String, Object> emailMap = new HashMap<>();
+            emailMap.put("email", email);
+            emailMap.put("emailVerified", emailVerified);
+            request.put("email", emailMap);
+        }
+
+        if (phone != null) {
+            Map<String, Object> phoneMap = new HashMap<>();
+            phoneMap.put("phone", phone);
+            phoneMap.put("phoneVerified", phoneVerified);
+            request.put("phone", phoneMap);
+        }
+
+        if (userName != null) {
+            request.put("userName", userName);
+        }
+
+        HttpHeaders headers = buildHeaders();
+        headers.add("x-zitadel-orgid", orgId);
+
+        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(request, headers);
+        String url = zitadelBaseUrl + "/management/v1/users/human/" + userId;
+
+        restTemplate.exchange(url, HttpMethod.PATCH, entity, String.class);
+    }
+
+
     // -------------------------------
     // Helper
     // -------------------------------

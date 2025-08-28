@@ -276,6 +276,7 @@ public class EmployeeService {
             metadata.put("companyId", savedEmployee.getCompanyId() != null ? savedEmployee.getCompanyId() : "COMP123");
             metadata.put("companyName", getCompanyName(savedEmployee.getCompanyId()));
             metadata.put("employeeId",savedEmployee.getEmployeeId());
+            metadata.put("employeeName",savedEmployee.getName());
             metadata.put("modules", getDepartmentModules(savedEmployee.getDepartment())); // Dynamic modules from department
             metadata.put("companyColorCode", getCompanyColorCode(savedEmployee.getCompanyId()));
 //            metadata.put("role", "EMPLOYEE");
@@ -485,6 +486,7 @@ public class EmployeeService {
             metadata.put("companyId", companyId);
             metadata.put("companyName", getCompanyName(companyId));
             metadata.put("employeeId",saved.getEmployeeId());
+            metadata.put("employeeName",saved.getName());
             metadata.put("modules", getDepartmentModules(departmentId)); // Dynamic modules from department
             metadata.put("companyColorCode", getCompanyColorCode(companyId));
 //            metadata.put("role", "COMPANY_HEAD");

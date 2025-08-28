@@ -37,8 +37,8 @@ public class LeavePolicyService {
         companyService.getCompanyById(leavePolicy.getCompanyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Company not found with id: " + leavePolicy.getCompanyId()));
 
-        if (leavePolicyRepository.existsByName(leavePolicy.getName())) {
-            throw new DuplicateResourceException("Leave policy with name " + leavePolicy.getName() + " already exists");
+        if (leavePolicyRepository.existsByNameAndCompanyId(leavePolicy.getName(), leavePolicy.getCompanyId())) {
+            throw new DuplicateResourceException("Leave policy with name " + leavePolicy.getName() + " already exists in this company");
         }
 
         validateLeaveAllocations(leavePolicy.getLeaveAllocations());

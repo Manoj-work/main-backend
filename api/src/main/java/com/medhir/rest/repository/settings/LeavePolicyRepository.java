@@ -16,7 +16,7 @@ public interface LeavePolicyRepository extends MongoRepository<LeavePolicyModel,
     Optional<LeavePolicyModel> findByLeavePolicyId(String leavePolicyId);
     boolean existsByLeavePolicyId(String leavePolicyId);
     List<LeavePolicyModel> findByCompanyId(String companyId);
-
+    boolean existsByNameAndCompanyId(String name, String companyId);
     @Query("{'leavePolicyId': {'$in':?0}}")
     List<LeavePolicyModel> findByLeavePolicyIdIn(Set<String> ids);
 } 

@@ -340,11 +340,18 @@ public LeadModel updateLead(String leadId, LeadRequestDTO dto, MultipartFile flo
     if (detectedFormType != null) {
         Optional<PipelineStage> matchingStage = pipelineStageService.findByFormType(detectedFormType);
         if (matchingStage.isPresent()) {
-            existingLead.setStageId(matchingStage.get().getStageId());
+            String newStageId = matchingStage.get().getStageId();
+            existingLead.setStageId(newStageId);
 
             // Log the stage change
-            logStageChange(existingLead, oldStageId, matchingStage.get().getStageId(),
-                    existingLead.getSubmittedBy() != null ? existingLead.getSubmittedBy() : "System");
+            if (!newStageId.equals(oldStageId)){
+            logStageChange(existingLead, oldStageId, newStageId,
+                    existingLead.getSubmittedBy() != null ? existingLead.getSubmittedBy() : "System");}
+            // Generate Project ID and Customer ID only for CONVERTED leads
+            if (detectedFormType == FormType.CONVERTED) {
+                existingLead.setProjectId(generatedId.generateProjectId("GW-", LeadModel.class, "projectId"));
+                handleCustomerIdGeneration(existingLead);
+            }
         }
     }
 
@@ -358,22 +365,14 @@ public LeadModel updateLead(String leadId, LeadRequestDTO dto, MultipartFile flo
 
     // New helper method to detect form type based on filled fields
     private FormType detectFormTypeFromFields(LeadModel lead) {
-        // CONVERTED form type detection
-        if (lead.getFinalQuotation() > 0 && lead.getSignupAmount() > 0 &&
-                lead.getPaymentDate() != null && lead.getPaymentMode() != null && lead.getPaymentDetailsFileName() != null && lead.getBookingFormFileName() != null  ) {
-            return FormType.CONVERTED;
-        }
-
-        // LOST form type detection
         if (lead.getReasonForLost() != null && !lead.getReasonForLost().isEmpty() &&
                 lead.getDateOfLost() != null && !lead.getDateOfLost().isEmpty()) {
             return FormType.LOST;
         }
-
-        // JUNK form type detection
-        if (lead.getReasonForJunk() != null && !lead.getReasonForJunk().isEmpty() &&
-                lead.getDateOfJunk() != null && !lead.getDateOfJunk().isEmpty()) {
-            return FormType.JUNK;
+        // CONVERTED form type detection
+        if (lead.getFinalQuotation() > 0 && lead.getSignupAmount() > 0 &&
+                lead.getPaymentDate() != null && lead.getPaymentMode() != null && lead.getPaymentDetailsFileName() != null && lead.getBookingFormFileName() != null  ) {
+            return FormType.CONVERTED;
         }
 
         // SEMICONVERTED detection
@@ -381,17 +380,22 @@ public LeadModel updateLead(String leadId, LeadRequestDTO dto, MultipartFile flo
                 lead.getFreezingPaymentMode() != null ) {
             return FormType.SEMICONVERTED;
         }
+        // HIGHPOTENTIAL detection (adjust these conditions based on your business logic)
+        if (lead.getFinalQuotation() > 0 && lead.getDiscount() > 0  && lead.getDesignTimeline() != null && lead.getCompletionTimeline() != null ) {
+            return FormType.HIGHPOTENTIAL;
+        }
         // POTENTIAL detection (adjust these conditions based on your business logic)
         if (lead.getInitialQuote() > 0 && lead.getFirstMeetingDate() != null && lead.getDesignStyle() != null &&
                 lead.getRequirements() != null ) {
             return FormType.POTENTIAL;
         }
-        // HIGHPOTENTIAL detection (adjust these conditions based on your business logic)
-        if (lead.getFinalQuotation() > 0 && lead.getDiscount() > 0  && lead.getDesignTimeline() != null && lead.getCompletionTimeline() != null ) {
-            return FormType.HIGHPOTENTIAL;
-        }
+
         if (lead.getFirstCallDate()!= null && lead.getBudget() != null && lead.getFloorPlan() != null ) {
             return FormType.SEMI;
+        }
+        if (lead.getReasonForJunk() != null && !lead.getReasonForJunk().isEmpty() &&
+                lead.getDateOfJunk() != null && !lead.getDateOfJunk().isEmpty()) {
+            return FormType.JUNK;
         }
 
 
@@ -608,7 +612,7 @@ public LeadModel updateLead(String leadId, LeadRequestDTO dto, MultipartFile flo
         // Change stageId to CONVERTED
         lead.setStageId(convertedStageId);
         logStageChange(lead, oldStageId, convertedStageId, lead.getSubmittedBy() != null ? lead.getSubmittedBy() : "System");
-//      handleCustomerIdGeneration(lead);
+        handleCustomerIdGeneration(lead);
 
 
         return leadRepository.save(lead);

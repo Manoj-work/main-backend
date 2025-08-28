@@ -340,11 +340,18 @@ public LeadModel updateLead(String leadId, LeadRequestDTO dto, MultipartFile flo
     if (detectedFormType != null) {
         Optional<PipelineStage> matchingStage = pipelineStageService.findByFormType(detectedFormType);
         if (matchingStage.isPresent()) {
-            existingLead.setStageId(matchingStage.get().getStageId());
+            String newStageId = matchingStage.get().getStageId();
+            existingLead.setStageId(newStageId);
 
             // Log the stage change
-            logStageChange(existingLead, oldStageId, matchingStage.get().getStageId(),
-                    existingLead.getSubmittedBy() != null ? existingLead.getSubmittedBy() : "System");
+            if (!newStageId.equals(oldStageId)){
+            logStageChange(existingLead, oldStageId, newStageId,
+                    existingLead.getSubmittedBy() != null ? existingLead.getSubmittedBy() : "System");}
+            // Generate Project ID and Customer ID only for CONVERTED leads
+            if (detectedFormType == FormType.CONVERTED) {
+                existingLead.setProjectId(generatedId.generateProjectId("GW-", LeadModel.class, "projectId"));
+                handleCustomerIdGeneration(existingLead);
+            }
         }
     }
 

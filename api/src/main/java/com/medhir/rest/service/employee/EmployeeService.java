@@ -2,6 +2,7 @@ package com.medhir.rest.service.employee;
 
 import com.medhir.rest.dto.*;
 import com.medhir.rest.dto.zitadel.HumanUserRequest;
+import com.medhir.rest.event.DepartmentModulesUpdatedEvent;
 import com.medhir.rest.exception.BadRequestException;
 import com.medhir.rest.exception.PermissionDeniedException;
 import com.medhir.rest.mapper.zitadel.ZitadelUserMapper;
@@ -29,6 +30,8 @@ import com.medhir.rest.utils.MinioService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -1640,6 +1643,62 @@ public class EmployeeService {
     }
 
     /**
+     * Update modules metadata in Zitadel for all employees in a department
+     * @param departmentId The department ID whose modules were updated
+     */
+    public void updateAllEmployeesModulesInDepartment(String departmentId) {
+        try {
+            log.info("Starting to update modules for all employees in department: {}", departmentId);
+            
+            // Get all employees in the department
+            List<EmployeeModel> employees = employeeRepository.findByDepartment(departmentId);
+            
+            if (employees.isEmpty()) {
+                log.info("No employees found in department: {}", departmentId);
+                return;
+            }
+            
+            // Get new modules from the department
+            String newModules = getDepartmentModules(departmentId);
+            
+            log.info("Found {} employees in department: {}. New modules: {}", 
+                    employees.size(), departmentId, newModules);
+            
+            int successCount = 0;
+            int failureCount = 0;
+            
+            // Update modules for each employee
+            for (EmployeeModel employee : employees) {
+                try {
+                    if (employee.getUserId() == null || employee.getUserId().isEmpty()) {
+                        log.warn("Employee {} has no Zitadel userId, skipping modules update", employee.getEmployeeId());
+                        continue;
+                    }
+                    
+                    log.debug("Updating modules for employee: {}, userId: {}", 
+                            employee.getEmployeeId(), employee.getUserId());
+                    
+                    // Update only modules metadata in Zitadel
+                    zitadelUserService.updateUserModulesMetadata(employee.getUserId(), newModules);
+                    
+                    successCount++;
+                    log.debug("Successfully updated modules for employee: {}", employee.getEmployeeId());
+                    
+                } catch (Exception e) {
+                    failureCount++;
+                    log.error("Failed to update modules for employee: {}", employee.getEmployeeId(), e);
+                }
+            }
+            
+            log.info("Completed updating modules for department: {}. Success: {}, Failures: {}", 
+                    departmentId, successCount, failureCount);
+            
+        } catch (Exception e) {
+            log.error("Failed to update modules for employees in department: {}", departmentId, e);
+        }
+    }
+
+    /**
      * Get roles based on designation properties (isAdmin, isManager)
      * @param designationId The designation ID to check
      * @return List of roles to assign
@@ -1682,5 +1741,16 @@ public class EmployeeService {
         
         log.info("Final roles determined: {} for designationId: {}", roles, designationId);
         return roles;
+    }
+
+    /**
+     * Event listener to handle department modules updates
+     * This method is called when a DepartmentModulesUpdatedEvent is published
+     */
+    @EventListener
+    @Async
+    public void handleDepartmentModulesUpdated(DepartmentModulesUpdatedEvent event) {
+        log.info("Received DepartmentModulesUpdatedEvent for department: {}", event.getDepartmentId());
+        updateAllEmployeesModulesInDepartment(event.getDepartmentId());
     }
 }

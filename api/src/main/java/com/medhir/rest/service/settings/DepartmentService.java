@@ -3,6 +3,7 @@ package com.medhir.rest.service.settings;
 import com.medhir.rest.config.rbac.MasterModulesLoader;
 import com.medhir.rest.dto.rbac.AssignModulesRequest;
 import com.medhir.rest.dto.rbac.SimpleModule;
+import com.medhir.rest.event.DepartmentModulesUpdatedEvent;
 import com.medhir.rest.exception.DuplicateResourceException;
 import com.medhir.rest.exception.ResourceNotFoundException;
 import com.medhir.rest.mapper.rbac.AssignModulesMapper;
@@ -11,6 +12,7 @@ import com.medhir.rest.repository.settings.DepartmentRepository;
 import com.medhir.rest.service.company.CompanyService;
 import com.medhir.rest.utils.SnowflakeIdGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -36,6 +38,8 @@ public class DepartmentService {
     private MasterModulesLoader masterModulesLoader;
     @Autowired
     private AssignModulesMapper assignModulesMapper;
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
     public DepartmentModel createDepartment(DepartmentModel department) {
         // Check if company exists
@@ -131,6 +135,7 @@ public class DepartmentService {
             existingDepartment.setCompanyId(department.getCompanyId());
         }
         //  Only update modules if explicitly provided
+        boolean modulesUpdated = false;
         if (department.getAssignedModules() != null) {
             List<SimpleModule> simpleModules = department.getAssignedModules().stream()
                     .map(moduleDTO -> {
@@ -143,9 +148,17 @@ public class DepartmentService {
                     .toList();
 
             existingDepartment.setAssignedModules(simpleModules);
+            modulesUpdated = true;
         }
 
-        return departmentRepository.save(existingDepartment);
+        DepartmentModel savedDepartment = departmentRepository.save(existingDepartment);
+        
+        // Publish event to update all employees' modules in Zitadel if modules were updated
+        if (modulesUpdated) {
+            eventPublisher.publishEvent(new DepartmentModulesUpdatedEvent(this, savedDepartment.getDepartmentId()));
+        }
+        
+        return savedDepartment;
     }
 
     public void deleteDepartment(String id) {
@@ -174,6 +187,9 @@ public class DepartmentService {
 
         department.setAssignedModules(simpleModules);
         departmentRepository.save(department);
+        
+        // Publish event to update all employees' modules in Zitadel
+        eventPublisher.publishEvent(new DepartmentModulesUpdatedEvent(this, departmentId));
     }
 
     public List<SimpleModule> getAssignedModules(String departmentId) {

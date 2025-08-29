@@ -811,8 +811,9 @@ public class EmployeeService {
                         phoneExists.get().getPhone() + " : Phone number is already in use by another Employee");
             }
 
-            // Store old reporting manager for comparison
+            // Store old reporting manager and department for comparison
             String oldReportingManager = existingEmployee.getReportingManager();
+            String oldDepartment = existingEmployee.getDepartment();
 
             StringBuilder fullName = new StringBuilder();
 
@@ -987,6 +988,12 @@ public class EmployeeService {
                 updateManagerAssignTo(oldReportingManager);
                 // Update new manager's assignTo list (add this employee)
                 updateManagerAssignTo(newReportingManager);
+            }
+
+            // If department changed, update modules in Zitadel
+            String newDepartment = updatedEmployeeDTO.getDepartment() != null ? updatedEmployeeDTO.getDepartment() : "";
+            if (!newDepartment.equals(oldDepartment)) {
+                updateEmployeeModulesInZitadel(employeeId, newDepartment);
             }
 
             return response;
@@ -1597,6 +1604,38 @@ public class EmployeeService {
         } catch (Exception e) {
             log.warn("Failed to fetch department modules for departmentId: {}, returning empty array", departmentId, e);
             return "[]";
+        }
+    }
+
+    /**
+     * Update employee modules in Zitadel when department changes
+     * @param employeeId The employee ID
+     * @param newDepartmentId The new department ID
+     */
+    public void updateEmployeeModulesInZitadel(String employeeId, String newDepartmentId) {
+        try {
+            // Get employee to retrieve userId
+            EmployeeModel employee = employeeRepository.findByEmployeeId(employeeId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Employee not found with ID: " + employeeId));
+            
+            if (employee.getUserId() == null || employee.getUserId().isEmpty()) {
+                log.warn("Employee {} has no Zitadel userId, skipping modules update", employeeId);
+                return;
+            }
+            
+            // Get new modules from the new department
+            String newModules = getDepartmentModules(newDepartmentId);
+            
+            log.info("Updating modules in Zitadel for employee: {}, userId: {}, newDepartment: {}, newModules: {}", 
+                    employeeId, employee.getUserId(), newDepartmentId, newModules);
+            
+            // Update only modules metadata in Zitadel
+            zitadelUserService.updateUserModulesMetadata(employee.getUserId(), newModules);
+            
+            log.info("Successfully updated modules in Zitadel for employee: {}", employeeId);
+            
+        } catch (Exception e) {
+            log.error("Failed to update modules in Zitadel for employee: {}", employeeId, e);
         }
     }
 

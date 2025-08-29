@@ -196,6 +196,52 @@ public class ZitadelUserService {
         restTemplate.exchange(url, HttpMethod.PATCH, entity, String.class);
     }
 
+    // -------------------------------
+    // 4. Update only modules metadata
+    // -------------------------------
+    public void updateUserModulesMetadata(String userId, String modules) {
+        String url = zitadelBaseUrl + "/management/v1/users/" + userId + "/metadata/_bulk";
+
+        // Create metadata for modules only
+        Map<String, String> moduleMetadata = new HashMap<>();
+        moduleMetadata.put("modules", modules);
+
+        List<Map<String, String>> metadataList = moduleMetadata.entrySet().stream()
+                .map(entry -> {
+                    Map<String, String> item = new HashMap<>();
+                    item.put("key", entry.getKey());
+                    // Encode value to Base64
+                    String encodedValue = Base64.getEncoder().encodeToString(
+                            entry.getValue().getBytes(StandardCharsets.UTF_8)
+                    );
+                    item.put("value", encodedValue);
+                    return item;
+                })
+                .collect(Collectors.toList());
+
+        // Build the proper request payload
+        Map<String, Object> requestPayload = new HashMap<>();
+        requestPayload.put("metadata", metadataList);
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setBearerAuth(zitadelAuthService.fetchAccessToken());
+        headers.add("x-zitadel-orgid", orgId);
+
+        HttpEntity<Map<String, Object>> requestEntity = new HttpEntity<>(requestPayload, headers);
+
+        ResponseEntity<String> response = restTemplate.exchange(
+                url,
+                HttpMethod.POST,
+                requestEntity,
+                String.class
+        );
+
+        if (!response.getStatusCode().is2xxSuccessful()) {
+            throw new RuntimeException("Failed to update modules metadata: " + response.getBody());
+        }
+    }
+
 
     // -------------------------------
     // Helper

@@ -2,10 +2,8 @@ package com.medhir.rest.service.employee;
 
 import com.medhir.rest.dto.*;
 import com.medhir.rest.dto.zitadel.HumanUserRequest;
-import com.medhir.rest.event.DepartmentModulesUpdatedEvent;
 import com.medhir.rest.exception.BadRequestException;
 import com.medhir.rest.exception.PermissionDeniedException;
-import com.medhir.rest.mapper.zitadel.ZitadelUserMapper;
 import com.medhir.rest.service.auth.EmployeeAuthService;
 import com.medhir.rest.model.employee.EmployeeModel;
 import com.medhir.rest.exception.DuplicateResourceException;
@@ -30,12 +28,9 @@ import com.medhir.rest.utils.MinioService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.event.EventListener;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.nio.file.AccessDeniedException;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -281,7 +276,7 @@ public class EmployeeService {
             metadata.put("companyName", getCompanyName(savedEmployee.getCompanyId()));
             metadata.put("employeeId",savedEmployee.getEmployeeId());
             metadata.put("employeeName",savedEmployee.getName());
-            metadata.put("modules", getDepartmentModules(savedEmployee.getDepartment())); // Dynamic modules from department
+            metadata.put("modules", departmentService.getDepartmentModules(savedEmployee.getDepartment())); // Dynamic modules from department
             metadata.put("companyColorCode", getCompanyColorCode(savedEmployee.getCompanyId()));
 //            metadata.put("role", "EMPLOYEE");
             
@@ -290,8 +285,8 @@ public class EmployeeService {
                     savedEmployee.getCompanyId(), getCompanyName(savedEmployee.getCompanyId()), 
                     getCompanyColorCode(savedEmployee.getCompanyId()), savedEmployee.getDepartment());
             log.info("Normal Employee - Modules format: {} (type: {})", 
-                    getDepartmentModules(savedEmployee.getDepartment()), 
-                    getDepartmentModules(savedEmployee.getDepartment()).getClass().getSimpleName());
+                    departmentService.getDepartmentModules(savedEmployee.getDepartment()),
+                    departmentService.getDepartmentModules(savedEmployee.getDepartment()).getClass().getSimpleName());
             
             try {
                 zitadelUserService.updateUserMetadata(userId, metadata);
@@ -491,16 +486,14 @@ public class EmployeeService {
             metadata.put("companyName", getCompanyName(companyId));
             metadata.put("employeeId",saved.getEmployeeId());
             metadata.put("employeeName",saved.getName());
-            metadata.put("modules", getDepartmentModules(departmentId)); // Dynamic modules from department
+            metadata.put("modules", departmentService.getDepartmentModules(departmentId)); // Dynamic modules from department
             metadata.put("companyColorCode", getCompanyColorCode(companyId));
 //            metadata.put("role", "COMPANY_HEAD");
             
             log.info("Company Head - Metadata to set: {} for userId: {}", metadata, userId);
             log.info("Company Head - Company ID: {}, Company Name: {}, Color Code: {}, Department: {}", 
                     companyId, getCompanyName(companyId), getCompanyColorCode(companyId), departmentId);
-            log.info("Company Head - Modules format: {} (type: {})", 
-                    getDepartmentModules(departmentId), 
-                    getDepartmentModules(departmentId).getClass().getSimpleName());
+
             
             try {
                 zitadelUserService.updateUserMetadata(userId, metadata);
@@ -1567,48 +1560,6 @@ public class EmployeeService {
         }
     }
 
-    /**
-     * Get department modules as a comma-separated string
-     * @param departmentId The department ID to check
-     * @return Comma-separated string of module names, or default modules if none found
-     */
-    private String getDepartmentModules(String departmentId) {
-        if (departmentId == null || departmentId.isEmpty()) {
-            log.info("No department provided, returning empty modules array: []");
-            return "[]"; // Empty array when no department
-        }
-        
-        try {
-            DepartmentModel department = departmentService.getDepartmentById(departmentId);
-            if (department != null && department.getAssignedModules() != null && !department.getAssignedModules().isEmpty()) {
-                // Get module IDs and format as JSON array string
-                String modules = department.getAssignedModules().stream()
-                        .map(module -> "\"" + module.getModuleId() + "\"")
-                        .filter(name -> name != null && !name.trim().isEmpty())
-                        .collect(Collectors.joining(","));
-                
-                if (!modules.isEmpty()) {
-                    String jsonArrayString = "[" + modules + "]";
-                    log.info("Found {} modules for department {}: {}", 
-                            department.getAssignedModules().size(), departmentId, jsonArrayString);
-                    log.info("Department {} has modules: {}", departmentId, 
-                            department.getAssignedModules().stream()
-                                    .map(m -> m.getModuleId() + ":" + m.getModuleName())
-                                    .collect(Collectors.joining(", ")));
-                    return jsonArrayString;
-                } else {
-                    log.info("Department {} has no valid module names, returning empty array", departmentId);
-                    return "[]";
-                }
-            } else {
-                log.info("Department {} has no assigned modules, returning empty array", departmentId);
-                return "[]";
-            }
-        } catch (Exception e) {
-            log.warn("Failed to fetch department modules for departmentId: {}, returning empty array", departmentId, e);
-            return "[]";
-        }
-    }
 
     /**
      * Update employee modules in Zitadel when department changes
@@ -1627,7 +1578,7 @@ public class EmployeeService {
             }
             
             // Get new modules from the new department
-            String newModules = getDepartmentModules(newDepartmentId);
+            String newModules = departmentService.getDepartmentModules(newDepartmentId);
             
             log.info("Updating modules in Zitadel for employee: {}, userId: {}, newDepartment: {}, newModules: {}", 
                     employeeId, employee.getUserId(), newDepartmentId, newModules);
@@ -1642,61 +1593,7 @@ public class EmployeeService {
         }
     }
 
-    /**
-     * Update modules metadata in Zitadel for all employees in a department
-     * @param departmentId The department ID whose modules were updated
-     */
-    public void updateAllEmployeesModulesInDepartment(String departmentId) {
-        try {
-            log.info("Starting to update modules for all employees in department: {}", departmentId);
-            
-            // Get all employees in the department
-            List<EmployeeModel> employees = employeeRepository.findByDepartment(departmentId);
-            
-            if (employees.isEmpty()) {
-                log.info("No employees found in department: {}", departmentId);
-                return;
-            }
-            
-            // Get new modules from the department
-            String newModules = getDepartmentModules(departmentId);
-            
-            log.info("Found {} employees in department: {}. New modules: {}", 
-                    employees.size(), departmentId, newModules);
-            
-            int successCount = 0;
-            int failureCount = 0;
-            
-            // Update modules for each employee
-            for (EmployeeModel employee : employees) {
-                try {
-                    if (employee.getUserId() == null || employee.getUserId().isEmpty()) {
-                        log.warn("Employee {} has no Zitadel userId, skipping modules update", employee.getEmployeeId());
-                        continue;
-                    }
-                    
-                    log.debug("Updating modules for employee: {}, userId: {}", 
-                            employee.getEmployeeId(), employee.getUserId());
-                    
-                    // Update only modules metadata in Zitadel
-                    zitadelUserService.updateUserModulesMetadata(employee.getUserId(), newModules);
-                    
-                    successCount++;
-                    log.debug("Successfully updated modules for employee: {}", employee.getEmployeeId());
-                    
-                } catch (Exception e) {
-                    failureCount++;
-                    log.error("Failed to update modules for employee: {}", employee.getEmployeeId(), e);
-                }
-            }
-            
-            log.info("Completed updating modules for department: {}. Success: {}, Failures: {}", 
-                    departmentId, successCount, failureCount);
-            
-        } catch (Exception e) {
-            log.error("Failed to update modules for employees in department: {}", departmentId, e);
-        }
-    }
+
 
     /**
      * Get roles based on designation properties (isAdmin, isManager)
@@ -1743,14 +1640,4 @@ public class EmployeeService {
         return roles;
     }
 
-    /**
-     * Event listener to handle department modules updates
-     * This method is called when a DepartmentModulesUpdatedEvent is published
-     */
-    @EventListener
-    @Async
-    public void handleDepartmentModulesUpdated(DepartmentModulesUpdatedEvent event) {
-        log.info("Received DepartmentModulesUpdatedEvent for department: {}", event.getDepartmentId());
-        updateAllEmployeesModulesInDepartment(event.getDepartmentId());
-    }
 }
